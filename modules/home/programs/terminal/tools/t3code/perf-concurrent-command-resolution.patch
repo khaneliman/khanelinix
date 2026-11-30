@@ -1,8 +1,8 @@
 diff --git a/apps/server/src/process/externalLauncher.ts b/apps/server/src/process/externalLauncher.ts
-index 09a53a51..74eda8bd 100644
+index 84515190..cf67f8f2 100644
 --- a/apps/server/src/process/externalLauncher.ts
 +++ b/apps/server/src/process/externalLauncher.ts
-@@ -466,23 +466,22 @@ const buildAvailableEditors = Effect.fn("externalLauncher.buildAvailableEditors"
+@@ -468,23 +468,22 @@ const buildAvailableEditors = Effect.fn("externalLauncher.buildAvailableEditors"
    never,
    FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
  > {
@@ -42,27 +42,45 @@ index 09a53a51..74eda8bd 100644
  
  const resolveBrowserLaunch = Effect.fn("externalLauncher.resolveBrowserLaunch")(function* (
 diff --git a/packages/shared/src/editor.ts b/packages/shared/src/editor.ts
-index 544da3d6..835b6b01 100644
+index aa5e9869..7b4b4a49 100644
 --- a/packages/shared/src/editor.ts
 +++ b/packages/shared/src/editor.ts
-@@ -88,9 +88,17 @@ export const resolveEditorCommand = Effect.fn("editor.resolveEditorCommand")(fun
+@@ -100,17 +100,27 @@ export const resolveEditorCommand = Effect.fn("editor.resolveEditorCommand")(fun
      }
      if (firstCommand !== undefined) return Option.some({ command: firstCommand, baseArgs });
    } else if (!preferBundle && !preferZeditor && !probeCursor) {
 -    for (const command of editor.commands) {
+-      // Launch the uncached match that was classified, so a newer PATH entry cannot swap it.
+-      if (editor.id === "kiro") {
+-        const [match] = yield* resolveCommandPaths(command, { env, until: () => true });
+-        if (match === undefined) continue;
+-        const resolved = (yield* Path.Path).resolve(match);
+-        const ide = yield* isKiroIdeLauncher(resolved);
+-        return Option.some({ command: resolved, baseArgs: ide ? [] : baseArgs });
+-      }
 -      if (yield* isCommandAvailable(command, { env })) return Option.some({ command, baseArgs });
 -    }
 +    const results = yield* Effect.all(
 +      editor.commands.map((command) =>
-+        isCommandAvailable(command, { env }).pipe(
-+          Effect.map((available) => ({ command, available })),
-+        ),
++        Effect.gen(function* () {
++          // Launch the uncached match that was classified, so a newer PATH entry cannot swap it.
++          if (editor.id === "kiro") {
++            const [match] = yield* resolveCommandPaths(command, { env, until: () => true });
++            if (match === undefined) return Option.none();
++            const resolved = (yield* Path.Path).resolve(match);
++            const ide = yield* isKiroIdeLauncher(resolved);
++            return Option.some({ command: resolved, baseArgs: ide ? [] : baseArgs });
++          }
++          return (yield* isCommandAvailable(command, { env }))
++            ? Option.some({ command, baseArgs })
++            : Option.none();
++        }),
 +      ),
 +      { concurrency: "unbounded" },
 +    );
 +    // Preserve command preference even when probes complete out of order.
-+    const match = results.find((result) => result.available);
-+    if (match !== undefined) return Option.some({ command: match.command, baseArgs });
++    const match = results.find(Option.isSome);
++    if (match !== undefined) return match;
    }
  
    const path = yield* Path.Path;
