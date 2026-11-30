@@ -14,6 +14,30 @@ let
     settings.updates_disabled = true;
   }) extensionPackages;
 
+  # Not packaged in pkgs.firefox-addons, so the AMO release is pinned here.
+  vodUnmuterForTwitch = pkgs.firefox-addons.buildFirefoxXpiAddon {
+    pname = "vod-unmuter-for-twitch";
+    version = "1.0.1";
+    addonId = "twitch-vod-unmuter@extension";
+    url = "https://addons.mozilla.org/firefox/downloads/file/5150643/vod_unmuter_for_twitch-1.0.1.xpi";
+    sha256 = "87e2fac2231688d7d6ba437a5c4df995c6ce69ac0df756f22b8e8dcfe5af5208";
+    meta = {
+      homepage = "https://addons.mozilla.org/firefox/addon/vod-unmuter-for-twitch/";
+      description = "Replaces muted segments in Twitch VODs with their unmuted versions while they are still on Twitch's servers";
+      license = lib.licenses.mpl20;
+      mozPermissions = [
+        "webRequest"
+        "webRequestBlocking"
+        "storage"
+        "*://*.twitch.tv/*"
+        "*://*.ttvnw.net/*"
+        "*://*.cloudfront.net/*"
+        "*://player.twitch.tv/*"
+      ];
+      platforms = lib.platforms.all;
+    };
+  };
+
   userAgentSwitcherId = pkgs.firefox-addons.user-agent-string-switcher.addonId;
   firefoxVersion = "${lib.versions.major config.programs.firefox.package.version}.0";
 in
@@ -49,6 +73,7 @@ in
         tampermonkey
         ublock-origin
         user-agent-string-switcher
+        vodUnmuterForTwitch
       ]) "Extensions to install";
 
       extraPackages = mkOpt (with lib.types; listOf package) [ ] "Additional extensions to install.";
