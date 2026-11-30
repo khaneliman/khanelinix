@@ -44,7 +44,7 @@ in
         vulkan-extension-layer
       ]
       ++ lib.optionals cfg.enableNvtop [
-        nvtopPackages.nvidia
+        nvtop
       ];
 
     hardware = {

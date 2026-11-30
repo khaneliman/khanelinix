@@ -34,7 +34,7 @@ in
         amdgpu_top
       ]
       ++ lib.optionals cfg.enableNvtop [
-        nvtopPackages.amd
+        nvtop
       ];
 
     hardware = {
