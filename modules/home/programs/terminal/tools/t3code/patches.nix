@@ -4,7 +4,7 @@
   # Fork 9d8723a7ca, preserving upstream file-manager probing. Upstream #13669
   # now owns the PATH walk, so only editor and command probes run concurrently.
   ./perf-concurrent-command-resolution.patch
-  # Upstream owns #16716 host-folder browsing; retain folder-root and path regression coverage.
+  # Upstream owns #16716 host-folder browsing; retain path-joining and drag-mention tests.
   ./host-folder-links.patch
   # Local: tok/s of model time per run, for comparing providers and models.
   ./turn-output-rate.patch
