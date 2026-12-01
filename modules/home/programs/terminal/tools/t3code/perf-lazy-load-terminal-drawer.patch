@@ -171,21 +171,15 @@ index f389dbd4..881e0276 100644
    );
  });
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index e107c9a7..a041ee65 100644
+index 690e796210..a4c3a60bf7 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
-@@ -436,6 +436,17 @@ export default defineConfig(({ command }) => {
+@@ -436,6 +436,11 @@ export default defineConfig(({ command }) => {
              asset.originalFileNames.some((path) => /[/\\]pdfjs-dist[/\\]wasm[/\\]/.test(path))
                ? `assets/pdfjs-${pdfjsPkg.version}/[name][extname]`
                : "assets/[name]-[hash][extname]",
 +          manualChunks(id) {
-+            if (!id.includes("node_modules")) {
-+              return;
-+            }
-+            if (id.includes("/lexical/") || id.includes("/@lexical/")) {
-+              return "vendor-lexical";
-+            }
-+            if (id.includes("/@dnd-kit/")) {
++            if (id.includes("node_modules") && id.includes("/@dnd-kit/")) {
 +              return "vendor-dnd-kit";
 +            }
 +          },
