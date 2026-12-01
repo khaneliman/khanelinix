@@ -70,11 +70,6 @@ in
             # Reject fuzzy matches so upstream context shifts cannot silently
             # place a hunk in a different function.
             patchFlags = (old.patchFlags or [ "-p1" ]) ++ [ "--fuzz=0" ];
-            nativeBuildInputs =
-              (old.nativeBuildInputs or [ ])
-              ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.pkg-config ];
-            buildInputs =
-              (old.buildInputs or [ ]) ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.libsecret ];
             postPatch = ''
               substituteInPlace apps/web/vite.config.ts \
                 --replace-fail 'const host = explicitHost || "localhost";' \
