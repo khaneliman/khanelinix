@@ -39,6 +39,22 @@ uses its separate weekly quota as the next Gemini fallback. Gemini 3.8 Flash
 holds no route and stays available for explicit requests only. See the
 [November 2026 Hydrogen evidence](routing-evidence-2026-11.md).
 
+Antigravity's Orchestrator modes pair a planner model, which explores, writes
+the plan, and reviews progress, with a faster executor that searches, edits,
+builds, and tests. The CLI exposes them as Orchestrator (Neon)
+(`gemini-pro-orchestrator-neon`), Orchestrator (Carbon)
+(`gemini-pro-orchestrator`), and Orchestrator (Argon)
+(`gemini-pro-orchestrator-argon`). The executor defaults to Hydrogen and is
+set in Antigravity's Orchestrator settings. As of December 2, 2026,
+[Antigravity's model guide](https://antigravity.google/docs/models/) lists
+Neon, Carbon, and Claude Opus 5.5 as planners and no longer lists Argon, though
+the CLI still offers it. The guide recommends Orchestrator for most feature
+work, bug fixes, refactors, and multi-file debugging, and single-model Neon or
+Carbon only when every step needs maximum reasoning depth. It does not say how
+the planner and executor share the quota windows. These modes are for
+interactive Antigravity threads; delegated workers keep the single-model routes
+below, so the parent stays the planner and reviewer.
+
 Use Luna for bounded discovery, reproduction, mechanical edits, and checks; Sol
 for routine implementation and review; Opus or Astra for serious review and
 sustained judgment. Keep Fable as an evidence-driven escalation, not the first
