@@ -7,7 +7,7 @@ local logger = require("helpers.logger")
 
 local disk = Sbar.add("item", "disk", {
 	background = {
-		padding_left = settings.spacing.compact,
+		padding_left = settings.spacing.medium,
 	},
 	label = {
 		font = {

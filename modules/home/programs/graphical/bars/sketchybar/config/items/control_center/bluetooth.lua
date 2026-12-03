@@ -23,9 +23,18 @@ local bluetooth = Sbar.add("item", "bluetooth", {
 		drawing = true,
 		string = icons.bluetooth,
 		color = colors.peach,
+		font = {
+			family = settings.nerd_font,
+			style = "Bold",
+			size = settings.font_sizes.control_nerd_icon,
+		},
+	},
+	label = {
+		drawing = false,
 	},
 	background = {
-		padding_right = settings.spacing.none,
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.tight,
 	},
 	popup = {
 		align = "right",
@@ -89,8 +98,8 @@ local function create_header(name, title)
 		label = {
 			string = title,
 			color = colors.blue,
-			padding_left = settings.paddings,
-			padding_right = settings.paddings,
+			padding_left = settings.spacing.popup,
+			padding_right = settings.spacing.popup,
 			font = {
 				family = settings.font,
 				size = settings.font_sizes.popup_header,
@@ -152,7 +161,7 @@ local function set_device_row(row, label)
 			color = colors.blue,
 			padding_left = settings.spacing.popup_indent,
 			font = {
-				family = settings.nerd_font,
+				family = settings.font,
 				size = settings.font_sizes.popup_message,
 				style = "Bold",
 			},
@@ -161,6 +170,7 @@ local function set_device_row(row, label)
 			drawing = true,
 			string = label,
 			padding_left = settings.spacing.row_gap,
+			padding_right = settings.spacing.popup,
 			font = {
 				family = settings.font,
 				size = settings.font_sizes.popup_row,

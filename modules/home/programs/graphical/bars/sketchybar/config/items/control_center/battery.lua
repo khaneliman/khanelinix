@@ -9,11 +9,15 @@ local percent = 0
 local battery = Sbar.add("item", "battery", {
 	position = "right",
 	click_script = "sketchybar --set $NAME popup.drawing=toggle",
+	background = {
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.tight,
+	},
 	icon = {
 		font = {
 			family = settings.nerd_font,
 			style = "Regular",
-			size = settings.font_sizes.control_icon,
+			size = settings.font_sizes.control_nerd_icon,
 		},
 	},
 	label = {

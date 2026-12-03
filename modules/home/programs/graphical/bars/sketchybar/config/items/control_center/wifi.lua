@@ -14,13 +14,14 @@ local wifi = Sbar.add("item", "wifi", {
 	icon = {
 		string = icons.wifi,
 		font = {
-			family = settings.nerd_font,
-			style = "Regular",
+			family = settings.font,
+			style = "Bold",
 			size = settings.font_sizes.control_icon,
 		},
 	},
 	background = {
-		padding_left = settings.spacing.compact,
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.tight,
 	},
 	label = { drawing = false },
 	popup = {
@@ -30,13 +31,16 @@ local wifi = Sbar.add("item", "wifi", {
 
 local ssid = Sbar.add("item", {
 	position = "popup." .. wifi.name,
+	padding_left = settings.spacing.popup,
+	padding_right = settings.spacing.popup,
 	icon = {
 		font = {
+			family = settings.font,
 			style = "Bold",
 		},
 		string = icons.wifi,
 	},
-	width = popup_width,
+	width = popup_width - (settings.spacing.popup * 2),
 	align = "center",
 	label = {
 		font = {
@@ -56,6 +60,8 @@ local ssid = Sbar.add("item", {
 
 local hostname = Sbar.add("item", {
 	position = "popup." .. wifi.name,
+	padding_left = settings.spacing.popup,
+	padding_right = settings.spacing.popup,
 	icon = {
 		align = "left",
 		string = "",
@@ -73,6 +79,8 @@ local hostname = Sbar.add("item", {
 
 local ip = Sbar.add("item", {
 	position = "popup." .. wifi.name,
+	padding_left = settings.spacing.popup,
+	padding_right = settings.spacing.popup,
 	icon = {
 		align = "left",
 		string = "",
@@ -89,12 +97,15 @@ local ip = Sbar.add("item", {
 
 local mask = Sbar.add("item", {
 	position = "popup." .. wifi.name,
+	padding_left = settings.spacing.popup,
+	padding_right = settings.spacing.popup,
 	icon = {
 		align = "left",
 		string = icons.lock,
 		width = settings.widths.wifi_popup_icon,
 		color = colors.yellow,
 		font = {
+			family = settings.font,
 			size = settings.font_sizes.popup_header,
 		},
 	},
@@ -108,6 +119,8 @@ local mask = Sbar.add("item", {
 
 local router = Sbar.add("item", {
 	position = "popup." .. wifi.name,
+	padding_left = settings.spacing.popup,
+	padding_right = settings.spacing.popup,
 	icon = {
 		align = "left",
 		string = icons.stats.network,

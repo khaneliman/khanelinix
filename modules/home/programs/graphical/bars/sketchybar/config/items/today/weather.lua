@@ -8,35 +8,49 @@ local weather = {}
 
 weather.icon = Sbar.add("item", "weather.icon", {
 	icon = {
-		align = "right",
-		padding_left = settings.spacing.wide,
-		padding_right = settings.spacing.tight,
+		align = "center",
+		font = {
+			family = settings.font,
+			size = settings.font_sizes.weather_icon,
+		},
+		padding_left = settings.spacing.none,
+		padding_right = settings.spacing.none,
 		string = "",
-		width = settings.widths.temperature_label,
+		width = settings.widths.weather_stack,
+	},
+	label = {
+		drawing = false,
 	},
 	background = {
-		padding_right = settings.offsets.weather_icon_overlap,
+		padding_left = settings.spacing.none,
+		padding_right = settings.spacing.none,
 	},
 	position = "right",
+	width = settings.widths.weather_stack,
 	y_offset = settings.offsets.stack_top_y,
 })
 
 weather.temp = Sbar.add("item", "weather.temp", {
-	icon = "",
+	icon = {
+		drawing = false,
+	},
 	label = {
-		align = "right",
+		align = "center",
 		font = {
+			family = settings.font,
+			style = "Bold",
+			size = settings.font_sizes.today_time,
 			features = settings.numeric_font_features,
 			typographical_width = true,
 		},
 		padding_left = settings.spacing.none,
 		padding_right = settings.spacing.none,
 		string = "",
-		width = settings.widths.temperature_label,
+		width = settings.widths.weather_stack,
 	},
 	background = {
-		padding_left = settings.spacing.compact,
-		padding_right = settings.offsets.weather_temp_overlap,
+		padding_left = settings.spacing.row_gap,
+		padding_right = settings.offsets.weather_stack_overlap,
 	},
 	popup = {
 		align = "right",
@@ -44,6 +58,7 @@ weather.temp = Sbar.add("item", "weather.temp", {
 	},
 	update_freq = 900,
 	position = "right",
+	width = settings.widths.weather_stack,
 	y_offset = settings.offsets.stack_bottom_y,
 })
 

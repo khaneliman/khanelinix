@@ -60,10 +60,16 @@ for i = 1, 10, 1 do
 end
 
 local space_creator = Sbar.add("item", {
-	padding_left = settings.spacing.large,
-	padding_right = settings.spacing.medium,
+	padding_left = settings.spacing.medium,
+	padding_right = settings.spacing.row_gap,
 	icon = {
 		string = "",
+		color = colors.overlay1,
+		font = {
+			family = settings.nerd_font,
+			style = "Regular",
+			size = settings.font_sizes.chevron_icon,
+		},
 	},
 	label = { drawing = false },
 	associated_display = "active",
@@ -74,22 +80,8 @@ space_creator:subscribe("mouse.clicked", function(_)
 end)
 
 space_creator:subscribe("space_windows_change", function(env)
-	local icon_line = ""
-	local no_app = true
-	for app, _ in pairs(env.INFO.apps) do
-		no_app = false
-		local lookup = app_icons[app]
-		if lookup == nil then
-			logger.debug("spaces", "missing_app_icon", { app = app })
-		end
-		local icon = ((lookup == nil) and app_icons["Default"] or lookup)
-		icon_line = icon_line .. " " .. icon
-	end
-	if no_app then
-		icon_line = ""
-	end
 	-- TODO: figure out animation after https://github.com/FelixKratz/SketchyBar/commit/1a192019c171e9cc7d87069dbd1822b5f25cdc89
 	-- Sbar.animate("tanh", 10, function()
-	spaces[env.INFO.space]:set({ label = icon_line })
+	spaces_utils.apply_space_windows(spaces[env.INFO.space], env.INFO.apps, app_icons, logger)
 	-- end)
 end)

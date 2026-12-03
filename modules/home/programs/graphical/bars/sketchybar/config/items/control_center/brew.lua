@@ -22,22 +22,29 @@ local brew_outdated_cmd = table.concat({
 
 local brew = Sbar.add("item", "brew", {
 	position = "right",
+	background = {
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.tight,
+	},
 	icon = {
 		string = icons.brew,
+		padding_left = settings.spacing.compact,
+		padding_right = settings.spacing.tight,
 		font = {
-			family = settings.nerd_font,
-			style = "Regular",
+			family = settings.font,
+			style = "Bold",
 			size = settings.font_sizes.control_icon,
 		},
 	},
 	label = {
 		string = "?",
+		align = "left",
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.compact,
 		font = {
 			features = settings.numeric_font_features,
 			typographical_width = true,
 		},
-		align = "right",
-		width = settings.widths.count_label,
 	},
 	update_freq = 14400,
 	popup = {

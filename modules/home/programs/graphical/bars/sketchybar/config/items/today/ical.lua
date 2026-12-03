@@ -9,21 +9,22 @@ local item_index = 0
 local ical = Sbar.add("item", "ical", {
 	icon = {
 		align = "right",
+		color = colors.blue,
 		padding_left = settings.spacing.none,
 		padding_right = settings.spacing.none,
 		string = icons.ical,
 		width = settings.widths.stack_item,
 		font = {
-			family = settings.nerd_font,
-			style = "Black",
-			size = settings.font_sizes.today_date,
+			family = settings.font,
+			style = "Bold",
+			size = settings.font_sizes.today_time,
 		},
 	},
 	label = {
 		drawing = false,
 	},
 	background = {
-		padding_left = settings.spacing.none,
+		padding_left = settings.spacing.compact,
 		padding_right = settings.spacing.none,
 	},
 	popup = {
@@ -398,7 +399,7 @@ local function add_message_row(message, color, layout)
 			string = icons.ical,
 			color = color or colors.yellow,
 			font = {
-				family = settings.nerd_font,
+				family = settings.font,
 				size = settings.font_sizes.popup_message,
 			},
 			width = row_layout.time_width,

@@ -7,7 +7,7 @@ local logger = require("helpers.logger")
 
 local memory = Sbar.add("item", "memory", {
 	background = {
-		padding_left = settings.spacing.none,
+		padding_left = settings.spacing.compact,
 	},
 	label = {
 		font = {
@@ -27,6 +27,8 @@ local memory = Sbar.add("item", "memory", {
 		string = icons.stats.memory,
 		color = colors.green,
 		font = {
+			family = settings.font,
+			style = "Bold",
 			size = settings.font_sizes.stats_icon,
 		},
 	},

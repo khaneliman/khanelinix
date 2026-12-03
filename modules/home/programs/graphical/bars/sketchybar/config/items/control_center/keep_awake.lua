@@ -13,11 +13,13 @@ local power_modes = Sbar.add("item", "power_modes", {
 		font = {
 			family = settings.nerd_font,
 			style = "Regular",
-			size = settings.font_sizes.control_icon,
+			size = 16.0,
 		},
 	},
 	background = {
 		drawing = false,
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.row_gap,
 	},
 	label = {
 		drawing = false,

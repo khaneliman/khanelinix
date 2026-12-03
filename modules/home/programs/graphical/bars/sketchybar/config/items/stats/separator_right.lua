@@ -6,15 +6,20 @@ local logger = require("helpers.logger")
 
 local separator_right = Sbar.add("item", "separator_right", {
 	background = {
-		padding_left = settings.spacing.large,
-		padding_right = settings.spacing.large,
+		padding_left = settings.spacing.medium,
+		padding_right = settings.spacing.medium,
 	},
 	label = {
 		drawing = false,
 	},
 	icon = {
 		string = "",
-		color = colors.text,
+		color = colors.overlay1,
+		font = {
+			family = settings.nerd_font,
+			style = "Regular",
+			size = settings.font_sizes.chevron_icon,
+		},
 	},
 	position = "right",
 })

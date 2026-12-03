@@ -29,22 +29,33 @@ volume.slider = Sbar.add("slider", "volume.slider", 100, {
 
 volume.icon = Sbar.add("item", "volume.icon", {
 	position = "right",
+	background = {
+		padding_left = settings.spacing.row_gap,
+		padding_right = settings.spacing.tight,
+	},
 	icon = {
 		string = icons.volume._100,
 		width = settings.spacing.none,
 		align = "left",
-		color = colors.grey,
+		color = colors.overlay0,
+		padding_left = settings.spacing.compact,
+		padding_right = settings.spacing.none,
 		font = {
+			family = settings.font,
 			style = "Regular",
-			size = settings.font_sizes.popup_header,
+			size = settings.font_sizes.control_icon,
 		},
 	},
 	label = {
 		width = settings.widths.volume_label,
 		align = "left",
+		color = colors.text,
+		padding_left = settings.spacing.none,
+		padding_right = settings.spacing.tight,
 		font = {
+			family = settings.font,
 			style = "Regular",
-			size = settings.font_sizes.popup_header,
+			size = settings.font_sizes.control_icon,
 		},
 	},
 })

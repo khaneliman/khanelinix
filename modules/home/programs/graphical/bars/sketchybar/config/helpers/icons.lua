@@ -10,6 +10,8 @@ return {
 	power = "",
 	reboot = "",
 	sleep = "⏾",
+	clipboard = "􀉄",
+	checkmark = "􀆅",
 	ical = "􀉉",
 	volume = {
 		_100 = "􀊩",
@@ -60,7 +62,7 @@ return {
 	bluetooth_off = "󰂲",
 	bluetooth_devices = {
 		controller = "􀛸",
-		default = "󰂯",
+		default = "􀖀",
 		headphones = "􀑈",
 		keyboard = "􀤃",
 		mouse = "􀤒",
@@ -77,6 +79,9 @@ return {
 		discussion = "􀒤",
 		pull_request = "􀙡",
 		commit = "􀡚",
+		release = "􀋡",
+		alert = "􀇿",
+		check = "􀁢",
 		indicator = "",
 	},
 	spotify = {

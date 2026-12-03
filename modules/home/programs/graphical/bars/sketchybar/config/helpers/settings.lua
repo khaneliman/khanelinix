@@ -27,6 +27,8 @@ local dimensions = {
 	bar_border_width = 2,
 	bar_height = 40,
 	bar_margin = 10,
+	github_popup_header_height = 28,
+	github_popup_row_height = 24,
 	item_corner_radius = 9,
 	item_height = 30,
 	popup_background_corner_radius = 11,
@@ -45,8 +47,10 @@ local dimensions = {
 local font_sizes = {
 	default_icon = 20.0,
 	default_label = 13.0,
-	control_icon = 19.0,
-	front_app = 12.0,
+	chevron_icon = 15.0,
+	control_icon = 15.0,
+	control_nerd_icon = 17.0,
+	front_app = 13.0,
 	nix_label = 9.0,
 	popup_label = 11.0,
 	popup_message = 12.0,
@@ -59,16 +63,20 @@ local font_sizes = {
 	stats_large_icon = 16,
 	today_date = 14.0,
 	today_time = 12.0,
+	weather_icon = 15.0,
 }
 
 local widths = {
-	apple_divider = 110,
+	apple_divider = 148,
 	count_label = 16,
 	date_label = 112,
+	github_popup_max = 480,
+	github_popup_min = 360,
 	network_icon = 14,
 	network_label = 52,
 	network_stack = 70,
-	percent_label = 32,
+	percent_label = 34,
+	popup_icon = 24,
 	popup_process = 248,
 	popup_process_wide = 264,
 	popup_network = 252,
@@ -78,14 +86,15 @@ local widths = {
 	today_popup_time = 82,
 	temperature_label = 30,
 	time_label = 90,
-	volume_label = 25,
+	volume_label = 22,
 	volume_slider = 100,
+	weather_stack = 38,
 	wifi_popup = 250,
 	wifi_popup_icon = 30,
-	yabai_icon = 30,
+	yabai_icon = 26,
 }
 
-widths.wifi_popup_label = widths.wifi_popup - widths.wifi_popup_icon
+widths.wifi_popup_label = widths.wifi_popup - widths.wifi_popup_icon - (spacing.popup * 2)
 widths.today_popup_min = widths.date_label + widths.stack_item
 widths.today_popup_label = widths.today_popup - widths.today_popup_time
 
@@ -93,6 +102,12 @@ local calendar = {
 	char_width = 7,
 	event_limit = 18,
 	title_width = 64,
+}
+
+local github = {
+	per_repo_limit = 4,
+	max_page_rows = 20,
+	title_max_chars = 52,
 }
 
 local offsets = {
@@ -104,16 +119,17 @@ local offsets = {
 	nix_icon_y = 6,
 	nix_label_overlap = -16,
 	nix_label_y = -6,
-	network_down_y = -7,
+	network_down_y = -6,
 	network_stack_overlap = -widths.network_stack,
-	network_up_y = 7,
+	network_up_y = 6,
 	space_label_y = -spacing.hairline,
-	stack_bottom_y = -8,
+	stack_bottom_y = -6,
 	stack_top_y = 6,
 	today_date_indent = 10,
 	today_time_indent = 6,
 	weather_icon_overlap = -15,
 	weather_rule_y = -12,
+	weather_stack_overlap = -widths.weather_stack,
 	weather_temp_overlap = -30,
 	wifi_rule_y = -15,
 }
@@ -149,6 +165,7 @@ return {
 	offsets = offsets,
 	animation = animation,
 	calendar = calendar,
+	github = github,
 	collapse_padding = collapse_padding,
 	percent_label_width = widths.percent_label,
 	count_label_width = widths.count_label,

@@ -7,6 +7,8 @@ local logger = require("helpers.logger")
 
 if wm_config.use_yabai then
 	local yabai = Sbar.add("item", "yabai", {
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.tight,
 		icon = {
 			color = colors.peach,
 			font = {
@@ -140,7 +142,7 @@ local front_app = Sbar.add("item", "front_app", {
 		color = colors.text,
 		font = {
 			family = settings.font,
-			style = "Black",
+			style = "Bold",
 			size = settings.font_sizes.front_app,
 		},
 	},

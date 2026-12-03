@@ -7,7 +7,7 @@ local logger = require("helpers.logger")
 
 local cpu = Sbar.add("item", "cpu", {
 	background = {
-		padding_left = settings.spacing.none,
+		padding_left = settings.spacing.compact,
 		padding_right = settings.spacing.none,
 	},
 	label = {
@@ -28,6 +28,8 @@ local cpu = Sbar.add("item", "cpu", {
 		string = icons.stats.cpu,
 		color = colors.blue,
 		font = {
+			family = settings.font,
+			style = "Bold",
 			size = settings.font_sizes.stats_icon,
 		},
 	},

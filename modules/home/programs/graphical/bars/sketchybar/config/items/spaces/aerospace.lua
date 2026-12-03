@@ -75,10 +75,16 @@ for i = 1, 8, 1 do
 end
 
 local window_tracker = Sbar.add("item", {
-	padding_left = settings.spacing.large,
-	padding_right = settings.spacing.medium,
+	padding_left = settings.spacing.medium,
+	padding_right = settings.spacing.row_gap,
 	icon = {
 		string = "",
+		color = colors.overlay1,
+		font = {
+			family = settings.nerd_font,
+			style = "Regular",
+			size = settings.font_sizes.chevron_icon,
+		},
 	},
 	label = { drawing = false },
 	associated_display = "active",
@@ -87,27 +93,6 @@ local window_tracker = Sbar.add("item", {
 local pending_update = false
 local update_timer_active = false
 local last_workspace_labels = {}
-
-local function icon_line_for_workspace(apps)
-	local app_names = {}
-	for app, _ in pairs(apps) do
-		table.insert(app_names, app)
-	end
-
-	table.sort(app_names)
-
-	if #app_names == 0 then
-		return ""
-	end
-
-	local icon_parts = {}
-	for _, app in ipairs(app_names) do
-		local lookup = app_icons[app]
-		table.insert(icon_parts, (lookup == nil) and app_icons["Default"] or lookup)
-	end
-
-	return " " .. table.concat(icon_parts, " ")
-end
 
 local function do_update()
 	Sbar.exec([[aerospace list-windows --all --format '%{workspace}|%{app-name}']], function(result)
@@ -130,10 +115,10 @@ local function do_update()
 		end
 
 		for workspace_num = 1, 8 do
-			local icon_line = icon_line_for_workspace(workspace_apps[tostring(workspace_num)])
+			local icon_line = spaces_utils.build_icon_line(workspace_apps[tostring(workspace_num)], app_icons, logger)
 			if last_workspace_labels[workspace_num] ~= icon_line and spaces[workspace_num] ~= nil then
 				last_workspace_labels[workspace_num] = icon_line
-				spaces[workspace_num]:set({ label = { string = icon_line } })
+				spaces_utils.apply_space_windows(spaces[workspace_num], nil, app_icons, logger, icon_line)
 			end
 		end
 

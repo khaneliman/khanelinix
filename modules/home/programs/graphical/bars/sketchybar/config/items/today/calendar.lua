@@ -18,6 +18,9 @@ today.cal = Sbar.add("item", "date", {
 		},
 		width = settings.widths.date_label,
 	},
+	label = {
+		drawing = false,
+	},
 	position = "right",
 	update_freq = 60,
 	width = settings.widths.stack_item,
@@ -39,7 +42,7 @@ today.clock = Sbar.add("item", "clock", {
 		width = settings.widths.time_label,
 	},
 	label = {
-		padding_left = settings.offsets.clock_label_overlap,
+		drawing = false,
 	},
 	background = {
 		padding_left = settings.spacing.none,

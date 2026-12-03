@@ -16,8 +16,9 @@ apple.logo = Sbar.add("item", "apple.logo", {
 	icon = {
 		string = icons.apple,
 		font = {
+			family = settings.font,
 			style = "Black",
-			size = settings.font_sizes.default_icon,
+			size = 18.0,
 		},
 		color = colors.green,
 	},
@@ -29,20 +30,39 @@ apple.logo = Sbar.add("item", "apple.logo", {
 	},
 })
 
-local function add_apple_item(name, icon_string, label_string, click_cmd)
+local function add_apple_item(name, icon_string, label_string, click_cmd, is_sf_symbol)
 	local item = Sbar.add("item", "apple." .. name, {
 		position = "popup." .. apple.logo.name,
 		icon = {
 			string = icon_string,
-			padding_left = settings.spacing.regular,
+			align = "center",
+			width = settings.widths.popup_icon,
+			padding_left = settings.spacing.medium,
+			font = {
+				family = is_sf_symbol and settings.font or settings.nerd_font,
+				style = "Bold",
+				size = settings.font_sizes.control_icon,
+			},
 		},
-		label = label_string,
+		label = {
+			string = label_string,
+			padding_right = settings.spacing.wide,
+		},
 		background = {
 			color = 0x00000000,
+			corner_radius = 6,
 			height = settings.dimensions.item_height,
 			drawing = true,
 		},
 	})
+
+	item:subscribe("mouse.entered", function()
+		item:set({ background = { color = colors.surface0 } })
+	end)
+
+	item:subscribe("mouse.exited", function()
+		item:set({ background = { color = 0x00000000 } })
+	end)
 
 	item:subscribe("mouse.clicked", function(_)
 		logger.debug("apple", "menu_item_clicked", { item = "apple." .. name })
@@ -53,8 +73,8 @@ local function add_apple_item(name, icon_string, label_string, click_cmd)
 	return item
 end
 
-apple.prefs = add_apple_item("prefs", icons.preferences, "Preferences", "open -a 'System Preferences'")
-apple.activity = add_apple_item("activity", icons.activity, "Activity", "open -a 'Activity Monitor'")
+apple.prefs = add_apple_item("prefs", icons.preferences, "Preferences", "open -a 'System Preferences'", true)
+apple.activity = add_apple_item("activity", icons.activity, "Activity", "open -a 'Activity Monitor'", true)
 
 apple.divider = Sbar.add("item", "apple.divider", {
 	position = "popup." .. apple.logo.name,
@@ -78,16 +98,28 @@ apple.lock = add_apple_item(
 	"lock",
 	icons.lock,
 	"Lock Screen",
-	'osascript -e \'tell application "System Events" to keystroke "q" using {command down,control down}\''
+	'osascript -e \'tell application "System Events" to keystroke "q" using {command down,control down}\'',
+	true
 )
 apple.logout = add_apple_item(
 	"logout",
 	icons.logout,
 	"Logout",
-	'osascript -e \'tell application "System Events" to keystroke "q" using {command down,shift down}\''
+	'osascript -e \'tell application "System Events" to keystroke "q" using {command down,shift down}\'',
+	false
 )
-apple.sleep = add_apple_item("sleep", icons.sleep, "Sleep", "osascript -e 'tell app \"System Events\" to sleep'")
-apple.reboot =
-	add_apple_item("reboot", icons.reboot, "Reboot", "osascript -e 'tell app \"loginwindow\" to «event aevtrrst»'")
-apple.shutdown =
-	add_apple_item("shutdown", icons.power, "Shutdown", "osascript -e 'tell app \"loginwindow\" to «event aevtrsdn»'")
+apple.sleep = add_apple_item("sleep", icons.sleep, "Sleep", "osascript -e 'tell app \"System Events\" to sleep'", false)
+apple.reboot = add_apple_item(
+	"reboot",
+	icons.reboot,
+	"Reboot",
+	"osascript -e 'tell app \"loginwindow\" to «event aevtrrst»'",
+	false
+)
+apple.shutdown = add_apple_item(
+	"shutdown",
+	icons.power,
+	"Shutdown",
+	"osascript -e 'tell app \"loginwindow\" to «event aevtrsdn»'",
+	false
+)

@@ -27,6 +27,12 @@ local items = {
 
 if keep_awake then
 	table.insert(items, 1, keep_awake.name)
+elseif battery.set then
+	battery:set({
+		background = {
+			padding_right = settings.spacing.row_gap,
+		},
+	})
 end
 
 Sbar.add("bracket", items, {

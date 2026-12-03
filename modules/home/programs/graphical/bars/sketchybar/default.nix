@@ -209,11 +209,14 @@ in
             grey = ${toLua colors.muted},
             white = ${toLua colors.foreground},
             blue = ${toLua colors.accent},
+            cyan = ${toLua colors.secondary},
+            mauve = ${toLua colors.tertiary},
             green = ${toLua colors.success},
             yellow = ${toLua colors.warning},
             peach = ${toLua colors.orange},
             maroon = ${toLua colors.danger},
             red = ${toLua colors.danger},
+            pink = ${toLua colors.pink},
           }
 
           local workspaceColors = {
