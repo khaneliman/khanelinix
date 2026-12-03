@@ -7,8 +7,6 @@
 }:
 let
   inherit (lib.khanelinix) enabled;
-  inherit (lib) mkMerge;
-
 in
 {
   imports = [
@@ -71,18 +69,14 @@ in
         };
       };
 
-      wms = mkMerge [
-        {
-          hyprland = {
-            enable = true;
-            gamemode.vrr.enable = true; # Odyssey G9 (DP-1) supports VRR
-          };
-          niri = enabled;
-        }
-        {
-          sway.enable = true;
-        }
-      ];
+      wms = {
+        hyprland = {
+          enable = true;
+          gamemode.vrr.enable = true; # Odyssey G9 (DP-1) supports VRR
+        };
+        niri = enabled;
+        sway = enabled;
+      };
     };
 
     services = {
@@ -181,19 +175,7 @@ in
         enable = true;
       };
 
-      snapper = {
-        enable = true;
-        configs = {
-          # Example
-          # Don't really store anything worth keeping backups here for
-          # Documents = {
-          #   ALLOW_USERS = [ "khaneliman" ];
-          #   SUBVOLUME = "/home/khaneliman/Documents";
-          #   TIMELINE_CLEANUP = true;
-          #   TIMELINE_CREATE = true;
-          # };
-        };
-      };
+      snapper = enabled;
 
       openssh = {
         enable = true;
@@ -235,7 +217,6 @@ in
     };
 
     security = {
-      # doas = enabled;
       keyring = enabled;
       sudo-rs = enabled;
       sops = {
@@ -270,8 +251,6 @@ in
     };
 
     theme = {
-      # gtk = enabled;
-      # qt = enabled;
       stylix = {
         enable = true;
         theme = "tokyo-night-dark";

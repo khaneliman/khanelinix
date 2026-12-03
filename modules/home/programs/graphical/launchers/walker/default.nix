@@ -143,7 +143,7 @@ in
         // lib.optionalAttrs config.wayland.windowManager.hyprland.enable {
           hyprland = {
             enabled = true;
-            path = "${config.xdg.configHome}/hypr/hyprland.conf";
+            path = "${config.xdg.configHome}/hypr/hyprland.lua";
           };
         };
 

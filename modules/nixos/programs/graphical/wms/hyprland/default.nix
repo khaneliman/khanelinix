@@ -26,14 +26,14 @@ let
   );
 in
 {
-  options.khanelinix.programs.graphical.wms.hyprland = with types; {
+  options.khanelinix.programs.graphical.wms.hyprland = {
     enable = lib.mkEnableOption "Hyprland";
     enableDebug = lib.mkEnableOption "debug mode";
     customConfigFiles =
-      mkOpt attrs { }
+      mkOpt types.attrs { }
         "Custom configuration files that can be used to override the default files.";
-    customFiles = mkOpt attrs { } "Custom files that can be used to override the default files.";
-    wallpaper = mkOpt (nullOr package) null "The wallpaper to display.";
+    customFiles = mkOpt types.attrs { } "Custom files that can be used to override the default files.";
+    wallpaper = mkOpt (types.nullOr types.package) null "The wallpaper to display.";
     gamemode.vrr.enable = lib.mkEnableOption "toggling Hyprland VRR mode during gamemode (only for VRR-capable displays)";
   };
 

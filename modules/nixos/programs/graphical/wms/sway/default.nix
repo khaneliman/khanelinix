@@ -12,11 +12,11 @@ let
   cfg = config.khanelinix.programs.graphical.wms.sway;
 in
 {
-  options.khanelinix.programs.graphical.wms.sway = with types; {
+  options.khanelinix.programs.graphical.wms.sway = {
     enable = lib.mkEnableOption "Sway";
     withUWSM = lib.mkEnableOption "Universal Wayland Session Manager integration";
-    extraConfig = mkOpt str "" "Additional configuration for the Sway config file.";
-    wallpaper = mkOpt (nullOr package) null "The wallpaper to display.";
+    extraConfig = mkOpt types.str "" "Additional configuration for the Sway config file.";
+    wallpaper = mkOpt (types.nullOr types.package) null "The wallpaper to display.";
   };
 
   config = mkIf cfg.enable {

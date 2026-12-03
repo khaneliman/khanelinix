@@ -16,10 +16,10 @@ let
   cfg = config.khanelinix.programs.graphical.wms.niri;
 in
 {
-  options.khanelinix.programs.graphical.wms.niri = with types; {
+  options.khanelinix.programs.graphical.wms.niri = {
     enable = lib.mkEnableOption "Niri";
     package = mkOption {
-      type = package;
+      type = types.package;
       default = pkgs.niri;
       defaultText = literalExpression "pkgs.niri";
       description = "Niri package to install.";
