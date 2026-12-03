@@ -5,18 +5,17 @@ for modules, options, and configuration patterns.
 
 ## Start here
 
-- [Start Here](start-here.md) — quickstart, minimal examples, and repo layout
-- [Architecture](architecture.md) — configuration hierarchy and design
-  principles
-- [Platforms](platforms/index.md) — NixOS, Darwin, and Home Manager entry points
+- [Start Here](start-here.md): quickstart, minimal examples, and repo layout
+- [Architecture](architecture.md): configuration hierarchy and design principles
+- [Platforms](platforms/index.md): NixOS, Darwin, and Home Manager entry points
 
 ## Core references
 
-- [Module Enablement](module-enablement/index.md) — archetypes, suites, and
+- [Module Enablement](module-enablement/index.md): archetypes, suites, and
   overrides
-- [Options](options/index.md) — generated options docs by platform
-- [Docs Pipeline](docs-pipeline.md) — how this site is built
-- [Glossary](glossary.md) — definitions for common terms
+- [Options](options/index.md): generated options docs by platform
+- [Docs Pipeline](docs-pipeline.md): how this site is built
+- [Glossary](glossary.md): definitions for common terms
 
 ## Tips
 

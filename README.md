@@ -13,9 +13,13 @@
 </a>
 </p>
 
-Welcome to khanelinix, a personal Nix configuration repository. This repository
-contains my NixOS and Nixpkgs configurations, along with various tools and
-customizations to enhance the Nix experience.
+Welcome to khanelinix, a modular NixOS, nix-darwin, and Home Manager
+configuration repository. It unifies Linux workstations and servers with macOS
+around TokyoNight theming (Stylix plus curated per-app palettes),
+[khanelivim](https://github.com/khaneliman/khanelivim), shared keyboard-first
+ergonomics across compositors and macOS window managers, Ghostty,
+`limux`/`cmux`, and `tmux`/`sesh`/`zellij` multiplexers, and declarative AI
+tooling under `modules/common/ai-tools/`.
 
 ## Table of Contents
 
@@ -78,28 +82,33 @@ directory.
 
 Here's an overview of what my Nix configuration offers:
 
-- **External Dependency Integrations**:
-  - [Khanelivim](https://github.com/khaneliman/khanelivim) custom neovim
-    configuration built with nixvim.
-  - Access NUR expressions for Firefox addons and other enhancements.
-  - Integration with Hyprland and other Wayland compositors.
+- **Unified Multi-Host Stack**:
+  - [Khanelivim](https://github.com/khaneliman/khanelivim) Neovim configuration
+    built with nixvim and matched to host profiles and active TokyoNight colors.
+  - Shared Wayland compositors (`hyprland`, `niri`, `sway`) and macOS window
+    management (`yabai`, `skhd`, `aerospace`, `hammerspoon`) with aligned `1..8`
+    workspaces, `limux`/`cmux` workspace terminals, Ghostty, and
+    `tmux`/`sesh`/`zellij`.
+  - Reusable NixOS, `nix-darwin`, and Home Manager modules exported cleanly via
+    `nixosModules.default`, `darwinModules.default`,
+    `homeManagerModules.default`, `overlays`, and `packages`.
 
-- **macOS Support**: Seamlessly configure and manage Nix on macOS using the
-  power of [Nix-darwin](https://github.com/LnL7/nix-darwin), also leveraging
-  homebrew for GUI applications.
+- **macOS Support**: Manage macOS declaratively with
+  [nix-darwin](https://github.com/nix-darwin/nix-darwin), Stylix, and Homebrew
+  integration for GUI applications.
 
-- **Home Manager**: Manage your dotfiles, home environment, and user-specific
-  configurations with
+- **Home Manager**: Manage dotfiles, user services, themes, and desktop
+  environments with
   [Home Manager](https://github.com/nix-community/home-manager).
 
-- **DevShell Support**: The flake provides a development shell (`devShell`) to
-  support maintaining this flake. You can use the devShell for convenient
-  development and maintenance of your Nix environment.
+- **DevShell Support**: The flake provides language and repository `devShells`
+  in `flake/dev/shells/` for maintaining the repository and project toolchains.
 
-- **CI with Cachix**: The configuration includes continuous integration (CI)
-  that pushes built artifacts to [Cachix](https://github.com/cachix/cachix).
-  This ensures efficient builds and reduces the need to build dependencies on
-  your local machine.
+- **CI and Caching**: GitHub Actions in `.github/workflows/check.yml` validates
+  flake templates, runs `nix flake check` (including `docs-html`,
+  `neutral-consumers`, and `standalone-homes`) and pre-commit hooks on Linux,
+  evaluates `aarch64-darwin` derivations, and uses the `khanelinix`
+  [Cachix](https://github.com/cachix/cachix) binary cache.
 
 - **Utilize sops-nix**: Secret management with
   [sops-nix](https://github.com/Mic92/sops-nix) for secure and encrypted
@@ -146,50 +155,58 @@ This flake-parts based approach provides excellent modularity and makes it easy
 to maintain and extend the configuration while keeping related functionality
 organized.
 
-# Exported packages
+## Exported Modules and Packages
 
-Run packages directly with:
+Run exported packages directly with:
 
 ```console
-nix run --extra-experimental-features 'nix-command flakes' github:khaneliman/khanelinix#packageName
+nix run --extra-experimental-features 'nix-command flakes' github:khaneliman/khanelinix#<packageName>
 ```
 
-Or install from the `packages` output. For example:
+Or consume `nixosModules.default`, `darwinModules.default`,
+`homeManagerModules.default`, `overlays`, and `packages` from your own flake
+(see [Start Here](docs/start-here.md)):
 
 ```nix
-# flake.nix
 {
   inputs.khanelinix = {
     url = "github:khaneliman/khanelinix";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-}
 
-# configuration.nix
-{pkgs, inputs, system, ...}: {
-  environment.systemPackages = [
-    inputs.khanelinix.packages."${system}".packageName
-  ];
+  outputs =
+    { nixpkgs, khanelinix, ... }:
+    {
+      nixosConfigurations.my-host = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          khanelinix.nixosModules.default
+          {
+            nixpkgs.overlays = [ khanelinix.overlays.default ];
+          }
+        ];
+      };
+    };
 }
 ```
 
-# Screenshots
+## Screenshots
 
-## MacOS
+### macOS
 
 <img width="1512" alt="image" src="https://github.com/khaneliman/khanelinix/assets/1778670/abbd501e-60c4-46c3-927d-12890dadd811">
 
-## NixOS
+### NixOS
 
 ![image](https://github.com/khaneliman/khanelinix/assets/1778670/34aebc9c-b053-4ccf-9540-6da5e93a77d5)
 
-# Resources
+## Resources
 
 Other configurations from where I learned and copied:
 
-- [JakeHamilton/config](https://github.com/jakehamilton/config) *Main
-  inspiration and started with
-- [FelixKrats/dotfiles](https://github.com/FelixKratz/dotfiles) *Sketchybar
-  design and implementation
+- [JakeHamilton/config](https://github.com/jakehamilton/config) (main
+  inspiration and initial structure)
+- [FelixKratz/dotfiles](https://github.com/FelixKratz/dotfiles) (Sketchybar
+  design and implementation)
 - [Fufexan/dotfiles](https://github.com/fufexan/dotfiles)
 - [NotAShelf/nyx](https://github.com/NotAShelf/nyx)

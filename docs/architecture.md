@@ -11,13 +11,13 @@ single option namespace: `khanelinix.*`.
 
 ## Configuration hierarchy (7 levels)
 
-1. **Flake entry points** (`flake.nix`) — inputs and outputs.
-2. **Shared library** (`lib/`) — helpers and overlays.
-3. **Common modules** (`modules/common/`) — shared system-level pieces.
-4. **Platform modules** (`modules/nixos/`, `modules/darwin/`) — system config.
-5. **Home modules** (`modules/home/`) — user-space config.
-6. **Suites & archetypes** — bundled defaults and opinionated stacks.
-7. **Host/user configs** (`systems/`, `homes/`) — concrete deployments.
+1. **Flake entry points** (`flake.nix`): inputs and outputs.
+2. **Shared library** (`lib/`): helpers and overlays.
+3. **Common modules** (`modules/common/`): shared system-level pieces.
+4. **Platform modules** (`modules/nixos/`, `modules/darwin/`): system config.
+5. **Home modules** (`modules/home/`): user-space config.
+6. **Suites & archetypes**: bundled defaults and opinionated stacks.
+7. **Host/user configs** (`systems/`, `homes/`): concrete deployments.
 
 ## Option namespace
 

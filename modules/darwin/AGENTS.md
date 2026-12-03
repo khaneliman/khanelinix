@@ -2,7 +2,7 @@
 
 ## Main Areas
 
-- `archetypes/`: personal, workstation, and VM machine identities
+- `archetypes/`: build-host, personal, workstation, and VM machine identities
 - `suites/`: macOS capability bundles
 - `services/`: LaunchDaemons and system services
 - `desktop/`: window-manager integration
