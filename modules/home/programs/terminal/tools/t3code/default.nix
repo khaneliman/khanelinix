@@ -495,11 +495,19 @@ in
             }
             {
               provider = "antigravity";
+              model = "gemini-4-carbon";
+            }
+            {
+              provider = "antigravity";
               model = "gemini-4-neon";
             }
             {
               provider = "antigravity";
               model = "gemini-4-hydrogen";
+            }
+            {
+              provider = "antigravity";
+              model = "gemini-pro-orchestrator";
             }
             {
               provider = "antigravity";
