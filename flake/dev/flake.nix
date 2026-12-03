@@ -23,7 +23,6 @@
         lanzaboote.follows = "";
         llm-agents.follows = "";
         mcp-servers-nix.follows = "";
-        niri.follows = "";
         nix-darwin.follows = "";
         nix-flatpak.follows = "";
         nix-index-database.follows = "";

@@ -124,7 +124,15 @@ in
             ];
           };
 
-          mcp.enable = mkForce true;
+          mcp = {
+            enable = mkForce true;
+            filesystem.args = [
+              config.home.homeDirectory
+              "${config.home.homeDirectory}/khanelinix"
+              "/mnt/c/Users/au09163/source/"
+              "/nix/store"
+            ];
+          };
           ssh = enabled;
         };
       };
@@ -186,13 +194,6 @@ in
         NPM_CONFIG_CACHE = "${config.xdg.cacheHome}/npm";
       };
     };
-
-    mcp.servers.filesystem.args = [
-      config.home.homeDirectory
-      "${config.home.homeDirectory}/khanelinix"
-      "/mnt/c/Users/au09163/source/"
-      "/nix/store"
-    ];
 
     opencode.settings = {
       lsp = {

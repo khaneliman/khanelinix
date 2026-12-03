@@ -10,7 +10,9 @@ let
   inherit (lib)
     getExe
     hasAttrByPath
+    mkIf
     ;
+  inherit (lib.khanelinix) mkBoolOpt mkOpt;
 
   cfg = config.khanelinix.programs.terminal.tools.mcp;
   mcpPkgs = inputs.mcp-servers-nix.packages.${system};
@@ -23,7 +25,24 @@ in
   options.khanelinix.programs.terminal.tools.mcp = {
     enable = lib.mkEnableOption "MCP (Model Context Protocol) servers";
 
+    bevy.enable = mkBoolOpt config.khanelinix.suites.development.gameEnable "Whether to enable the Bevy BRP MCP server.";
+    codeReviewGraph.enable = mkBoolOpt true "Whether to register the code-review-graph MCP server.";
+    fetch.enable = mkBoolOpt true "Whether to register the fetch MCP server.";
+    filesystem = {
+      enable = mkBoolOpt true "Whether to register the filesystem MCP server.";
+      args = mkOpt (lib.types.listOf lib.types.str) [
+        config.home.homeDirectory
+        "${config.home.homeDirectory}/Documents"
+        "${config.home.homeDirectory}/khanelinix"
+        "/nix/store"
+      ] "Allowed directories for the filesystem MCP server.";
+    };
     firefox.enable = lib.mkEnableOption "Mozilla MCP access to an existing Firefox session";
+    git.enable = mkBoolOpt true "Whether to register the git MCP server.";
+    nixos.enable = mkBoolOpt true "Whether to register the mcp-nixos server.";
+    semble.enable = mkBoolOpt true "Whether to register the Semble MCP server.";
+    sequentialThinking.enable = mkBoolOpt true "Whether to register the sequential-thinking MCP server.";
+    tavily.enable = mkBoolOpt true "Whether to register the Tavily MCP server.";
 
     blender = {
       enable = lib.mkEnableOption "Blender MCP server and add-on";
@@ -60,41 +79,35 @@ in
       # See: https://modelcontextprotocol.io/
       enable = true;
       servers = {
-        fetch = {
+        fetch = mkIf cfg.fetch.enable {
           # Native browser and web tools cover routine retrieval.
           enabled = false;
           command = getExe mcpPkgs.mcp-server-fetch;
         };
 
-        filesystem = {
+        filesystem = mkIf cfg.filesystem.enable {
           # Native file and shell tools cover repository-local reads.
           enabled = false;
           command = getExe pkgs.mcp-server-filesystem;
-          args = lib.mkDefault [
-            config.home.homeDirectory
-            "${config.home.homeDirectory}/Documents"
-            "${config.home.homeDirectory}/khanelinix"
-            "/nix/store"
-          ];
+          inherit (cfg.filesystem) args;
         };
 
-        sequential-thinking = {
+        sequential-thinking = mkIf cfg.sequentialThinking.enable {
           enabled = false;
           command = getExe pkgs.mcp-server-sequential-thinking;
         };
 
-        git = {
+        git = mkIf cfg.git.enable {
           # Native shell tools cover Git inspection and mutation.
           enabled = false;
           command = getExe mcpPkgs.mcp-server-git;
         };
 
-        bevy-brp = {
+        bevy-brp = mkIf cfg.bevy.enable {
           command = getExe pkgs.khanelinix.bevy-brp-mcp;
         };
 
-        blender = {
-          enabled = cfg.blender.enable;
+        blender = mkIf cfg.blender.enable {
           command = getExe blenderMcpPackage;
           env = {
             BLENDER_MCP_HOST = cfg.blender.host;
@@ -102,33 +115,34 @@ in
           };
         };
 
-        firefox-devtools = {
-          enabled = cfg.firefox.enable;
+        firefox-devtools = mkIf cfg.firefox.enable {
           command = getExe pkgs.firefox-devtools-mcp;
           # Attach only when Firefox was explicitly started with --marionette.
           args = [ "--connect-existing" ];
         };
 
-        code-review-graph = {
+        code-review-graph = mkIf cfg.codeReviewGraph.enable {
           enabled = false;
           command = getExe pkgs.code-review-graph;
           args = [ "mcp" ];
         };
 
-        semble = {
+        semble = mkIf cfg.semble.enable {
           enabled = false;
           command = lib.getExe' pkgs.semble "semble-mcp";
         };
 
-        tavily = {
-          enabled = false;
-          command = getExe mcpPkgs.tavily-mcp;
-        }
-        // lib.optionalAttrs hasTavilyApiKey {
-          env = {
-            TAVILY_API_KEY.file = config.sops.secrets.TAVILY_API_KEY.path;
-          };
-        };
+        tavily = mkIf cfg.tavily.enable (
+          {
+            enabled = false;
+            command = getExe mcpPkgs.tavily-mcp;
+          }
+          // lib.optionalAttrs hasTavilyApiKey {
+            env = {
+              TAVILY_API_KEY.file = config.sops.secrets.TAVILY_API_KEY.path;
+            };
+          }
+        );
 
         # BLOCKED: no packaged Azure DevOps MCP server. Neither
         # mcp-servers-nix nor the pinned nixpkgs ships @azure-devops/mcp, and
@@ -136,7 +150,7 @@ in
         # Add the entry once the server is packaged, and read the PAT from
         # sops the same way tavily reads TAVILY_API_KEY.
 
-        nixos = {
+        nixos = mkIf cfg.nixos.enable {
           # Native nix eval and the pinned source trees cover routine lookups.
           enabled = false;
           command = getExe pkgs.mcp-nixos;

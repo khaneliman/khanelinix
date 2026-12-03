@@ -53,7 +53,7 @@ in
         };
 
         os = {
-          editPreset = "nvim";
+          editPreset = lib.mkIf config.khanelinix.programs.terminal.editors.neovim.enable "nvim";
         };
 
         customCommands = import ./custom-commands.nix;

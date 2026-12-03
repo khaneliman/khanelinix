@@ -1,8 +1,13 @@
 # OpenCode formatters configuration module
 # Defines code formatters for different programming languages
-{ lib, pkgs, ... }:
 {
-  config = {
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
+  config = lib.mkIf config.khanelinix.programs.terminal.tools.opencode.enable {
     programs.opencode.settings.formatter = {
       nixfmt = {
         command = [

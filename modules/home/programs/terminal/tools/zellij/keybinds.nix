@@ -1,5 +1,10 @@
 {
-  config = {
+  config,
+  lib,
+  ...
+}:
+{
+  config = lib.mkIf config.khanelinix.programs.terminal.tools.zellij.enable {
     programs = {
       zellij = {
         settings = {

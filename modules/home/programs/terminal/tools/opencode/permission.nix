@@ -1,5 +1,10 @@
-{ lib, ... }:
+{
+  config,
+  lib,
+  ...
+}:
 let
+  cfg = config.khanelinix.programs.terminal.tools.opencode;
   permissions = import (lib.getFile "modules/common/ai-tools/permissions.nix");
 
   globPermissionAttrs =
@@ -12,7 +17,7 @@ let
     );
 in
 {
-  config = {
+  config = lib.mkIf cfg.enable {
     programs.opencode.settings.permission = {
       # edit covers edit, write, and patch.
       edit = "ask";

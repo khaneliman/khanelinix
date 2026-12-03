@@ -26,6 +26,12 @@ let
     "debug"
   ];
 
+  neovimLib = import ./lib.nix { };
+
+  installedPackageNameSet = neovimLib.mkInstalledPackageNameSet {
+    inherit lib options;
+  };
+
   mkBaseKhanelivimConfiguration =
     profile:
     if profile == "standard" then
@@ -33,48 +39,29 @@ let
     else
       inputs.khanelivim.lib.mkNixvimConfig { inherit system profile; };
 
-  mkNeovimLib =
-    profile:
-    import ./lib.nix {
-      inherit lib options;
-      khanelivimConfiguration = mkBaseKhanelivimConfiguration profile;
-    };
-
   mkKhanelivimModules =
     profile:
     [
       {
-        config = lib.mkMerge [
-          {
-            # Avoid evaluating/building Nixvim man docs unless explicitly enabled.
-            enableMan = lib.mkForce false;
+        config = {
+          # Avoid evaluating/building Nixvim man docs unless explicitly enabled.
+          enableMan = lib.mkForce false;
 
-            # Nixvim's package maps still use luaPackages, an alias disabled
-            # here. Khanelivim's package set also lacks this flake's overlay
-            # that keeps bicep building on Darwin.
-            plugins = {
-              lint.autoInstall.overrides.luacheck = pkgs.lua55Packages.luacheck;
-              conform-nvim.autoInstall.overrides = { inherit (pkgs) bicep; };
-            };
-            lsp.servers.teal_ls.package = pkgs.lua55Packages.teal-language-server;
+          # Nixvim's package maps still use luaPackages, an alias disabled
+          # here. Khanelivim's package set also lacks this flake's overlay
+          # that keeps bicep building on Darwin.
+          plugins = {
+            lint.autoInstall.overrides.luacheck = pkgs.lua55Packages.luacheck;
+            conform-nvim.autoInstall.overrides = { inherit (pkgs) bicep; };
+          };
+          lsp.servers.teal_ls.package = pkgs.lua55Packages.teal-language-server;
 
-            # Automatically disable dependencies that are already in home.packages
-            dependencies = lib.genAttrs (mkNeovimLib profile).dependenciesToDisable (_: disabled);
-
-            # FIXME: insane memory usage
-            # lsp.servers.nixd.settings.settings.nixd =
-            #   let
-            #     flake = ''(builtins.getFlake "${inputs.self}")'';
-            #   in
-            #   {
-            #     options = rec {
-            #       nix-darwin.expr = ''${flake}.darwinConfigurations.khanelimac.options'';
-            #       nixos.expr = ''${flake}.nixosConfigurations.khanelinix.options'';
-            #       home-manager.expr = ''${nixos.expr}.home-manager.users.type.getSubOptions [ ]'';
-            #     };
-            #   };
-          }
-        ];
+          # Automatically disable dependencies that are already in home.packages
+          dependencies = lib.genAttrs (neovimLib.dependenciesToDisable {
+            inherit lib installedPackageNameSet;
+            khanelivimConfiguration = mkBaseKhanelivimConfiguration profile;
+          }) (_: disabled);
+        };
       }
       (lib.mkIf (config.khanelinix.theme.catppuccin.enable or false) {
         khanelivim.ui.theme = "catppuccin";
@@ -241,7 +228,7 @@ in
         EDITOR = lib.mkIf cfg.default "nvim";
         VISUAL = lib.mkIf cfg.default "nvr-editor";
         GIT_EDITOR = lib.mkIf cfg.default "nvr-editor";
-        MANPAGER = "nvim -c 'set ft=man bt=nowrite noswapfile nobk shada=\\\"NONE\\\" ro noma' +Man! -o -";
+        MANPAGER = lib.mkIf cfg.default "nvim -c 'set ft=man bt=nowrite noswapfile nobk shada=\\\"NONE\\\" ro noma' +Man! -o -";
       };
       packages =
         let
