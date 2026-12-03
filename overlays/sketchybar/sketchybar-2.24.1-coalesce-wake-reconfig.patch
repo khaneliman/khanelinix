@@ -1,0 +1,537 @@
+diff --git a/src/animation.c b/src/animation.c
+index c18e3f9..75dd95a 100644
+--- a/src/animation.c
++++ b/src/animation.c
+@@ -134,7 +134,11 @@ void animator_init(struct animator* animator) {
+ 
+ void animator_renew_display_link(struct animator* animator) {
+   animator_destroy_display_link(animator);
+-  CVDisplayLinkCreateWithActiveCGDisplays(&animator->display_link);
++  if (CVDisplayLinkCreateWithActiveCGDisplays(&animator->display_link) != kCVReturnSuccess
++      || !animator->display_link) {
++    animator->display_link = NULL;
++    return;
++  }
+ 
+   CVDisplayLinkSetOutputCallback(animator->display_link,
+                                  animation_frame_callback,
+diff --git a/src/bar_manager.c b/src/bar_manager.c
+index 5fc521f..1b4d535 100644
+--- a/src/bar_manager.c
++++ b/src/bar_manager.c
+@@ -13,11 +13,27 @@
+ 
+ extern void forced_front_app_event();
+ 
++#define DISPLAY_RECONCILE_IDLE_SEC     1e9
++#define DISPLAY_RECONCILE_DEBOUNCE_SEC 0.035
++#define DISPLAY_RECONCILE_RETRY_SEC    0.15
++#define WAKE_SETTLE_WINDOW_NS          750000000ULL
++
+ static CLOCK_CALLBACK(clock_handler) {
+   struct event event = { NULL, SHELL_REFRESH };
+   event_post(&event);
+ }
+ 
++static CLOCK_CALLBACK(display_reconcile_handler) {
++  struct event event = { NULL, DISPLAY_RECONCILE };
++  event_post(&event);
++}
++
++static void bar_manager_schedule_display_reconcile(struct bar_manager* bar_manager, double delay_seconds) {
++  if (!bar_manager->display_reconcile_timer) return;
++  CFRunLoopTimerSetNextFireDate(bar_manager->display_reconcile_timer,
++                                CFAbsoluteTimeGetCurrent() + delay_seconds);
++}
++
+ void bar_manager_init(struct bar_manager* bar_manager) {
+   bar_manager->font_smoothing = false;
+   bar_manager->any_bar_hidden = false;
+@@ -34,6 +50,9 @@ void bar_manager_init(struct bar_manager* bar_manager) {
+   bar_manager->margin = 0;
+   bar_manager->frozen = false;
+   bar_manager->sleeps = false;
++  bar_manager->screen_sleeps = false;
++  bar_manager->wake_script_pending = false;
++  bar_manager->wake_time_ns = 0;
+   bar_manager->window_level = kCGBackstopMenuLevel;
+   bar_manager->topmost = false;
+   bar_manager->notch_width = 200;
+@@ -76,6 +95,19 @@ void bar_manager_init(struct bar_manager* bar_manager) {
+   CFRunLoopAddTimer(CFRunLoopGetMain(),
+                     bar_manager->clock,
+                     kCFRunLoopCommonModes);
++
++  bar_manager->display_reconcile_timer = CFRunLoopTimerCreate(NULL,
++                                                              CFAbsoluteTimeGetCurrent()
++                                                              + DISPLAY_RECONCILE_IDLE_SEC,
++                                                              DISPLAY_RECONCILE_IDLE_SEC,
++                                                              0,
++                                                              0,
++                                                              display_reconcile_handler,
++                                                              NULL                        );
++
++  CFRunLoopAddTimer(CFRunLoopGetMain(),
++                    bar_manager->display_reconcile_timer,
++                    kCFRunLoopCommonModes);
+ }
+ 
+ void bar_manager_sort(struct bar_manager* bar_manager, struct bar_item** ordering, uint32_t count) {
+@@ -424,7 +456,9 @@ void bar_manager_reset_bar_association(struct bar_manager* bar_manager) {
+ }
+ 
+ void bar_manager_refresh(struct bar_manager* bar_manager, bool forced) {
+-  if (bar_manager->frozen) return;
++  if (bar_manager->frozen || bar_manager->sleeps
++      || bar_manager->screen_sleeps
++      || display_active_display_count() == 0) return;
+   if (forced) {
+     bar_manager_reset_bar_association(bar_manager);
+     for (int j = 0; j < bar_manager->bar_item_count; j++) {
+@@ -449,6 +483,8 @@ void bar_manager_refresh(struct bar_manager* bar_manager, bool forced) {
+ }
+ 
+ void bar_manager_resize(struct bar_manager* bar_manager) {
++  if (bar_manager->sleeps || bar_manager->screen_sleeps
++      || display_active_display_count() == 0) return;
+   for (int i = 0; i < bar_manager->bar_count; ++i)
+     bar_resize(bar_manager->bars[i]);
+ 
+@@ -537,7 +573,9 @@ void bar_manager_animator_refresh(struct bar_manager* bar_manager, uint64_t time
+ }
+ 
+ void bar_manager_update(struct bar_manager* bar_manager, bool forced) {
+-  if ((bar_manager->frozen && !forced) || bar_manager->sleeps) return;
++  if ((bar_manager->frozen && !forced)
++      || bar_manager->sleeps
++      || (bar_manager->screen_sleeps && !forced)) return;
+ 
+   if (forced) {
+     bar_manager_handle_space_change(bar_manager, true);
+@@ -755,20 +793,73 @@ void bar_manager_custom_events_trigger(struct bar_manager* bar_manager, char* na
+   }
+ }
+ 
++static uint32_t bar_manager_expected_bar_count(struct bar_manager* bar_manager) {
++  uint32_t display_count = display_active_display_count();
++  if (display_count == 0) return 0;
++  if (bar_manager->displays == DISPLAY_MAIN_PATTERN) {
++    uint32_t did = display_main_display_id();
++    return (did != 0 && display_arrangement(did) != 0) ? 1 : 0;
++  }
++
++  uint32_t expected = 0;
++  uint32_t limit = display_count < 32 ? display_count : 32;
++  for (uint32_t index = 1; index <= limit; index++) {
++    if (bar_manager->displays & (1u << (index - 1))) expected++;
++  }
++  return expected;
++}
++
++static bool bar_manager_topology_matches(struct bar_manager* bar_manager) {
++  if (bar_manager->displays == DISPLAY_MAIN_PATTERN) {
++    uint32_t did = display_main_display_id();
++    int adid = did ? display_arrangement(did) : 0;
++    return bar_manager->bar_count == 1
++           && did != 0
++           && adid > 0
++           && bar_manager->bars[0] != NULL
++           && bar_manager->bars[0]->did == did
++           && bar_manager->bars[0]->adid == (uint32_t)adid;
++  }
++
++  uint32_t display_count = display_active_display_count();
++  uint32_t limit = display_count < 32 ? display_count : 32;
++  uint32_t bar_index = 0;
++  for (uint32_t index = 1; index <= limit; index++) {
++    if (!(bar_manager->displays & (1u << (index - 1)))) continue;
++    if (bar_index >= bar_manager->bar_count) return false;
++    uint32_t did = display_arrangement_display_id(index);
++    struct bar* bar = bar_manager->bars[bar_index];
++    if (!did || !bar || bar->did != did || bar->adid != index) return false;
++    bar_index++;
++  }
++  return bar_index == bar_manager->bar_count;
++}
++
++static void bar_manager_sync_animator(struct bar_manager* bar_manager) {
++  if (bar_manager->animator.animation_count > 0) {
++    animator_renew_display_link(&bar_manager->animator);
++  } else {
++    animator_destroy_display_link(&bar_manager->animator);
++  }
++}
++
+ void bar_manager_display_resized(struct bar_manager* bar_manager, uint32_t did) {
+-  bar_manager_display_changed(bar_manager);
++  bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_DEBOUNCE_SEC);
+ }
+ 
+ void bar_manager_display_moved(struct bar_manager* bar_manager, uint32_t did) {
+-  bar_manager_display_changed(bar_manager);
++  bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_DEBOUNCE_SEC);
+ }
+ 
+ void bar_manager_display_removed(struct bar_manager* bar_manager, uint32_t did) {
+-  bar_manager_display_changed(bar_manager);
++  bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_DEBOUNCE_SEC);
+ }
+ 
+ void bar_manager_display_added(struct bar_manager* bar_manager, uint32_t did) {
+-  bar_manager_display_changed(bar_manager);
++  if (display_active_display_count() > 0) {
++    bar_manager->screen_sleeps = false;
++  }
++  bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_DEBOUNCE_SEC);
+ }
+ 
+ void bar_manager_display_changed(struct bar_manager* bar_manager) {
+@@ -781,7 +872,49 @@ void bar_manager_display_changed(struct bar_manager* bar_manager) {
+ 
+   bar_manager_handle_display_change(bar_manager);
+   bar_manager_handle_space_change(bar_manager, true);
+-  animator_renew_display_link(&bar_manager->animator);
++  bar_manager_sync_animator(bar_manager);
++}
++
++void bar_manager_reconcile_displays(struct bar_manager* bar_manager) {
++  if (bar_manager->sleeps || bar_manager->screen_sleeps) return;
++
++  uint64_t now_ns = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW_APPROX);
++  bool within_wake_settle = bar_manager->wake_time_ns > 0
++                            && now_ns >= bar_manager->wake_time_ns
++                            && (now_ns - bar_manager->wake_time_ns) < WAKE_SETTLE_WINDOW_NS;
++
++  uint32_t active_count = display_active_display_count();
++  if (active_count == 0) {
++    if (within_wake_settle) {
++      bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_RETRY_SEC);
++    } else {
++      bar_manager->wake_time_ns = 0;
++    }
++    return;
++  }
++
++  uint32_t expected_count = bar_manager_expected_bar_count(bar_manager);
++  if (bar_manager_topology_matches(bar_manager)) {
++    bar_manager->wake_time_ns = 0;
++    bar_manager->active_adid = display_active_display_adid();
++    bar_manager_resize(bar_manager);
++    bar_manager_handle_space_change(bar_manager, true);
++    bar_manager_handle_display_change(bar_manager);
++    bar_manager_sync_animator(bar_manager);
++  } else if (within_wake_settle && expected_count < bar_manager->bar_count) {
++    bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_RETRY_SEC);
++    return;
++  } else {
++    bar_manager->wake_time_ns = 0;
++    bar_manager_display_changed(bar_manager);
++  }
++
++  if (bar_manager->wake_script_pending) {
++    bar_manager->wake_script_pending = false;
++    bar_manager_custom_events_trigger(bar_manager,
++                                      COMMAND_SUBSCRIBE_SYSTEM_WOKE,
++                                      NULL                          );
++  }
+ }
+ 
+ void bar_manager_cancel_drag(struct bar_manager* bar_manager) {
+@@ -943,6 +1076,8 @@ void bar_manager_handle_space_windows_change(struct bar_manager* bar_manager, ch
+ }
+ 
+ void bar_manager_handle_space_change(struct bar_manager* bar_manager, bool forced) {
++  if (bar_manager->sleeps || bar_manager->screen_sleeps
++      || display_active_display_count() == 0) return;
+   struct env_vars env_vars;
+   env_vars_init(&env_vars);
+   char info[19 * bar_manager->bar_count + 4];
+@@ -995,6 +1130,8 @@ void bar_manager_handle_space_change(struct bar_manager* bar_manager, bool force
+ }
+ 
+ void bar_manager_poll_active_display(struct bar_manager* bar_manager) {
++  if (bar_manager->sleeps || bar_manager->screen_sleeps
++      || display_active_display_count() == 0) return;
+   uint32_t aadid = display_active_display_adid();
+   if (aadid != bar_manager->active_adid) {
+     bar_manager_handle_display_change(bar_manager);
+@@ -1017,33 +1154,39 @@ void bar_manager_handle_display_change(struct bar_manager* bar_manager) {
+   env_vars_destroy(&env_vars);
+ }
+ 
++static void bar_manager_begin_wake_settle(struct bar_manager* bar_manager) {
++  bar_manager->sleeps = false;
++  bar_manager->screen_sleeps = false;
++  bar_manager->wake_time_ns = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW_APPROX);
++  bar_manager->wake_script_pending = true;
++  bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_DEBOUNCE_SEC);
++}
++
+ void bar_manager_handle_system_will_sleep(struct bar_manager* bar_manager) {
+   bar_manager_custom_events_trigger(bar_manager,
+                                     COMMAND_SUBSCRIBE_SYSTEM_WILL_SLEEP,
+                                     NULL                                );
+   animator_destroy_display_link(&bar_manager->animator);
+   bar_manager->sleeps = true;
++  bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_IDLE_SEC);
++}
++
++void bar_manager_handle_screens_will_sleep(struct bar_manager* bar_manager) {
++  animator_destroy_display_link(&bar_manager->animator);
++  bar_manager->screen_sleeps = true;
++  bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_IDLE_SEC);
+ }
+ 
+ void bar_manager_handle_system_woke(struct bar_manager* bar_manager) {
+-  if (bar_manager->sleeps) {
+-    bar_manager->sleeps = false;
+-
+-    // Sometimes the system wake notification precedes the display layout
+-    // changes, so we queue a second wake event slightly later.
+-    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
+-      usleep(500000);
+-      dispatch_async(dispatch_get_main_queue(), ^{
+-        struct event event = { NULL, SYSTEM_WOKE };
+-        event_post(&event);
+-      });
+-    });
+-  }
++  bar_manager_begin_wake_settle(bar_manager);
++}
+ 
+-  bar_manager_display_changed(bar_manager);
+-  bar_manager_custom_events_trigger(bar_manager,
+-                                    COMMAND_SUBSCRIBE_SYSTEM_WOKE,
+-                                    NULL                          );
++void bar_manager_handle_screens_did_wake(struct bar_manager* bar_manager) {
++  bar_manager_begin_wake_settle(bar_manager);
++}
++
++void bar_manager_handle_screen_unlocked(struct bar_manager* bar_manager) {
++  bar_manager_begin_wake_settle(bar_manager);
+ }
+ 
+ void bar_manager_handle_notification(struct bar_manager* bar_manager, struct notification* notification) {
+@@ -1094,6 +1237,13 @@ void bar_manager_destroy(struct bar_manager* bar_manager) {
+ 
+   CFRunLoopTimerInvalidate(bar_manager->clock);
+   CFRelease(bar_manager->clock);
++  if (bar_manager->display_reconcile_timer) {
++    CFRunLoopRemoveTimer(CFRunLoopGetMain(),
++                         bar_manager->display_reconcile_timer,
++                         kCFRunLoopCommonModes);
++    CFRunLoopTimerInvalidate(bar_manager->display_reconcile_timer);
++    CFRelease(bar_manager->display_reconcile_timer);
++  }
+   image_destroy(&bar_manager->current_artwork);
+ }
+ 
+diff --git a/src/bar_manager.h b/src/bar_manager.h
+index 95d124a..dad0cee 100644
+--- a/src/bar_manager.h
++++ b/src/bar_manager.h
+@@ -14,9 +14,13 @@ typedef CLOCK_CALLBACK(clock_callback);
+ 
+ struct bar_manager {
+   CFRunLoopTimerRef clock;
++  CFRunLoopTimerRef display_reconcile_timer;
+ 
++  uint64_t wake_time_ns;
+   bool frozen;
+   bool sleeps;
++  bool screen_sleeps;
++  bool wake_script_pending;
+   bool shadow;
+   bool topmost;
+   bool sticky;
+@@ -116,8 +120,12 @@ void bar_manager_handle_mouse_exited(struct bar_manager* bar_manager, struct bar
+ void bar_manager_handle_front_app_switch(struct bar_manager* bar_manager, char* info);
+ void bar_manager_handle_space_change(struct bar_manager* bar_manager, bool forced);
+ void bar_manager_handle_display_change(struct bar_manager* bar_manager);
++void bar_manager_reconcile_displays(struct bar_manager* bar_manager);
+ void bar_manager_handle_system_woke(struct bar_manager* bar_manager);
+ void bar_manager_handle_system_will_sleep(struct bar_manager* bar_manager);
++void bar_manager_handle_screens_will_sleep(struct bar_manager* bar_manager);
++void bar_manager_handle_screens_did_wake(struct bar_manager* bar_manager);
++void bar_manager_handle_screen_unlocked(struct bar_manager* bar_manager);
+ void bar_manager_handle_volume_change(struct bar_manager* bar_manager, float volume);
+ void bar_manager_handle_wifi_change(struct bar_manager* bar_manager, char* ssid);
+ void bar_manager_handle_brightness_change(struct bar_manager* bar_manager, float brightness);
+diff --git a/src/display.c b/src/display.c
+index 7813da8..388432a 100644
+--- a/src/display.c
++++ b/src/display.c
+@@ -1,6 +1,7 @@
+ #include "display.h"
+ #include "display_nsscreen.h"
+ #include "misc/helpers.h"
++#include <dispatch/dispatch.h>
+ 
+ extern int workspace_display_notch_height(uint32_t did);
+ extern int g_connection;
+@@ -21,25 +22,33 @@ static void brightness_handler(void* notification_center, uint32_t did, void* na
+   }
+ }
+ 
++static void dispatch_display_event(uint32_t did, enum event_type type) {
++  dispatch_async(dispatch_get_main_queue(), ^{
++    struct event event = { (void *)(intptr_t) did, type };
++    event_post(&event);
++  });
++}
++
+ static DISPLAY_EVENT_HANDLER(display_handler) {
++  if (flags & kCGDisplayBeginConfigurationFlag) return;
++
+   if (flags & kCGDisplayAddFlag) {
+-    struct event event = { (void *)(intptr_t) did, DISPLAY_ADDED };
+-    event_post(&event);
++    dispatch_display_event(did, DISPLAY_ADDED);
+ 
+     if (g_brightness_events && DisplayServicesCanChangeBrightness(did))
+       DisplayServicesRegisterForBrightnessChangeNotifications(did, did, (void*)brightness_handler);
+-  } else if (flags & kCGDisplayRemoveFlag) {
+-    struct event event = { (void *)(intptr_t) did, DISPLAY_REMOVED };
+-    event_post(&event);
++  }
++  if (flags & kCGDisplayRemoveFlag) {
++    dispatch_display_event(did, DISPLAY_REMOVED);
+ 
+     if (g_brightness_events && DisplayServicesCanChangeBrightness(did))
+       DisplayServicesUnregisterForBrightnessChangeNotifications(did, did);
+-  } else if (flags & kCGDisplayMovedFlag) {
+-    struct event event = { (void *)(intptr_t) did, DISPLAY_MOVED };
+-    event_post(&event);
+-  } else if (flags & kCGDisplayDesktopShapeChangedFlag) {
+-    struct event event = { (void *)(intptr_t) did, DISPLAY_RESIZED };
+-    event_post(&event);
++  }
++  if (flags & kCGDisplayMovedFlag) {
++    dispatch_display_event(did, DISPLAY_MOVED);
++  }
++  if (flags & kCGDisplayDesktopShapeChangedFlag) {
++    dispatch_display_event(did, DISPLAY_RESIZED);
+   }
+ }
+ 
+@@ -71,7 +80,10 @@ uint64_t *display_space_list(uint32_t did, int *count) {
+   if (!uuid) return NULL;
+ 
+   CFArrayRef display_spaces_ref = SLSCopyManagedDisplaySpaces(g_connection);
+-  if (!display_spaces_ref) return NULL;
++  if (!display_spaces_ref) {
++    CFRelease(uuid);
++    return NULL;
++  }
+ 
+   uint64_t *space_list = NULL;
+   int display_spaces_count = CFArrayGetCount(display_spaces_ref);
+@@ -197,6 +209,7 @@ CFStringRef display_arrangement_display_uuid(int arrangement) {
+ uint32_t display_arrangement_display_id(int arrangement) {
+   uint32_t result = 0;
+   CFArrayRef displays = SLSCopyManagedDisplays(g_connection);
++  if (!displays) return 0;
+ 
+   int displays_count = CFArrayGetCount(displays);
+   for (int i = 0; i < displays_count; ++i) {
+diff --git a/src/event.c b/src/event.c
+index 0c05b58..53dfc44 100644
+--- a/src/event.c
++++ b/src/event.c
+@@ -57,6 +57,22 @@ static void event_system_will_sleep(void* context) {
+   bar_manager_handle_system_will_sleep(&g_bar_manager);
+ }
+ 
++static void event_screens_will_sleep(void* context) {
++  bar_manager_handle_screens_will_sleep(&g_bar_manager);
++}
++
++static void event_screens_did_wake(void* context) {
++  bar_manager_handle_screens_did_wake(&g_bar_manager);
++}
++
++static void event_screen_unlocked(void* context) {
++  bar_manager_handle_screen_unlocked(&g_bar_manager);
++}
++
++static void event_display_reconcile(void* context) {
++  bar_manager_reconcile_displays(&g_bar_manager);
++}
++
+ static void event_shell_refresh(void* context) {
+   bar_manager_update(&g_bar_manager, false);
+ }
+@@ -367,6 +383,10 @@ static callback_type* event_handler[] = {
+   [MENU_BAR_HIDDEN_CHANGED]    = event_menu_bar_hidden_changed,
+   [SYSTEM_WOKE]                = event_system_woke,
+   [SYSTEM_WILL_SLEEP]          = event_system_will_sleep,
++  [SCREENS_WILL_SLEEP]         = event_screens_will_sleep,
++  [SCREENS_DID_WAKE]           = event_screens_did_wake,
++  [SCREEN_UNLOCKED]            = event_screen_unlocked,
++  [DISPLAY_RECONCILE]          = event_display_reconcile,
+   [SHELL_REFRESH]              = event_shell_refresh,
+   [ANIMATOR_REFRESH]           = event_animator_refresh,
+   [MACH_MESSAGE]               = event_mach_message,
+diff --git a/src/event.h b/src/event.h
+index 627acff..a4a1d7a 100644
+--- a/src/event.h
++++ b/src/event.h
+@@ -14,6 +14,10 @@ enum event_type {
+   MENU_BAR_HIDDEN_CHANGED,
+   SYSTEM_WOKE,
+   SYSTEM_WILL_SLEEP,
++  SCREENS_WILL_SLEEP,
++  SCREENS_DID_WAKE,
++  SCREEN_UNLOCKED,
++  DISPLAY_RECONCILE,
+   SHELL_REFRESH,
+   ANIMATOR_REFRESH,
+   MACH_MESSAGE,
+diff --git a/src/workspace.m b/src/workspace.m
+index 32237f5..a64df1d 100644
+--- a/src/workspace.m
++++ b/src/workspace.m
+@@ -138,12 +138,20 @@ CGImageRef workspace_icon_for_app(char* app) {
+                 selector:@selector(didWake:)
+                 name:NSWorkspaceDidWakeNotification
+                 object:nil];
++        [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:self
++                selector:@selector(screensWillSleep:)
++                name:NSWorkspaceScreensDidSleepNotification
++                object:nil];
++        [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:self
++                selector:@selector(screensDidWake:)
++                name:NSWorkspaceScreensDidWakeNotification
++                object:nil];
+         [[NSDistributedNotificationCenter defaultCenter] addObserver:self
+                 selector:@selector(didChangeMenuBarHiding:)
+                 name:@"AppleInterfaceMenuBarHidingChangedNotification"
+                 object:nil];
+         [[NSDistributedNotificationCenter defaultCenter] addObserver:self
+-                selector:@selector(didWake:)
++                selector:@selector(screenDidUnlock:)
+                 name:@"com.apple.screenIsUnlocked"
+                 object:nil];
+     }
+@@ -194,6 +202,21 @@ CGImageRef workspace_icon_for_app(char* app) {
+     event_post(&event);
+ }
+ 
++- (void)screensWillSleep:(NSNotification *)notification {
++    struct event event = { NULL, SCREENS_WILL_SLEEP };
++    event_post(&event);
++}
++
++- (void)screensDidWake:(NSNotification *)notification {
++    struct event event = { NULL, SCREENS_DID_WAKE };
++    event_post(&event);
++}
++
++- (void)screenDidUnlock:(NSNotification *)notification {
++    struct event event = { NULL, SCREEN_UNLOCKED };
++    event_post(&event);
++}
++
+ - (void)appSwitched:(NSNotification *)notification {
+     @autoreleasepool {
+       char* name = NULL;
