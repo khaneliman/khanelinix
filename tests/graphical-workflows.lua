@@ -1,22 +1,57 @@
 -- Run with Lua 5.4 and a repository root argument. Native commands are mocked.
+local utf8 = require("utf8")
 local root = assert(arg[1])
 local bar = root .. "/modules/home/programs/graphical/bars/sketchybar/"
 package.path = bar .. "config/?.lua;" .. bar .. "config/?/init.lua;" .. package.path
 local noop = function() end
 package.loaded["helpers.logger"] = { debug = noop, warn = noop, info = noop }
-package.loaded["helpers.colors"] = {}
+package.loaded["helpers.colors"] = { surface0 = 0xff292e42 }
 IS_SYSTEM_SLEEPING = false
 IS_EMPTY = function(x)
 	return x == nil or x == ""
 end
 SHELL_QUOTE = function(x)
-	return "'" .. x .. "'"
+	return "'" .. tostring(x or "") .. "'"
 end
 SETUP_STANDARD_CLICKS = noop
-DELAY = function(_, fn)
+local delay_queue = nil
+DELAY = function(seconds, fn)
+	if delay_queue ~= nil then
+		delay_queue[#delay_queue + 1] = { seconds = seconds, fn = fn }
+		return
+	end
 	fn()
 end
 local objects, bracket, hover, payload, clears, triggers = {}, nil, nil, nil, 0, 0
+local exec_commands, popup_opened, popup_closed = {}, 0, 0
+
+local function merge_options(target, updates)
+	for key, value in pairs(updates) do
+		if type(value) == "table" then
+			if type(target[key]) ~= "table" then
+				target[key] = {}
+			end
+			merge_options(target[key], value)
+		else
+			target[key] = value
+		end
+	end
+end
+
+local function remove_object(name)
+	local existing = objects[name]
+	if existing == nil then
+		return
+	end
+	objects[name] = nil
+	for index = #objects, 1, -1 do
+		if objects[index] == existing then
+			table.remove(objects, index)
+			break
+		end
+	end
+end
+
 Sbar = {
 	add = function(kind, name, options, ...)
 		if kind == "bracket" then
@@ -27,9 +62,13 @@ Sbar = {
 			options = name
 			name = "anonymous." .. (#objects + 1)
 		end
+		remove_object(name)
 		local object = { name = name, options = options, events = {} }
 		function object:set(value)
 			self.last = value
+			if type(self.options) == "table" and type(value) == "table" then
+				merge_options(self.options, value)
+			end
 		end
 		function object:subscribe(events, fn)
 			if type(events) == "string" then
@@ -43,7 +82,14 @@ Sbar = {
 		objects[name] = object
 		return object
 	end,
+	remove = function(name)
+		remove_object(name)
+	end,
 	exec = function(command, callback)
+		exec_commands[#exec_commands + 1] = command
+		if callback == nil then
+			return
+		end
 		if command == "gh api notifications" then
 			callback(payload)
 		elseif command == "ipconfig getifaddr en0" then
@@ -56,8 +102,25 @@ Sbar = {
 		triggers = triggers + 1
 	end,
 }
-CLEAR_POPUP_ITEMS = function()
+POPUP_ON = function(_)
+	popup_opened = popup_opened + 1
+end
+POPUP_OFF = function(_)
+	popup_closed = popup_closed + 1
+end
+CLEAR_POPUP_ITEMS = function(item_name)
 	clears = clears + 1
+	if item_name == nil then
+		return
+	end
+	local prefix = "popup." .. tostring(item_name)
+	for index = #objects, 1, -1 do
+		local entry = objects[index]
+		if entry.options and entry.options.position == prefix then
+			objects[entry.name] = nil
+			table.remove(objects, index)
+		end
+	end
 end
 SETUP_POPUP_HOVER = function(_, fn)
 	hover = fn
@@ -97,8 +160,40 @@ for _, fields in ipairs({
 	end
 end
 
+local icons = require("helpers.icons")
+local settings = require("helpers.settings")
+
+local function collect_popup_items(kind_prefix)
+	local matched = {}
+	for _, entry in ipairs(objects) do
+		if entry.name:find(kind_prefix, 1, true) == 1 then
+			matched[#matched + 1] = entry
+		end
+	end
+	return matched
+end
+
+local function count_page_entries()
+	return #collect_popup_items("github.repo_header.")
+		+ #collect_popup_items("github.message.")
+		+ #collect_popup_items("github.more.")
+end
+
+local function count_gh_fetches()
+	local total = 0
+	for _, command in ipairs(exec_commands) do
+		if command == "gh api notifications" then
+			total = total + 1
+		end
+	end
+	return total
+end
+
 objects = {}
+exec_commands = {}
 local github = dofile(bar .. "config/items/control_center/github.lua")
+
+-- 1. 17-item cache invalidation and page 2 navigation
 payload = {}
 for i = 1, 17 do
 	payload[i] = {
@@ -110,15 +205,323 @@ for i = 1, 17 do
 end
 github.events.routine()
 assert(clears == 1 and triggers == 1)
+assert(objects.github.last.label.string == 17)
+assert(objects.github.last.icon.string == icons.bell)
+assert(count_page_entries() <= settings.github.max_page_rows, "page 1 must stay bounded")
+
 local first_count = #objects
 github.events.routine()
 assert(clears == 1 and #objects == first_count, "unchanged payload should stay cached")
+
 payload[17].updated_at = "2026-10-11"
 payload[17].subject.title = "changed seventeenth"
 github.events.routine()
 assert(clears == 2 and triggers == 2, "seventeenth update must invalidate cache")
-assert(objects[#objects].options.label.string == "changed seventeenth")
+assert(objects["github.footer"] ~= nil, "17 single-item repos require pagination")
+objects["github.footer"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(objects["github.footer"].options.icon.string == "Page 2 / 2")
+local page2_messages = collect_popup_items("github.message.")
+assert(page2_messages[#page2_messages].options.label.string == "changed seventeenth")
+objects["github.footer"].events["mouse.clicked"]({ BUTTON = "right" })
+assert(objects["github.footer"].options.icon.string == "Page 1 / 2")
+
+-- 2. 50 notifications bounded pagination
 payload = {}
+for i = 1, 50 do
+	local repo_index = math.ceil(i / 2)
+	payload[i] = {
+		id = tostring(100 + i),
+		updated_at = "2026-10-10",
+		repository = { full_name = string.format("owner/bulk%02d", repo_index) },
+		subject = { title = "Bulk notification " .. i, type = "Issue" },
+	}
+end
 github.events.routine()
-assert(clears == 3 and objects.github.last.label == 0)
-print("PASS Lua bracket, Wi-Fi field positions, full GitHub cache invalidation")
+assert(objects.github.last.label.string == 50)
+local bulk_messages = collect_popup_items("github.message.")
+assert(#bulk_messages < 50 and count_page_entries() <= settings.github.max_page_rows)
+assert(objects["github.header"] ~= nil and objects["github.footer"] ~= nil)
+assert(objects["github.header"].options.label.string == "50 unread · 25 repos  ↗")
+assert(objects["github.footer"].options.icon.string:find("^Page 1 / "))
+local fetches_before_page = count_gh_fetches()
+objects["github.footer"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(count_gh_fetches() == fetches_before_page, "pagination must use cached notifications")
+assert(objects["github.footer"].options.icon.string:find("^Page 2 / "))
+local floor_width = objects["github.width_floor"].options.width
+assert(floor_width >= settings.widths.github_popup_min and floor_width <= settings.widths.github_popup_max)
+
+-- 3. Per-repo collapsing, expansion without re-fetch, and right-click mark-repo-read
+payload = {}
+for i = 1, 6 do
+	payload[i] = {
+		id = tostring(200 + i),
+		updated_at = "2026-10-10",
+		repository = { full_name = "owner/monorepo" },
+		subject = { title = "Repo item " .. i, type = "PullRequest" },
+	}
+end
+github.events.routine()
+assert(#collect_popup_items("github.message.") == 4, "repo should collapse at per_repo_limit")
+local more_items = collect_popup_items("github.more.")
+assert(#more_items == 1 and more_items[1].options.label.string:find("+2 more", 1, true))
+local fetches_before_expand = count_gh_fetches()
+more_items[1].events["mouse.clicked"]({ BUTTON = "left" })
+assert(count_gh_fetches() == fetches_before_expand, "expanding repo must not re-fetch")
+assert(#collect_popup_items("github.message.") == 6, "expanding repo must show all 6 messages")
+assert(#collect_popup_items("github.more.") == 0)
+
+local repo_headers = collect_popup_items("github.repo_header.")
+assert(#repo_headers == 1)
+repo_headers[1].events["mouse.clicked"]({ BUTTON = "right" })
+assert(objects.github.last.label.string == 0)
+assert(objects.github.last.icon.string == icons.bell_dot)
+assert(objects["github.header"].options.label.string == "All caught up  ↗")
+assert(exec_commands[#exec_commands]:find("gh api --method PUT repos/owner/monorepo/notifications", 1, true))
+
+-- 4. Row click read state, right-click without browser open, metadata, and header actions
+local five_minutes_ago = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() - 300)
+payload = {
+	{
+		id = "301",
+		reason = "review_requested",
+		updated_at = five_minutes_ago,
+		repository = { full_name = "owner/app" },
+		subject = {
+			title = "Add keyboard shortcuts",
+			type = "PullRequest",
+			url = "https://api.github.com/repos/owner/app/pulls/12",
+		},
+	},
+	{
+		id = "302",
+		reason = "mention",
+		updated_at = five_minutes_ago,
+		repository = { full_name = "owner/app" },
+		subject = {
+			title = "Check docs",
+			type = "Issue",
+			url = "https://api.github.com/repos/owner/app/issues/34",
+		},
+	},
+}
+github.events.routine()
+local app_messages = collect_popup_items("github.message.")
+assert(#app_messages == 2)
+assert(app_messages[1].options.label.string:find("review", 1, true))
+assert(app_messages[1].options.label.string:find("5m", 1, true))
+local clears_before_row_click = clears
+local closed_before_row_click = popup_closed
+app_messages[1].events["mouse.clicked"]({ BUTTON = "left" })
+assert(clears == clears_before_row_click, "row click must update in place without re-rendering")
+assert(popup_closed == closed_before_row_click, "row click keeps popup open for instant visual feedback")
+assert(app_messages[1].options.icon.string == icons.checkmark)
+assert(objects.github.last.label.string == 1)
+assert(objects["github.header"].options.label.string == "1 unread · 1 repo  ↗")
+assert(exec_commands[#exec_commands]:find("notifications/threads/", 1, true))
+assert(exec_commands[#exec_commands]:find("open 'https://github.com/owner/app/", 1, true))
+
+app_messages[2].events["mouse.clicked"]({ BUTTON = "right" })
+assert(app_messages[2].options.icon.string == icons.checkmark)
+assert(objects.github.last.label.string == 0)
+assert(objects.github.last.icon.string == icons.bell_dot)
+assert(objects["github.header"].options.label.string == "All caught up  ↗")
+assert(exec_commands[#exec_commands]:find("notifications/threads/", 1, true))
+assert(not exec_commands[#exec_commands]:find("open ", 1, true), "right-click must not open browser")
+
+local triggers_before_header = triggers
+objects["github.header"].events["mouse.clicked"]({ BUTTON = "right" })
+assert(triggers == triggers_before_header + 1)
+objects["github.header"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(popup_closed == closed_before_row_click + 1)
+assert(exec_commands[#exec_commands]:find("https://github.com/notifications", 1, true))
+
+-- 5. Release/WorkflowRun URL resolution, SF Symbol icons, UTF-8 truncation, and hover cooldown
+payload = {
+	{
+		id = "401",
+		updated_at = "2026-10-10",
+		repository = { full_name = "owner/releases-repo" },
+		subject = {
+			title = "Release 🚀 " .. string.rep("日", 60),
+			type = "Release",
+			url = "https://api.github.com/repos/owner/releases-repo/releases/123",
+		},
+	},
+	{
+		id = "402",
+		reason = "ci_activity",
+		updated_at = "2026-10-10",
+		repository = { full_name = "owner/ci-repo" },
+		subject = {
+			title = "Build failed",
+			type = "WorkflowRun",
+			url = "https://api.github.com/repos/owner/ci-repo/actions/runs/98765",
+		},
+	},
+}
+github.events.routine()
+local special_messages = collect_popup_items("github.message.")
+assert(#special_messages == 2)
+-- Alphabetical repo order places owner/ci-repo before owner/releases-repo.
+local ci_row, release_row = special_messages[1], special_messages[2]
+assert(ci_row.options.icon.string == icons.git.check)
+assert(ci_row.options.label.string:find("ci", 1, true))
+ci_row.events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("https://github.com/owner/ci-repo/actions/runs/98765", 1, true))
+
+assert(release_row.options.icon.string == icons.git.release)
+local release_label = release_row.options.label.string
+local release_len = utf8.len(release_label)
+assert(release_len ~= nil and release_len <= settings.github.title_max_chars)
+assert(not release_label:find("2026-10-10", 1, true))
+release_row.events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("https://github.com/owner/releases-repo/releases", 1, true))
+
+local fetches_before_hover = count_gh_fetches()
+github.events["mouse.entered"]()
+assert(count_gh_fetches() == fetches_before_hover, "hover within cooldown must not re-fetch")
+
+-- Hover enter/exit toggles row highlight while keeping row height intact.
+release_row.events["mouse.entered"]()
+assert(release_row.options.background.drawing == true)
+assert(release_row.options.background.corner_radius == 6)
+assert(release_row.options.background.color == 0xff292e42)
+release_row.events["mouse.exited"]()
+assert(release_row.options.background.drawing == true)
+assert(release_row.options.background.color == 0x00000000)
+
+-- Hovering from github into a popup row cancels scheduled close; leaving the row closes it.
+delay_queue = {}
+local function drain_delays()
+	local queued = delay_queue
+	delay_queue = {}
+	for _, entry in ipairs(queued) do
+		entry.fn()
+	end
+end
+local closed_before_hover_transfer = popup_closed
+github.events["mouse.entered"]()
+github.events["mouse.exited"]()
+release_row.events["mouse.entered"]()
+drain_delays()
+assert(popup_closed == closed_before_hover_transfer, "moving onto popup row must keep popup open")
+release_row.events["mouse.exited"]()
+drain_delays()
+assert(popup_closed == closed_before_hover_transfer + 1, "leaving popup row must close unpinned popup")
+
+-- Left-clicking github pins the popup open across mouse.exited until toggled off.
+local opened_before_pin = popup_opened
+github.events["mouse.clicked"]({ BUTTON = "left" })
+assert(popup_opened == opened_before_pin + 1)
+github.events["mouse.exited"]()
+drain_delays()
+assert(popup_closed == closed_before_hover_transfer + 1, "pinned popup must survive bar mouse.exited")
+github.events["mouse.clicked"]({ BUTTON = "left" })
+assert(popup_closed == closed_before_hover_transfer + 2, "second left-click must close pinned popup")
+delay_queue = nil
+
+-- Left-clicking repo header opens repo-filtered notifications and closes popup.
+local closed_before_repo_left = popup_closed
+collect_popup_items("github.repo_header.")[1].events["mouse.clicked"]({ BUTTON = "left" })
+assert(popup_closed == closed_before_repo_left + 1)
+assert(exec_commands[#exec_commands]:find("notifications%?query=repo%%3Aowner%%2Fci%-repo"))
+
+-- Dismissing 1 notification does not re-trigger github_notification; transient string errors preserve cache.
+local triggers_before_dismiss = triggers
+payload = { payload[2] }
+github.events.routine()
+assert(objects.github.last.label.string == 1)
+assert(triggers == triggers_before_dismiss, "notification dismissal must not trigger alert")
+
+local clears_before_error = clears
+payload = "gh: HTTP 502"
+github.events.routine()
+assert(clears == clears_before_error and objects.github.last.label.string == 1, "transient error must preserve cache")
+
+-- 6. Expanded single repo across page boundary renders continuation header and <= max_page_rows.
+local now = os.time()
+local hours_ago = os.date("!%Y-%m-%dT%H:%M:%SZ", now - 3 * 3600)
+local days_ago = os.date("!%Y-%m-%dT%H:%M:%SZ", now - 5 * 86400)
+local weeks_ago = os.date("!%Y-%m-%dT%H:%M:%SZ", now - 21 * 86400)
+local months_ago = os.date("!%Y-%m-%dT%H:%M:%SZ", now - 65 * 86400)
+payload = {
+	{
+		id = "501",
+		reason = "team_mention",
+		updated_at = hours_ago,
+		repository = { full_name = "owner/mega" },
+		subject = { title = "Security patch", type = "SecurityAlert" },
+	},
+	{
+		id = "502",
+		reason = "assign",
+		updated_at = days_ago,
+		repository = { full_name = "owner/mega" },
+		subject = { title = "RFC discussion", type = "Discussion" },
+	},
+	{
+		id = "503",
+		reason = "security_alert",
+		updated_at = weeks_ago,
+		repository = { full_name = "owner/mega" },
+		subject = { title = "Hotfix commit", type = "Commit" },
+	},
+	{
+		id = "504",
+		updated_at = months_ago,
+		repository = { full_name = "owner/mega" },
+		subject = { title = "Other event", type = "UnknownType" },
+	},
+}
+for i = 5, 25 do
+	payload[i] = {
+		id = tostring(500 + i),
+		updated_at = "2025-10-10",
+		repository = { full_name = "owner/mega" },
+		subject = { title = "Mega notification " .. i, type = "Issue" },
+	}
+end
+github.events.routine()
+local mega_more = collect_popup_items("github.more.")[1]
+assert(mega_more ~= nil)
+local closed_before_more_right = popup_closed
+mega_more.events["mouse.clicked"]({ BUTTON = "right" })
+assert(popup_closed == closed_before_more_right + 1)
+assert(exec_commands[#exec_commands]:find("notifications%?query=repo%%3Aowner%%2Fmega"))
+
+mega_more.events["mouse.clicked"]({ BUTTON = "left" })
+assert(count_page_entries() <= settings.github.max_page_rows)
+local mega_messages = collect_popup_items("github.message.")
+assert(mega_messages[1].options.icon.string == icons.git.alert)
+assert(mega_messages[1].options.label.string:find("@mention · 3h", 1, true))
+assert(mega_messages[2].options.icon.string == icons.git.discussion)
+assert(mega_messages[2].options.label.string:find("assigned · 5d", 1, true))
+assert(mega_messages[3].options.icon.string == icons.git.commit)
+assert(mega_messages[3].options.label.string:find("security · 3w", 1, true))
+assert(mega_messages[4].options.icon.string == icons.git.issue)
+assert(mega_messages[4].options.label.string:find("2mo", 1, true))
+
+objects["github.footer"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(objects["github.footer"].options.icon.string == "Page 2 / 2")
+local page2_headers = collect_popup_items("github.repo_header.")
+assert(#page2_headers == 1 and page2_headers[1].options.label.string:find("(cont.)", 1, true))
+
+-- 7. Empty payload + hover cooldown expiry after >= 15s
+local real_os_time = os.time
+local simulated_time = now
+rawset(os, "time", function()
+	return simulated_time
+end)
+payload = {}
+simulated_time = now + 20
+local fetches_before_expired_hover = count_gh_fetches()
+github.events["mouse.entered"]()
+assert(count_gh_fetches() == fetches_before_expired_hover + 1, "hover after cooldown must re-fetch")
+rawset(os, "time", real_os_time)
+assert(objects.github.last.label.string == 0)
+assert(objects.github.last.icon.string == icons.bell_dot)
+assert(objects["github.empty"] ~= nil)
+assert(objects["github.header"].options.label.string == "All caught up  ↗")
+assert(objects["github.width_floor"] ~= nil)
+
+print("PASS Lua bracket, Wi-Fi field positions, GitHub popup UI/UX and cache invalidation")
