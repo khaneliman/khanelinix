@@ -93,14 +93,13 @@ class ModelRoutingTests(unittest.TestCase):
 
         self.assertEqual(
             routes["plan or code review"]["preferred"],
-            ["opus-5-5", "gpt-6-2-astra"],
+            ["opus-5-5", "gpt-6-2-astra", "gemini-4-carbon"],
         )
         self.assertEqual(
             routes["plan or code review"]["fallbacks"],
             [
                 "gpt-6-2-sol",
                 "gemini-4-neon",
-                "gemini-4-argon",
                 "fable-5-2",
                 "google-opus-5-5",
             ],
@@ -121,7 +120,19 @@ class ModelRoutingTests(unittest.TestCase):
         )
         self.assertEqual(
             routes["difficult implementation"]["fallbacks"],
-            ["gpt-6-luna", "haiku-5-5", "gemini-4-hydrogen", "gemini-4-argon"],
+            ["gpt-6-luna", "haiku-5-5", "gemini-4-carbon", "gemini-4-hydrogen"],
+        )
+        self.assertEqual(
+            routes["ambiguous diagnosis"]["fallbacks"],
+            ["opus-5-5", "gemini-4-carbon", "gemini-4-neon"],
+        )
+        self.assertEqual(
+            self.registry["deliberation"]["google"],
+            "gemini-4-carbon",
+        )
+        self.assertEqual(
+            self.registry["deliberation"]["google_fallback"],
+            "gemini-4-neon",
         )
         self.assertTrue(self.registry["models"]["gemini-4-hydrogen"]["write"])
         self.assertTrue(self.registry["models"]["gpt-6-2-sol"]["workspace_write"])

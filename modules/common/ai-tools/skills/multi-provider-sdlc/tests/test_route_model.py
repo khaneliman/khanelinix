@@ -112,6 +112,20 @@ class RouteModelTests(unittest.TestCase):
         )
         self.assertEqual(result["model_id"], "gpt-6-2-astra")
         self.assertEqual(result["reasoning_effort"], "low")
+        google_review = resolver.resolve(
+            self.request(
+                task_type="plan or code review", gateway=True, subscription="google"
+            )
+        )
+        self.assertEqual(google_review["model_id"], "gemini-4-carbon")
+        self.assertIsNone(google_review["reasoning_effort"])
+        self.assertEqual(google_review["write_policy"], "read-only")
+        google_diagnosis = resolver.resolve(
+            self.request(
+                task_type="ambiguous diagnosis", gateway=True, subscription="google"
+            )
+        )
+        self.assertEqual(google_diagnosis["model_id"], "gemini-4-carbon")
 
     def test_task_specific_routes_preserve_review_authority(self) -> None:
         cases = {

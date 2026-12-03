@@ -19,6 +19,7 @@
 				"gpt-oss-120b",
 				"google-opus-5-5",
 				"google-sonnet-5-5",
+				"gemini-4-carbon",
 				"gemini-4-neon",
 				"gemini-4-argon",
 				"gemini-4-hydrogen",
@@ -116,6 +117,20 @@
 			"workspace_write": false,
 			"publish_alias": true
 		},
+		"gemini-4-carbon": {
+			"subscription": "google",
+			"model_family": "google-gemini",
+			"quota_pool": "gemini",
+			"upstream_provider": "antigravity",
+			"upstream_model": "gemini-4-carbon-high",
+			"gateway_alias": "claude-gemini-4-carbon",
+			"display_name": "Google · Gemini 4 Carbon",
+			"description": "Google Gemini 4 Carbon gateway worker for plan or code review, diagnosis, difficult implementation fallbacks, and Google deliberation seats.",
+			"reasoning_effort": null,
+			"write": true,
+			"workspace_write": true,
+			"publish_alias": true
+		},
 		"gemini-4-neon": {
 			"subscription": "google",
 			"model_family": "google-gemini",
@@ -124,7 +139,7 @@
 			"upstream_model": "gemini-4-neon-high",
 			"gateway_alias": "claude-gemini-4-neon",
 			"display_name": "Google · Gemini 4 Neon",
-			"description": "Google Gemini 4 Neon gateway worker for multimodal analysis, diagnosis and review fallbacks, and Google deliberation seats.",
+			"description": "Google Gemini 4 Neon gateway worker for multimodal analysis, routine code review, and Gemini reasoning fallbacks.",
 			"reasoning_effort": null,
 			"write": true,
 			"workspace_write": true,
@@ -138,7 +153,7 @@
 			"upstream_model": "gemini-4-argon-high",
 			"gateway_alias": "claude-gemini-4-argon",
 			"display_name": "Google · Gemini 4 Argon",
-			"description": "Google Gemini 4 Argon gateway worker for Gemini quota fallbacks and explicit requests on the separate Argon allowance.",
+			"description": "Google Gemini 4 Argon gateway worker for explicit legacy requests.",
 			"reasoning_effort": null,
 			"write": true,
 			"workspace_write": true,
@@ -292,6 +307,7 @@
 		"gpt-6-astra",
 		"gpt-5-6-terra",
 		"gpt-6-luna",
+		"gemini-4-carbon",
 		"gemini-4-neon",
 		"gemini-4-argon",
 		"gemini-4-hydrogen",
@@ -442,19 +458,14 @@
 		{
 			"need": "obvious lookup or mechanical one-file edit",
 			"preferred": ["gpt-6-luna"],
-			"fallbacks": ["haiku-5-5", "gemini-4-hydrogen", "gemini-4-argon"],
+			"fallbacks": ["haiku-5-5", "gemini-4-hydrogen"],
 			"semantic_role": "mechanic",
 			"write_policy": "read-only unless edit is explicit"
 		},
 		{
 			"need": "repository discovery",
 			"preferred": ["gpt-6-luna"],
-			"fallbacks": [
-				"haiku-5-5",
-				"gpt-6-2-sol",
-				"gemini-4-hydrogen",
-				"gemini-4-argon"
-			],
+			"fallbacks": ["haiku-5-5", "gpt-6-2-sol", "gemini-4-hydrogen"],
 			"semantic_role": "fact-finder",
 			"write_policy": "read-only"
 		},
@@ -465,8 +476,7 @@
 				"haiku-5-5",
 				"gpt-6-2-sol",
 				"opus-5-5",
-				"gemini-4-hydrogen",
-				"gemini-4-argon"
+				"gemini-4-hydrogen"
 			],
 			"semantic_role": "probe-runner",
 			"write_policy": "build artifacts only"
@@ -474,27 +484,21 @@
 		{
 			"need": "focused validation",
 			"preferred": ["gpt-6-luna"],
-			"fallbacks": ["haiku-5-5", "gemini-4-hydrogen", "gemini-4-argon"],
+			"fallbacks": ["haiku-5-5", "gemini-4-hydrogen"],
 			"semantic_role": "checker",
 			"write_policy": "build artifacts only"
 		},
 		{
 			"need": "noisy validation",
 			"preferred": ["gpt-6-luna"],
-			"fallbacks": ["haiku-5-5", "gemini-4-hydrogen", "gemini-4-argon"],
+			"fallbacks": ["haiku-5-5", "gemini-4-hydrogen"],
 			"semantic_role": "test-runner",
 			"write_policy": "build artifacts only"
 		},
 		{
 			"need": "implementation",
 			"preferred": ["gpt-6-2-sol"],
-			"fallbacks": [
-				"opus-5-5",
-				"gpt-6-luna",
-				"haiku-5-5",
-				"gemini-4-hydrogen",
-				"gemini-4-argon"
-			],
+			"fallbacks": ["opus-5-5", "gpt-6-luna", "haiku-5-5", "gemini-4-hydrogen"],
 			"semantic_role": "implementer",
 			"write_policy": "workspace write"
 		},
@@ -504,8 +508,8 @@
 			"fallbacks": [
 				"gpt-6-luna",
 				"haiku-5-5",
-				"gemini-4-hydrogen",
-				"gemini-4-argon"
+				"gemini-4-carbon",
+				"gemini-4-hydrogen"
 			],
 			"semantic_role": "implementer",
 			"write_policy": "workspace write"
@@ -513,17 +517,16 @@
 		{
 			"need": "ambiguous diagnosis",
 			"preferred": ["gpt-6-2-sol"],
-			"fallbacks": ["opus-5-5", "gemini-4-neon", "gemini-4-argon"],
+			"fallbacks": ["opus-5-5", "gemini-4-carbon", "gemini-4-neon"],
 			"semantic_role": "debugger",
 			"write_policy": "read-only"
 		},
 		{
 			"need": "plan or code review",
-			"preferred": ["opus-5-5", "gpt-6-2-astra"],
+			"preferred": ["opus-5-5", "gpt-6-2-astra", "gemini-4-carbon"],
 			"fallbacks": [
 				"gpt-6-2-sol",
 				"gemini-4-neon",
-				"gemini-4-argon",
 				"fable-5-2",
 				"google-opus-5-5"
 			],
@@ -533,7 +536,7 @@
 		{
 			"need": "routine code review",
 			"preferred": ["gpt-6-2-sol"],
-			"fallbacks": ["opus-5-5", "gemini-4-neon", "gemini-4-argon"],
+			"fallbacks": ["opus-5-5", "gemini-4-neon", "gemini-4-carbon"],
 			"semantic_role": "reviewer",
 			"write_policy": "read-only"
 		},
@@ -548,8 +551,8 @@
 			"need": "multimodal analysis",
 			"preferred": ["gemini-4-neon"],
 			"fallbacks": [
+				"gemini-4-carbon",
 				"gemini-4-hydrogen",
-				"gemini-4-argon",
 				"gpt-6-2-sol",
 				"opus-5-5"
 			],
@@ -559,8 +562,8 @@
 	],
 	"deliberation": {
 		"anthropic": "opus-5-5",
-		"google": "gemini-4-neon",
-		"google_fallback": "gemini-4-argon",
+		"google": "gemini-4-carbon",
+		"google_fallback": "gemini-4-neon",
 		"openai": "gpt-6-2-astra"
 	},
 	"quota_pools": {

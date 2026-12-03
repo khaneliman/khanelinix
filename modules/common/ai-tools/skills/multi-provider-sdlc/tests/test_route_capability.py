@@ -452,7 +452,7 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertTrue(plan["selectionRequired"])
         self.assertEqual(
             [candidate["model"] for candidate in plan["preferredCandidates"]],
-            ["opus-5-5", "gpt-6-2-astra"],
+            ["opus-5-5", "gpt-6-2-astra", "gemini-4-carbon"],
         )
         self.assertEqual(plan["candidates"][0]["modelFamily"], "anthropic-claude")
         self.assertEqual(
@@ -460,9 +460,9 @@ class RouteCapabilityTests(unittest.TestCase):
             [
                 "opus-5-5",
                 "gpt-6-2-astra",
+                "gemini-4-carbon",
                 "gpt-6-2-sol",
                 "gemini-4-neon",
-                "gemini-4-argon",
                 "fable-5-2",
                 "google-opus-5-5",
             ],
@@ -490,8 +490,8 @@ class RouteCapabilityTests(unittest.TestCase):
                 "opus-5-5",
                 "gpt-6-luna",
                 "haiku-5-5",
+                "gemini-4-carbon",
                 "gemini-4-hydrogen",
-                "gemini-4-argon",
             ],
         )
         self.assertIsNone(claim["candidateOverride"])
@@ -525,8 +525,8 @@ class RouteCapabilityTests(unittest.TestCase):
                 "opus-5-5",
                 "gpt-6-luna",
                 "haiku-5-5",
+                "gemini-4-carbon",
                 "gemini-4-hydrogen",
-                "gemini-4-argon",
             ],
         )
         self.assertIsNone(stored_claim["candidate_override"])
@@ -613,8 +613,8 @@ class RouteCapabilityTests(unittest.TestCase):
                 "opus-5-5",
                 "gpt-6-luna",
                 "haiku-5-5",
+                "gemini-4-carbon",
                 "gemini-4-hydrogen",
-                "gemini-4-argon",
             ],
         )
         self.assertEqual(stored_claim["candidate_override"], claim["candidateOverride"])
@@ -710,13 +710,24 @@ class RouteCapabilityTests(unittest.TestCase):
         plan = capability.plan_route(self.state, self.task_id, "plan or code review")
         state = self.load_state()
 
-        self.assertEqual(plan["selected"], "gpt-6-2-astra")
-        self.assertFalse(plan["selectionRequired"])
+        self.assertIsNone(plan["selected"])
+        self.assertTrue(plan["selectionRequired"])
+        self.assertEqual(
+            [candidate["model"] for candidate in plan["preferredCandidates"]],
+            ["gpt-6-2-astra", "gemini-4-carbon"],
+        )
         self.assertEqual(
             plan["blocked"], [{"model": "opus-5-5", "reason": "route:opus-5-5"}]
         )
         self.assertEqual(state["providers"]["anthropic"], "available")
         self.assertEqual(state["pools"]["anthropic"]["general"], "unknown")
+
+        self.complete("gpt-6-2-astra", "route-unavailable", 2)
+        narrowed = capability.plan_route(
+            self.state, self.task_id, "plan or code review"
+        )
+        self.assertEqual(narrowed["selected"], "gemini-4-carbon")
+        self.assertFalse(narrowed["selectionRequired"])
 
     def test_quota_failure_blocks_one_pool(self) -> None:
         self.initialize()
@@ -724,7 +735,12 @@ class RouteCapabilityTests(unittest.TestCase):
 
         plan = capability.plan_route(self.state, self.task_id, "plan or code review")
 
-        self.assertEqual(plan["selected"], "gpt-6-2-astra")
+        self.assertIsNone(plan["selected"])
+        self.assertTrue(plan["selectionRequired"])
+        self.assertEqual(
+            [candidate["model"] for candidate in plan["preferredCandidates"]],
+            ["gpt-6-2-astra", "gemini-4-carbon"],
+        )
         self.assertEqual(
             {blocked["model"] for blocked in plan["blocked"]},
             {"opus-5-5", "fable-5-2"},
@@ -742,7 +758,12 @@ class RouteCapabilityTests(unittest.TestCase):
 
         plan = capability.plan_route(self.state, self.task_id, "plan or code review")
 
-        self.assertEqual(plan["selected"], "gpt-6-2-astra")
+        self.assertIsNone(plan["selected"])
+        self.assertTrue(plan["selectionRequired"])
+        self.assertEqual(
+            [candidate["model"] for candidate in plan["preferredCandidates"]],
+            ["gpt-6-2-astra", "gemini-4-carbon"],
+        )
         self.assertEqual(
             {blocked["reason"] for blocked in plan["blocked"]},
             {"provider:anthropic"},
@@ -863,7 +884,7 @@ class RouteCapabilityTests(unittest.TestCase):
 
     def test_gateway_role_in_healthy_pool_keeps_semantic_fallback(self) -> None:
         self.initialize()
-        self.complete("gemini-4-argon", "agent-type-unavailable")
+        self.complete("gemini-4-hydrogen", "agent-type-unavailable")
 
         plan = capability.plan_route(self.state, self.task_id, "noisy validation", True)
         state = self.load_state()
@@ -1003,13 +1024,24 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertEqual(state["pools"]["google"]["gemini"], "available")
         self.assertNotIn("usedPercent", self.state.read_text(encoding="utf-8"))
 
-    def test_argon_remains_routable_when_general_gemini_quota_runs_out(self) -> None:
+    def test_partner_pool_remains_routable_when_gemini_quota_runs_out(self) -> None:
         self.initialize()
         capability.ingest_google_telemetry(
             self.state,
             self.task_id,
             0,
             self.google_telemetry(gemini_status="exhausted"),
+        )
+        review_plan = capability.plan_route(
+            self.state, self.task_id, "plan or code review"
+        )
+        self.assertEqual(
+            [
+                candidate["model"]
+                for candidate in review_plan["candidates"]
+                if candidate["subscription"] == "google"
+            ],
+            ["google-opus-5-5"],
         )
         for need in ("multimodal analysis", "noisy validation"):
             with self.subTest(need=need):
@@ -1019,7 +1051,7 @@ class RouteCapabilityTests(unittest.TestCase):
                     for candidate in plan["candidates"]
                     if candidate["subscription"] == "google"
                 ]
-                self.assertEqual(google, ["gemini-4-argon"])
+                self.assertEqual(google, [])
 
     def test_unknown_google_telemetry_does_not_mutate_state(self) -> None:
         self.initialize()

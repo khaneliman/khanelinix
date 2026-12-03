@@ -54,7 +54,11 @@ class NativeDispatchTests(unittest.TestCase):
                     "claudeAgent",
                     ["claude-opus-5-5", "claude-haiku-5-5"],
                 ),
-                provider("work-google", "antigravity", ["gemini-4-neon-high"]),
+                provider(
+                    "work-google",
+                    "antigravity",
+                    ["gemini-4-carbon-high", "gemini-4-neon-high"],
+                ),
             ]
         }
 
@@ -95,16 +99,43 @@ class NativeDispatchTests(unittest.TestCase):
             {"providerInstanceId": "work-google", "model": "gemini-4-neon-high"},
         )
         self.assertIsNone(result["reasoning_effort"])
+        review = resolver.resolve(
+            self.t3_request(
+                provider="antigravity",
+                subscription="google",
+                task_type="plan or code review",
+            )
+        )
+        self.assertEqual(
+            review["target"],
+            {"providerInstanceId": "work-google", "model": "gemini-4-carbon-high"},
+        )
+        self.assertIsNone(review["reasoning_effort"])
 
     def test_google_grouped_model_requires_advertised_thinking_level(self) -> None:
         catalog = self.catalog()
         levels = ["high"]
         catalog["providers"][2]["models"] = [
             {
+                "id": "gemini-4-carbon",
+                "options": [{"id": "thought_level", "values": levels}],
+            },
+            {
                 "id": "gemini-4-neon",
                 "options": [{"id": "thought_level", "values": levels}],
-            }
+            },
         ]
+        review_request = self.t3_request(
+            capabilities=catalog, subscription="google", task_type="plan or code review"
+        )
+        self.assertEqual(
+            resolver.resolve(review_request)["target"],
+            {
+                "providerInstanceId": "work-google",
+                "model": "gemini-4-carbon",
+                "options": {"thought_level": "high"},
+            },
+        )
         request = self.t3_request(
             capabilities=catalog, subscription="google", task_type="multimodal analysis"
         )
@@ -117,6 +148,7 @@ class NativeDispatchTests(unittest.TestCase):
             },
         )
         levels.clear()
+        self.assertEqual(resolver.resolve(review_request)["status"], "blocked")
         self.assertEqual(resolver.resolve(request)["status"], "blocked")
 
     def test_catalog_rejects_unavailable_and_wrong_provider_routes(self) -> None:
