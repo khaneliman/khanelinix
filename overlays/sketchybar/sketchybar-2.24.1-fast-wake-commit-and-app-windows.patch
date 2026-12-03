@@ -1,0 +1,985 @@
+diff --git a/src/app_windows.c b/src/app_windows.c
+index 32da974..9ffc86c 100644
+--- a/src/app_windows.c
++++ b/src/app_windows.c
+@@ -1,13 +1,36 @@
+ #include "app_windows.h"
++#include "bar_manager.h"
+ #include "workspace.h"
+ #include "misc/helpers.h"
+ #include "event.h"
+ 
+ extern pid_t g_pid;
++extern struct bar_manager g_bar_manager;
+ struct app_windows g_windows = { 0 };
+ struct app_windows g_hidden_windows = { 0 };
+ bool g_space_window_events = false;
+ 
++#define APP_WINDOWS_IDLE_SEC     1e9
++#define APP_WINDOWS_COALESCE_SEC 0.075
++#define APP_WINDOWS_SLEEP_RETRY  0.25
++#define APP_WINDOWS_DIRTY_CAP    32
++
++static CFRunLoopTimerRef g_app_windows_timer = NULL;
++static uint64_t g_dirty_spaces[APP_WINDOWS_DIRTY_CAP] = { 0 };
++static uint32_t g_dirty_space_count = 0;
++static bool g_all_spaces_dirty = false;
++static bool g_all_spaces_silent = true;
++static bool g_all_spaces_forced = false;
++
++static void app_windows_update_space_internal(struct app_windows* windows,
++                                              uint64_t sid,
++                                              bool silent,
++                                              bool forced,
++                                              bool register_notifications);
++static void update_all_spaces_internal(struct app_windows* windows,
++                                       bool silent,
++                                       bool forced);
++
+ static bool iterator_window_suitable(CFTypeRef iterator) {
+   uint64_t tags = SLSWindowIteratorGetTags(iterator);
+   uint64_t attributes = SLSWindowIteratorGetAttributes(iterator);
+@@ -50,7 +73,7 @@ void app_windows_clear_space(struct app_windows* windows, uint64_t sid) {
+ 
+ void app_windows_register_notifications() {
+   uint32_t window_count = 0;
+-  uint32_t wid_list[g_windows.num_windows + g_hidden_windows.num_windows];
++  uint32_t wid_list[g_windows.num_windows + g_hidden_windows.num_windows + 1];
+   for (int i = 0; i < g_windows.num_windows; i++) {
+     if (g_windows.windows[i].wid)
+       wid_list[window_count++] = g_windows.windows[i].wid;
+@@ -80,39 +103,40 @@ struct app_window* app_windows_find_by_wid(struct app_windows* windows, uint32_t
+   return NULL;
+ }
+ 
+-static bool app_window_suitable(struct app_window* window) {
+-  CFArrayRef target_ref = cfarray_of_cfnumbers(&window->wid,
+-                                               sizeof(uint32_t),
+-                                               1,
+-                                               kCFNumberSInt32Type);
+-
+-  if (!target_ref) return false;
+-
+-  bool suitable = false;
+-  CFTypeRef query = SLSWindowQueryWindows(g_connection, target_ref, 0x0);
+-  if (query) {
+-    CFTypeRef iterator = SLSWindowQueryResultCopyWindows(query);
+-    if (iterator && SLSWindowIteratorGetCount(iterator) > 0) {
+-      if (SLSWindowIteratorAdvance(iterator)) {
+-        if (iterator_window_suitable(iterator)) suitable = true;
++static bool app_windows_space_matches(struct app_windows* windows,
++                                      uint64_t sid,
++                                      const struct app_window* prev,
++                                      uint32_t prev_count) {
++  uint32_t next_count = 0;
++  for (uint32_t i = 0; i < windows->num_windows; i++) {
++    if (windows->windows[i].wid && windows->windows[i].sid == sid) next_count++;
++  }
++  if (next_count != prev_count) return false;
++
++  for (uint32_t i = 0; i < windows->num_windows; i++) {
++    if (!windows->windows[i].wid || windows->windows[i].sid != sid) continue;
++    bool found = false;
++    for (uint32_t j = 0; j < prev_count; j++) {
++      if (prev[j].wid == windows->windows[i].wid
++          && prev[j].pid == windows->windows[i].pid) {
++        found = true;
++        break;
+       }
+     }
+-    if (iterator) CFRelease(iterator);
+-    CFRelease(query);
++    if (!found) return false;
+   }
+-  CFRelease(target_ref);
+-  return suitable;
++  return true;
+ }
+ 
+ static void app_windows_post_event_for_space(struct app_windows* windows, uint64_t sid) {
+   int index = mission_control_index(sid);
+-  pid_t pid_list[windows->num_windows];
+-  uint32_t pid_count[windows->num_windows];
+-  char* pid_name[windows->num_windows];
++  pid_t pid_list[windows->num_windows + 1];
++  uint32_t pid_count[windows->num_windows + 1];
++  char* pid_name[windows->num_windows + 1];
+ 
+-  memset(&pid_list, 0, sizeof(pid_t)*windows->num_windows);
+-  memset(&pid_count, 0, sizeof(uint32_t)*windows->num_windows);
+-  memset(&pid_name, 0, sizeof(char*)*windows->num_windows);
++  memset(pid_list, 0, sizeof(pid_list));
++  memset(pid_count, 0, sizeof(pid_count));
++  memset(pid_name, 0, sizeof(pid_name));
+ 
+   uint32_t length = 64;
+   for (int i = 0; i < windows->num_windows; i++) {
+@@ -153,7 +177,7 @@ static void app_windows_post_event_for_space(struct app_windows* windows, uint64
+   char* cursor = payload + strlen(payload);
+   bool first = true;
+   for (int i = 0; i < windows->num_windows; i++) {
+-    if (!pid_list[i]) break; 
++    if (!pid_list[i]) break;
+     if (!pid_name[i]) continue;
+     if (!first) {
+       snprintf(cursor, length - (cursor - payload), ",\n");
+@@ -174,7 +198,20 @@ static void app_windows_post_event_for_space(struct app_windows* windows, uint64
+   event_post(&event);
+ }
+ 
+-static void app_windows_update_space(struct app_windows* windows, uint64_t sid, bool silent) {
++static void app_windows_update_space_internal(struct app_windows* windows,
++                                              uint64_t sid,
++                                              bool silent,
++                                              bool forced,
++                                              bool register_notifications) {
++  uint32_t prev_cap = windows->num_windows ? windows->num_windows : 1;
++  struct app_window prev[prev_cap];
++  uint32_t prev_count = 0;
++  for (uint32_t i = 0; i < windows->num_windows; i++) {
++    if (windows->windows[i].wid && windows->windows[i].sid == sid) {
++      prev[prev_count++] = windows->windows[i];
++    }
++  }
++
+   app_windows_clear_space(windows, sid);
+   CFArrayRef space_list_ref = cfarray_of_cfnumbers(&sid,
+                                                    sizeof(uint64_t),
+@@ -202,9 +239,12 @@ static void app_windows_update_space(struct app_windows* windows, uint64_t sid,
+               uint32_t wid = SLSWindowIteratorGetWindowID(iterator);
+               int wid_cid = 0;
+               SLSGetWindowOwner(g_connection, wid, &wid_cid);
++              if (wid_cid == g_connection) continue;
+ 
+               pid_t pid = 0;
+               SLSConnectionGetPID(wid_cid, &pid);
++              if (pid == g_pid) continue;
++
+               struct app_window window = {.wid = wid, .sid = sid, .pid = pid};
+               app_windows_add(windows, &window);
+             }
+@@ -218,10 +258,126 @@ static void app_windows_update_space(struct app_windows* windows, uint64_t sid,
+   }
+ 
+   CFRelease(space_list_ref);
+-  if (!silent) app_windows_post_event_for_space(windows, sid);
++  bool changed = !app_windows_space_matches(windows, sid, prev, prev_count);
++  if (!silent && (forced || changed)) {
++    app_windows_post_event_for_space(windows, sid);
++  }
++  if (register_notifications) app_windows_register_notifications();
++}
++
++static void update_all_spaces_internal(struct app_windows* windows,
++                                       bool silent,
++                                       bool forced) {
++  uint32_t display_count = 0;
++  uint32_t* displays = display_active_display_list(&display_count);
++  for (int i = 0; i < display_count; i++) {
++    int space_count = 0;
++    uint64_t* spaces = display_space_list(displays[i], &space_count);
++    for (int j = 0; j < space_count; j++) {
++      app_windows_update_space_internal(windows, spaces[j], silent, forced, false);
++    }
++    if (spaces) free(spaces);
++  }
++  if (displays) free(displays);
+   app_windows_register_notifications();
+ }
+ 
++static void app_windows_flush_timer(CFRunLoopTimerRef timer, void* context) {
++  if (g_bar_manager.sleeps || g_bar_manager.screen_sleeps) {
++    CFRunLoopTimerSetNextFireDate(timer,
++                                  CFAbsoluteTimeGetCurrent()
++                                  + APP_WINDOWS_SLEEP_RETRY);
++    return;
++  }
++
++  bool all_dirty = g_all_spaces_dirty;
++  bool silent = g_all_spaces_silent;
++  bool forced = g_all_spaces_forced;
++  uint64_t spaces[APP_WINDOWS_DIRTY_CAP];
++  uint32_t space_count = g_dirty_space_count;
++  if (space_count > 0) {
++    memcpy(spaces, g_dirty_spaces, sizeof(uint64_t) * space_count);
++  }
++
++  g_all_spaces_dirty = false;
++  g_all_spaces_silent = true;
++  g_all_spaces_forced = false;
++  g_dirty_space_count = 0;
++
++  if (all_dirty) {
++    update_all_spaces_internal(&g_windows, silent, forced);
++    return;
++  }
++
++  for (uint32_t i = 0; i < space_count; i++) {
++    app_windows_update_space_internal(&g_windows, spaces[i], false, false, false);
++  }
++  if (space_count > 0) {
++    app_windows_register_notifications();
++  }
++}
++
++static void app_windows_schedule_flush(double delay_seconds) {
++  if (!g_app_windows_timer) {
++    g_app_windows_timer = CFRunLoopTimerCreate(NULL,
++                                               CFAbsoluteTimeGetCurrent()
++                                               + APP_WINDOWS_IDLE_SEC,
++                                               APP_WINDOWS_IDLE_SEC,
++                                               0,
++                                               0,
++                                               app_windows_flush_timer,
++                                               NULL);
++    if (!g_app_windows_timer) return;
++    CFRunLoopAddTimer(CFRunLoopGetMain(),
++                      g_app_windows_timer,
++                      kCFRunLoopCommonModes);
++  }
++  CFRunLoopTimerSetNextFireDate(g_app_windows_timer,
++                                CFAbsoluteTimeGetCurrent() + delay_seconds);
++}
++
++static void app_windows_mark_space_dirty(uint64_t sid) {
++  if (!sid) return;
++  if (!g_all_spaces_dirty) {
++    bool exists = false;
++    for (uint32_t i = 0; i < g_dirty_space_count; i++) {
++      if (g_dirty_spaces[i] == sid) {
++        exists = true;
++        break;
++      }
++    }
++    if (!exists) {
++      if (g_dirty_space_count < APP_WINDOWS_DIRTY_CAP) {
++        g_dirty_spaces[g_dirty_space_count++] = sid;
++      } else {
++        g_all_spaces_dirty = true;
++        g_all_spaces_silent = false;
++        g_dirty_space_count = 0;
++      }
++    }
++  }
++  app_windows_schedule_flush(APP_WINDOWS_COALESCE_SEC);
++}
++
++static void app_windows_mark_all_dirty(bool silent, bool forced) {
++  if (g_all_spaces_dirty) {
++    g_all_spaces_silent &= silent;
++    g_all_spaces_forced |= forced;
++  } else {
++    g_all_spaces_dirty = true;
++    g_all_spaces_silent = silent;
++    g_all_spaces_forced = forced;
++    g_dirty_space_count = 0;
++  }
++  app_windows_schedule_flush(APP_WINDOWS_COALESCE_SEC);
++}
++
++static bool app_windows_is_own_window(uint32_t wid) {
++  int wid_cid = 0;
++  return SLSGetWindowOwner(g_connection, wid, &wid_cid) == kCGErrorSuccess
++         && wid_cid == g_connection;
++}
++
+ struct window_spawn_data {
+   uint64_t sid;
+   uint32_t wid;
+@@ -232,60 +388,50 @@ static void window_spawn_handler(uint32_t event, struct window_spawn_data* data,
+   uint64_t sid = data->sid;
+ 
+   if (!wid || !sid) return;
++  if (app_windows_is_own_window(wid)) return;
+ 
+   struct app_window window = { .wid = wid, .sid = sid, .pid = 0 };
+ 
+-  if (event == 1325 && app_window_suitable(&window)) {
+-    app_windows_update_space(&g_windows, sid, false);
+-  } else if (event == 1326 && app_windows_find(&g_windows, &window)) {
+-    app_windows_update_space(&g_windows, sid, false);
+-    struct app_window* window = app_windows_find_by_wid(&g_hidden_windows,
+-                                                        wid               );
+-    if (window) app_window_clear(window);
++  if (event == 1325) {
++    app_windows_mark_space_dirty(sid);
++  } else if (event == 1326) {
++    struct app_window* hidden = app_windows_find_by_wid(&g_hidden_windows, wid);
++    if (app_windows_find(&g_windows, &window) || hidden) {
++      if (hidden) app_window_clear(hidden);
++      app_windows_mark_space_dirty(sid);
++    }
+   }
+ }
+ 
+ static void window_hide_handler(uint32_t event, uint32_t* window_id, size_t _, int cid) {
+   uint32_t wid = *window_id;
++  if (app_windows_is_own_window(wid)) return;
+ 
+   if (event == 816) {
+     struct app_window* window = app_windows_find_by_wid(&g_windows, wid);
+     if (window) {
++      uint64_t sid = window->sid;
+       if (!app_windows_find(&g_hidden_windows, window)) {
+         app_windows_add(&g_hidden_windows, window);
+       }
+-      app_windows_update_space(&g_windows, window->sid, false);
++      app_windows_mark_space_dirty(sid);
+     }
+   } else if (event == 815) {
+     struct app_window* window = app_windows_find_by_wid(&g_hidden_windows, wid);
+     if (window) {
+-      app_windows_update_space(&g_windows, window->sid, false);
++      uint64_t sid = window->sid;
+       app_window_clear(window);
+-      app_windows_register_notifications();
++      app_windows_mark_space_dirty(sid);
+     }
+   }
+ }
+ 
+-static void update_all_spaces(struct app_windows* windows, bool silent) {
+-  uint32_t display_count = 0;
+-  uint32_t* displays = display_active_display_list(&display_count);
+-  for (int i = 0; i < display_count; i++) {
+-    int space_count = 0;
+-    uint64_t* spaces = display_space_list(displays[i], &space_count);
+-    for (int j = 0; j < space_count; j++) {
+-      app_windows_update_space(windows, spaces[j], silent);
+-    }
+-    if (spaces) free(spaces);
+-  }
+-  if (displays) free(displays);
+-}
+-
+ static void space_handler(uint32_t event, void* data, size_t data_length, void* context) {
+-  update_all_spaces(&g_windows, event == 1401);
++  app_windows_mark_all_dirty(event == 1401, false);
+ }
+ 
+ void forced_space_windows_event() {
+-  if (g_space_window_events) update_all_spaces(&g_windows, false);
++  if (g_space_window_events) app_windows_mark_all_dirty(false, true);
+ }
+ 
+ void begin_receiving_space_window_events() {
+@@ -313,6 +459,6 @@ void begin_receiving_space_window_events() {
+     }
+ 
+     g_space_window_events = true;
+-    update_all_spaces(&g_windows, true);
++    update_all_spaces_internal(&g_windows, true, false);
+   }
+ }
+diff --git a/src/bar.c b/src/bar.c
+index 49a8fa1..44eb905 100644
+--- a/src/bar.c
++++ b/src/bar.c
+@@ -82,13 +82,14 @@ static void bar_calculate_popup_anchor_for_bar_item(struct bar* bar, struct bar_
+   popup_calculate_bounds(&bar_item->popup, bar);
+ }
+ 
++void bar_invalidate_order_cache(struct bar* bar) {
++  if (!bar) return;
++  bar->ordered_wid_count = 0;
++}
++
+ void bar_order_item_windows(struct bar* bar) {
+-  if (bar->sid < 1 || bar->adid < 1 || !bar->shown) return;
+-  window_set_level(&bar->window, g_bar_manager.window_level);
+-  window_order(&bar->window, NULL, W_ABOVE);
++  if (bar->sid < 1 || bar->adid < 1 || !bar->shown || !bar->window.id) return;
+ 
+-  struct window* previous_window = NULL;
+-  struct window* first_window = NULL;
+   struct window* chain[g_bar_manager.bar_item_count + 1];
+   struct window* items[g_bar_manager.bar_item_count + 1];
+   int group_count = 0, item_count = 0;
+@@ -97,29 +98,51 @@ void bar_order_item_windows(struct bar* bar) {
+     if (bar_item->position == POSITION_POPUP) continue;
+ 
+     struct window* window = bar_item_peek_window(bar_item, bar->adid);
+-    if (!window) continue;
+-    window_set_level(window, g_bar_manager.window_level);
++    if (!window || !window->id) continue;
+ 
+     if (bar_item->type == BAR_COMPONENT_GROUP) {
+       chain[group_count++] = window;
+-      if (first_window)
+-        window_order(window, first_window, W_BELOW);
+-      else
+-        window_order(window, &bar->window, W_ABOVE);
+-      continue;
++    } else {
++      items[item_count++] = window;
+     }
++  }
+ 
+-    if (!first_window) first_window = window;
+-    items[item_count++] = window;
+-    if (previous_window) window_order(window, previous_window, W_ABOVE);
+-    else window_order(window, &bar->window, W_ABOVE);
++  memcpy(chain + group_count, items, sizeof(struct window*) * item_count);
++  int total = group_count + item_count;
++  uint32_t cache_len = (uint32_t)total + 1;
++
++  bool unchanged = (bar->last_window_level == g_bar_manager.window_level)
++                   && (bar->ordered_wid_count == cache_len)
++                   && (bar->ordered_wids != NULL)
++                   && (bar->ordered_wids[0] == bar->window.id);
++  for (int i = 0; unchanged && i < total; i++) {
++    if (bar->ordered_wids[i + 1] != chain[i]->id) unchanged = false;
++  }
++  if (unchanged) return;
++
++  window_set_level(&bar->window, g_bar_manager.window_level);
++  window_order(&bar->window, NULL, W_ABOVE);
+ 
+-    previous_window = window;
++  struct window* previous_window = &bar->window;
++  for (int i = 0; i < total; i++) {
++    window_set_level(chain[i], g_bar_manager.window_level);
++    window_order(chain[i], previous_window, W_ABOVE);
++    previous_window = chain[i];
+   }
+ 
+   // Brackets sit between the bar and the items.
+-  memcpy(chain + group_count, items, sizeof(struct window*) * item_count);
+-  windows_set_order_chain(&bar->window, chain, group_count + item_count);
++  windows_set_order_chain(&bar->window, chain, total);
++
++  uint32_t* next_cache = realloc(bar->ordered_wids, sizeof(uint32_t) * cache_len);
++  if (next_cache) {
++    bar->ordered_wids = next_cache;
++    bar->ordered_wids[0] = bar->window.id;
++    for (int i = 0; i < total; i++) {
++      bar->ordered_wids[i + 1] = chain[i]->id;
++    }
++    bar->ordered_wid_count = cache_len;
++    bar->last_window_level = g_bar_manager.window_level;
++  }
+ }
+ 
+ static void bar_check_for_clip_updates(struct bar* bar) {
+@@ -200,7 +223,8 @@ void bar_draw(struct bar* bar, bool forced) {
+     }
+ 
+     bool resized = window_apply_frame(window, forced);
+-    if (!resized && !bar_item->needs_update) continue;
++    if (!resized && !bar_item->needs_update && !window->needs_draw) continue;
++    window->needs_draw = false;
+ 
+     if (bar_item->update_mask & UPDATE_MOUSE_ENTERED
+         || bar_item->update_mask & UPDATE_MOUSE_EXITED) {
+@@ -299,7 +323,7 @@ static void bar_calculate_bounds_top_bottom(struct bar* bar) {
+                       + shadow_offsets.y,
+                      bar->window.frame.size.height}         };
+ 
+-    window_set_frame(bar_item_get_window(bar_item, bar->adid), frame);
++    window_set_frame(bar_item_get_window_with_frame(bar_item, bar->adid, frame), frame);
+ 
+     if (bar_item->popup.drawing)
+       bar_calculate_popup_anchor_for_bar_item(bar, bar_item);
+@@ -338,8 +362,9 @@ static void bar_calculate_bounds_top_bottom(struct bar* bar) {
+       }
+       continue;
+     }
+-    window_set_frame(bar_item_get_window(bar_item->group->members[0],
+-                                         bar->adid                   ),
++    window_set_frame(bar_item_get_window_with_frame(bar_item->group->members[0],
++                                                    bar->adid,
++                                                    bar_item->group->bounds),
+                      bar_item->group->bounds                           );
+ 
+     if (bar_item->popup.drawing)
+@@ -431,7 +456,7 @@ static void bar_calculate_bounds_left_right(struct bar* bar) {
+                     {g_bar_manager.background.bounds.size.height,
+                      bar_item_display_height + abs(bar_item->y_offset)}};
+ 
+-    window_set_frame(bar_item_get_window(bar_item, bar->adid), frame);
++    window_set_frame(bar_item_get_window_with_frame(bar_item, bar->adid, frame), frame);
+ 
+     if (bar_item->popup.drawing)
+       bar_calculate_popup_anchor_for_bar_item(bar, bar_item);
+@@ -549,7 +574,8 @@ static void bar_create_window(struct bar* bar) {
+   window_init(&bar->window);
+   window_open(&bar->window, bar_get_frame(bar));
+   window_assign_mouse_tracking_area(&bar->window, bar->window.frame);
+-  window_set_blur_radius(&bar->window, g_bar_manager.blur_radius);
++  if (g_bar_manager.blur_radius > 0)
++    window_set_blur_radius(&bar->window, g_bar_manager.blur_radius);
+   if (!g_bar_manager.shadow) window_disable_shadow(&bar->window);
+ }
+ 
+@@ -584,6 +610,7 @@ struct bar *bar_create(uint32_t did) {
+ }
+ 
+ void bar_destroy(struct bar *bar) {
++  if (bar->ordered_wids) free(bar->ordered_wids);
+   window_close(&bar->window);
+   free(bar);
+ }
+diff --git a/src/bar.h b/src/bar.h
+index 30b25c5..b17332b 100644
+--- a/src/bar.h
++++ b/src/bar.h
+@@ -14,12 +14,17 @@ struct bar {
+   uint32_t adid;
+   char uuid[64];
+ 
++  uint32_t* ordered_wids;
++  uint32_t ordered_wid_count;
++  uint32_t last_window_level;
++
+   struct window window;
+ };
+ 
+ struct bar *bar_create(uint32_t did);
+ void bar_close_window(struct bar* bar);
+ void bar_destroy(struct bar* bar);
++void bar_invalidate_order_cache(struct bar* bar);
+ void bar_set_hidden(struct bar* bar, bool hidden);
+ void bar_calculate_bounds(struct bar* bar);
+ void bar_resize(struct bar* bar);
+diff --git a/src/bar_item.c b/src/bar_item.c
+index 68d3aa7..11ea07e 100644
+--- a/src/bar_item.c
++++ b/src/bar_item.c
+@@ -545,7 +545,7 @@ struct window* bar_item_peek_window(struct bar_item* bar_item, uint32_t adid) {
+   return bar_item->windows[adid - 1];
+ }
+ 
+-struct window* bar_item_get_window(struct bar_item* bar_item, uint32_t adid) {
++struct window* bar_item_get_window_with_frame(struct bar_item* bar_item, uint32_t adid, CGRect initial_frame) {
+   if (adid < 1 || !bar_item) return NULL;
+   if (bar_item->num_windows < adid) {
+     bar_item->windows = (struct window**) realloc(bar_item->windows,
+@@ -558,11 +558,16 @@ struct window* bar_item_get_window(struct bar_item* bar_item, uint32_t adid) {
+   }
+ 
+   if (!bar_item->windows[adid - 1]) {
++    CGRect frame = initial_frame;
++    if (frame.size.width < 1 || frame.size.height < 1) {
++      frame = (CGRect){{g_nirvana.x, g_nirvana.y}, {1, 1}};
++    }
+     struct window* window = window_create();
+-    window_open(window, (CGRect){{g_nirvana.x, g_nirvana.y}, {1, 1}});
++    window_open(window, frame);
+     if (!bar_item->shadow) window_disable_shadow(window);
+-    window_set_blur_radius(window, bar_item->blur_radius);
+-    
++    if (bar_item->blur_radius > 0)
++      window_set_blur_radius(window, bar_item->blur_radius);
++
+     if (bar_item->parent)
+       bar_item->parent->popup.needs_ordering = true;
+     else
+@@ -574,6 +579,13 @@ struct window* bar_item_get_window(struct bar_item* bar_item, uint32_t adid) {
+   return bar_item->windows[adid - 1];
+ }
+ 
++struct window* bar_item_get_window(struct bar_item* bar_item, uint32_t adid) {
++  return bar_item_get_window_with_frame(bar_item,
++                                        adid,
++                                        (CGRect){{g_nirvana.x, g_nirvana.y},
++                                                 {1, 1}});
++}
++
+ void bar_item_remove_window(struct bar_item* bar_item, uint32_t adid) {
+   if (bar_item->num_windows >= adid && bar_item->windows[adid - 1]) {
+     window_destroy(bar_item->windows[adid - 1]);
+diff --git a/src/bar_item.h b/src/bar_item.h
+index 6eec5fe..214970a 100644
+--- a/src/bar_item.h
++++ b/src/bar_item.h
+@@ -129,6 +129,7 @@ uint32_t bar_item_get_height(struct bar_item* bar_item);
+ 
+ struct window* bar_item_peek_window(struct bar_item* bar_item, uint32_t adid);
+ struct window* bar_item_get_window(struct bar_item* bar_item, uint32_t adid);
++struct window* bar_item_get_window_with_frame(struct bar_item* bar_item, uint32_t adid, CGRect initial_frame);
+ void bar_item_remove_window(struct bar_item* bar_item, uint32_t adid);
+ void bar_item_remap_adids(struct bar_item* bar_item, const uint32_t* old_to_new_adid, uint32_t map_len, uint32_t max_new_adid);
+ 
+diff --git a/src/bar_manager.c b/src/bar_manager.c
+index ec602c4..18f2627 100644
+--- a/src/bar_manager.c
++++ b/src/bar_manager.c
+@@ -53,6 +53,7 @@ void bar_manager_init(struct bar_manager* bar_manager) {
+   bar_manager->screen_sleeps = false;
+   bar_manager->wake_script_pending = false;
+   bar_manager->wake_time_ns = 0;
++  bar_manager->reconcile_generation = 0;
+   bar_manager->window_level = kCGBackstopMenuLevel;
+   bar_manager->topmost = false;
+   bar_manager->notch_width = 200;
+@@ -961,7 +962,8 @@ static bool bar_manager_reconcile_bars(struct bar_manager* bar_manager) {
+   for (uint32_t t = 0; t < target_count; t++) {
+     if (target_match[t] >= 0) {
+       struct bar* bar = old_bars[target_match[t]];
+-      if (bar->adid != targets[t].adid) {
++      if (bar->adid != targets[t].adid || remap_needed) {
++        bar_invalidate_order_cache(bar);
+         bar_manager->needs_ordering = true;
+         bar_manager->bar_needs_update = true;
+       }
+@@ -1024,18 +1026,125 @@ void bar_manager_display_added(struct bar_manager* bar_manager, uint32_t did) {
+   bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_DEBOUNCE_SEC);
+ }
+ 
++static void bar_manager_sync_bar_spaces(struct bar_manager* bar_manager, char* info_buf, size_t info_len, bool* force_refresh_out) {
++  if (info_buf && info_len > 2) {
++    info_buf[0] = '{';
++    info_buf[1] = '\n';
++    info_buf[2] = '\0';
++  }
++  uint32_t cursor = 2;
++  bool force_refresh = false;
++  for (int i = 0; i < bar_manager->bar_count; i++) {
++    struct bar* bar = bar_manager->bars[i];
++    uint64_t dsid = display_space_id(bar->did);
++    bar->sid = mission_control_index(dsid);
++
++    bool was_shown = bar->shown;
++    bar->shown = SLSSpaceGetType(g_connection, dsid) != 4 || bar_manager->show_in_fullscreen;
++
++    if (!was_shown && bar->shown) {
++      bar_invalidate_order_cache(bar);
++      bar_manager->needs_ordering = true;
++    }
++    force_refresh |= !was_shown && bar->shown;
++    force_refresh |= !bar->shown && was_shown;
++
++    if (bar->dsid != dsid) {
++      bar->dsid = dsid;
++      if (!bar_manager->sticky && bar->shown)
++        bar_change_space(bar, dsid);
++    }
++
++    if (info_buf && cursor < info_len) {
++      const char* separator = (i == bar_manager->bar_count - 1) ? "" : ",";
++      snprintf(info_buf + cursor, info_len - cursor,
++               "\t\"display-%u\": %u%s\n",
++               bar->adid,
++               bar->sid,
++               separator);
++      cursor = strlen(info_buf);
++    }
++  }
++  if (info_buf && cursor + 1 < info_len) {
++    info_buf[cursor] = '}';
++    info_buf[cursor + 1] = '\0';
++  }
++  if (force_refresh_out) *force_refresh_out = force_refresh;
++}
++
++static void bar_manager_dispatch_wake_phase_b(struct bar_manager* bar_manager, bool topology_changed, bool display_changed, bool wake_pending, char* space_info) {
++  uint32_t gen = ++bar_manager->reconcile_generation;
++  uint32_t active_adid = bar_manager->active_adid;
++
++  dispatch_async(dispatch_get_main_queue(), ^{
++    if (gen != bar_manager->reconcile_generation
++        || bar_manager->sleeps
++        || bar_manager->screen_sleeps
++        || display_active_display_count() == 0) {
++      free(space_info);
++      return;
++    }
++
++    bar_manager_update_space_components(bar_manager, topology_changed);
++
++    struct env_vars space_env;
++    env_vars_init(&space_env);
++    if (space_info) {
++      env_vars_set(&space_env, string_copy("INFO"), space_info);
++    }
++    bar_manager_custom_events_trigger(bar_manager,
++                                      COMMAND_SUBSCRIBE_SPACE_CHANGE,
++                                      &space_env);
++    env_vars_destroy(&space_env);
++
++    if (display_changed || wake_pending) {
++      struct env_vars disp_env;
++      env_vars_init(&disp_env);
++      char adid_str[16];
++      snprintf(adid_str, sizeof(adid_str), "%u", active_adid);
++      env_vars_set(&disp_env, string_copy("INFO"), string_copy(adid_str));
++      bar_manager_custom_events_trigger(bar_manager,
++                                        COMMAND_SUBSCRIBE_DISPLAY_CHANGE,
++                                        &disp_env);
++      env_vars_destroy(&disp_env);
++    }
++
++    if (wake_pending) {
++      bar_manager_custom_events_trigger(bar_manager,
++                                        COMMAND_SUBSCRIBE_SYSTEM_WOKE,
++                                        NULL);
++    }
++
++    bar_manager_refresh(bar_manager, false);
++    windows_unfreeze();
++  });
++}
++
+ void bar_manager_display_changed(struct bar_manager* bar_manager) {
+-  bar_manager->active_adid = display_active_display_adid();
++  uint32_t prev_active_adid = bar_manager->active_adid;
+ 
+   bar_manager_freeze(bar_manager);
+   bool topology_changed = bar_manager_reconcile_bars(bar_manager);
++  bool force_space_refresh = false;
++  size_t info_len = 32 * (bar_manager->bar_count + 1);
++  char* space_info = malloc(info_len);
++  bar_manager_sync_bar_spaces(bar_manager, space_info, info_len, &force_space_refresh);
+   bar_manager_unfreeze(bar_manager);
+-  bar_manager_resize(bar_manager);
+-  bar_manager_refresh(bar_manager, false);
+ 
+-  bar_manager_handle_display_change(bar_manager);
+-  bar_manager_handle_space_change(bar_manager, topology_changed);
++  // Phase A: commit visible frame and window state before async Phase B scripts.
++  bar_manager_resize(bar_manager);
++  bar_manager_refresh(bar_manager, force_space_refresh);
+   bar_manager_sync_animator(bar_manager);
++  windows_unfreeze();
++
++  bool wake_pending = bar_manager->wake_script_pending;
++  bar_manager->wake_script_pending = false;
++  bool display_changed = topology_changed || (prev_active_adid != bar_manager->active_adid);
++  bar_manager_dispatch_wake_phase_b(bar_manager,
++                                    topology_changed,
++                                    display_changed,
++                                    wake_pending,
++                                    space_info);
+ }
+ 
+ void bar_manager_reconcile_displays(struct bar_manager* bar_manager) {
+@@ -1064,13 +1173,6 @@ void bar_manager_reconcile_displays(struct bar_manager* bar_manager) {
+ 
+   bar_manager->wake_time_ns = 0;
+   bar_manager_display_changed(bar_manager);
+-
+-  if (bar_manager->wake_script_pending) {
+-    bar_manager->wake_script_pending = false;
+-    bar_manager_custom_events_trigger(bar_manager,
+-                                      COMMAND_SUBSCRIBE_SYSTEM_WOKE,
+-                                      NULL                          );
+-  }
+ }
+ 
+ void bar_manager_cancel_drag(struct bar_manager* bar_manager) {
+@@ -1236,42 +1338,11 @@ void bar_manager_handle_space_change(struct bar_manager* bar_manager, bool force
+       || display_active_display_count() == 0) return;
+   struct env_vars env_vars;
+   env_vars_init(&env_vars);
+-  char info[19 * bar_manager->bar_count + 4];
+-  info[0] = '{';
+-  info[1] = '\n';
+-  uint32_t cursor = 2;
+-  char separator[] = ",";
++  size_t info_len = 32 * (bar_manager->bar_count + 1);
++  char info[info_len];
+   bar_manager_freeze(bar_manager);
+   bool force_refresh = false;
+-  for (int i = 0; i < bar_manager->bar_count; i++) {
+-    uint64_t dsid = display_space_id(bar_manager->bars[i]->did);
+-    bar_manager->bars[i]->sid = mission_control_index(dsid);
+-
+-    bool was_shown = bar_manager->bars[i]->shown;
+-    bar_manager->bars[i]->shown = SLSSpaceGetType(g_connection, dsid) != 4 || bar_manager->show_in_fullscreen;
+-
+-    bar_manager->needs_ordering |= !was_shown && bar_manager->bars[i]->shown;
+-    force_refresh |= !was_shown && bar_manager->bars[i]->shown;
+-    force_refresh |= !bar_manager->bars[i]->shown && was_shown;
+-
+-    if (bar_manager->bars[i]->dsid != dsid) {
+-      bar_manager->bars[i]->dsid = dsid;
+-      if (!bar_manager->sticky && bar_manager->bars[i]->shown)
+-        bar_change_space(bar_manager->bars[i], dsid);
+-    }
+-    if (i == bar_manager->bar_count - 1)
+-      separator[0] = '\0';
+-
+-    snprintf(info + cursor, 19 * bar_manager->bar_count + 4 - cursor,
+-                            "\t\"display-%d\": %d%s\n",
+-                            bar_manager->bars[i]->adid,
+-                            bar_manager->bars[i]->sid,
+-                            separator                                );
+-    cursor = strlen(info);
+-  }
+-
+-  info[cursor] = '}';
+-  info[cursor + 1] = '\0';
++  bar_manager_sync_bar_spaces(bar_manager, info, info_len, &force_refresh);
+   env_vars_set(&env_vars, string_copy("INFO"), string_copy(info));
+ 
+   bar_manager_update_space_components(bar_manager, forced);
+@@ -1324,12 +1395,14 @@ void bar_manager_handle_system_will_sleep(struct bar_manager* bar_manager) {
+                                     NULL                                );
+   animator_destroy_display_link(&bar_manager->animator);
+   bar_manager->sleeps = true;
++  bar_manager->reconcile_generation++;
+   bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_IDLE_SEC);
+ }
+ 
+ void bar_manager_handle_screens_will_sleep(struct bar_manager* bar_manager) {
+   animator_destroy_display_link(&bar_manager->animator);
+   bar_manager->screen_sleeps = true;
++  bar_manager->reconcile_generation++;
+   bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_IDLE_SEC);
+ }
+ 
+diff --git a/src/bar_manager.h b/src/bar_manager.h
+index bf2ce68..ffb5ddb 100644
+--- a/src/bar_manager.h
++++ b/src/bar_manager.h
+@@ -17,6 +17,7 @@ struct bar_manager {
+   CFRunLoopTimerRef display_reconcile_timer;
+ 
+   uint64_t wake_time_ns;
++  uint32_t reconcile_generation;
+   bool frozen;
+   bool sleeps;
+   bool screen_sleeps;
+diff --git a/src/event.c b/src/event.c
+index 53dfc44..a9e4e4c 100644
+--- a/src/event.c
++++ b/src/event.c
+@@ -93,9 +93,10 @@ static void event_mouse_up(void* context) {
+   uint32_t modifier_keys = CGEventGetFlags(context);
+ 
+   struct window* window = NULL;
+-  struct bar_item* bar_item = bar_manager_get_item_by_wid(&g_bar_manager,
++  struct bar_item* raw_item = bar_manager_get_item_by_wid(&g_bar_manager,
+                                                           wid,
+                                                           &window        );
++  struct bar_item* bar_item = raw_item;
+ 
+   if (!bar_item || bar_item->type == BAR_COMPONENT_GROUP) {
+     bar_item = bar_manager_get_item_by_point(&g_bar_manager, point, &window);
+@@ -105,6 +106,20 @@ static void event_mouse_up(void* context) {
+   struct popup* popup = bar_manager_get_popup_by_wid(&g_bar_manager, wid);
+   if (!bar_item && !popup && !bar) return;
+ 
++  bool restack_needed = (bar != NULL)
++                        || (raw_item && raw_item->type == BAR_COMPONENT_GROUP);
++  if (restack_needed) {
++    if (bar) {
++      bar_invalidate_order_cache(bar);
++      bar_order_item_windows(bar);
++    } else {
++      for (int i = 0; i < g_bar_manager.bar_count; i++) {
++        bar_invalidate_order_cache(g_bar_manager.bars[i]);
++        bar_order_item_windows(g_bar_manager.bars[i]);
++      }
++    }
++  }
++
+   CGPoint point_in_window_coords = CGPointZero;
+   if (bar_item && window) {
+     point_in_window_coords.x = point.x - window->origin.x;
+diff --git a/src/popup.c b/src/popup.c
+index 8063cf3..5d85d10 100644
+--- a/src/popup.c
++++ b/src/popup.c
+@@ -183,7 +183,7 @@ void popup_calculate_bounds(struct popup* popup, struct bar* bar) {
+                       {bar_item_display_length,
+                        item_height             }  };
+ 
+-      window_set_frame(bar_item_get_window(bar_item, popup->adid), frame);
++      window_set_frame(bar_item_get_window_with_frame(bar_item, popup->adid, frame), frame);
+     }
+ 
+     if (bar_item->popup.drawing)
+@@ -220,8 +220,9 @@ void popup_calculate_bounds(struct popup* popup, struct bar* bar) {
+       continue;
+     }
+ 
+-    window_set_frame(bar_item_get_window(bar_item->group->members[0],
+-                                         popup->adid                 ),
++    window_set_frame(bar_item_get_window_with_frame(bar_item->group->members[0],
++                                                    popup->adid,
++                                                    bar_item->group->bounds),
+                      bar_item->group->bounds                           );
+   }
+ 
+@@ -259,7 +260,8 @@ static void popup_create_window(struct popup* popup) {
+                                        popup->background.bounds.size.height}});
+ 
+   window_disable_shadow(&popup->window);
+-  window_set_blur_radius(&popup->window, popup->blur_radius);
++  if (popup->blur_radius > 0)
++    window_set_blur_radius(&popup->window, popup->blur_radius);
+   popup->needs_ordering = true;
+ }
+ 
+@@ -351,8 +353,11 @@ void popup_draw(struct popup* popup) {
+   windows_freeze();
+   if (!popup->window.id) popup_create_window(popup);
+ 
+-  if (!window_apply_frame(&popup->window, false) && !popup->host->needs_update)
++  if (!window_apply_frame(&popup->window, false)
++      && !popup->host->needs_update
++      && !popup->window.needs_draw)
+     return;
++  popup->window.needs_draw = false;
+ 
+   CGContextClearRect(popup->window.surface->context, popup->background.bounds);
+ 
+diff --git a/src/window.c b/src/window.c
+index df8d91d..755e337 100644
+--- a/src/window.c
++++ b/src/window.c
+@@ -20,6 +20,8 @@ void window_init(struct window* window) {
+   window->origin = CGPointZero;
+   window->needs_move = false;
+   window->needs_resize = false;
++  window->needs_draw = false;
++  window->tracking_rect = CGRectNull;
+   window->order_mode = W_ABOVE;
+ }
+ 
+@@ -88,6 +90,7 @@ void window_open(struct window* window, CGRect frame) {
+   window->surface = surface_create(window);
+   window->needs_move = false;
+   window->needs_resize = false;
++  window->needs_draw = true;
+ 
+ 
+   if (g_bar_manager.sticky) {
+@@ -124,8 +127,10 @@ void window_clear(struct window* window) {
+   window->id = 0;
+   window->origin = CGPointZero;
+   window->frame = CGRectNull;
++  window->tracking_rect = CGRectNull;
+   window->needs_move = false;
+   window->needs_resize = false;
++  window->needs_draw = false;
+ }
+ 
+ void window_flush(struct window* window) {
+@@ -339,6 +344,8 @@ void windows_set_order_chain(struct window* root,
+ }
+ 
+ void window_assign_mouse_tracking_area(struct window* window, CGRect rect) {
++  if (CGRectEqualToRect(window->tracking_rect, rect)) return;
++  window->tracking_rect = rect;
+   SLSRemoveAllTrackingAreas(g_connection, window->id);
+   SLSAddTrackingRect(g_connection, window->id, rect);
+ }
+diff --git a/src/window.h b/src/window.h
+index 82e6c46..f80f7cf 100644
+--- a/src/window.h
++++ b/src/window.h
+@@ -15,10 +15,12 @@ struct window {
+   int order_mode;
+   bool needs_move;
+   bool needs_resize;
++  bool needs_draw;
+ 
+   uint32_t id;
+ 
+   CGRect frame;
++  CGRect tracking_rect;
+   CGPoint origin;
+   CGContextRef context;
+   struct surface* surface;

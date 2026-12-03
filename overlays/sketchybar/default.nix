@@ -16,6 +16,12 @@ _: _final: prev: {
       # (see https://github.com/FelixKratz/SketchyBar/pull/881 and
       # https://github.com/FelixKratz/SketchyBar/pull/887).
       ./sketchybar-2.24.1-retain-and-lazy-windows.patch
+      # Commit the visible wake transaction before dispatching async scripts,
+      # pre-size item windows with cached order chains and tracking areas, and
+      # coalesce app_windows queries while ignoring SketchyBar's own windows
+      # (see https://github.com/FelixKratz/SketchyBar/issues/776 and
+      # https://github.com/FelixKratz/SketchyBar/pull/847).
+      ./sketchybar-2.24.1-fast-wake-commit-and-app-windows.patch
     ];
   });
 }
