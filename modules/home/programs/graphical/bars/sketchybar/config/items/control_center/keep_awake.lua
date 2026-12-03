@@ -105,8 +105,16 @@ local function popup_label(title, subtitle, enabled)
 	return string.format("%s: %s  |  %s", title, state_text, subtitle)
 end
 
+local refresh_in_flight = false
+
 local function update_item()
+	if IS_SYSTEM_SLEEPING or refresh_in_flight then
+		return
+	end
+
+	refresh_in_flight = true
 	Sbar.exec(power_config.clamshell .. " snapshot", function(output)
+		refresh_in_flight = false
 		if IS_EMPTY(output) then
 			logger.warn("keep_awake", "snapshot_empty", {})
 			return
@@ -191,7 +199,7 @@ end
 power_modes:subscribe({
 	"routine",
 	"forced",
-	"system_woke",
+	"system_woke_debounced",
 }, function(_)
 	update_item()
 end)

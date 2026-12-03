@@ -135,8 +135,16 @@ local router = Sbar.add("item", {
 	},
 })
 
+local status_refresh_in_flight = false
+
 local function refresh_status()
+	if IS_SYSTEM_SLEEPING or status_refresh_in_flight then
+		return
+	end
+
+	status_refresh_in_flight = true
 	Sbar.exec("ipconfig getifaddr en0", function(ip_address)
+		status_refresh_in_flight = false
 		local ip_clean = (ip_address or ""):gsub("[\r\n]", "")
 		local connected = (ip_clean ~= "")
 		if IS_SYSTEM_SLEEPING then
@@ -185,7 +193,7 @@ local function refresh_popup_details()
 	)
 end
 
-wifi:subscribe({ "wifi_change", "system_woke", "forced" }, refresh_status)
+wifi:subscribe({ "wifi_change", "system_woke_debounced", "forced" }, refresh_status)
 
 SETUP_POPUP_HOVER(wifi, function()
 	refresh_popup_details()

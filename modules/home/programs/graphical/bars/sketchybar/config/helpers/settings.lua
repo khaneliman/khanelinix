@@ -138,7 +138,7 @@ local animation = {
 	default_duration = 30,
 	reveal_delay = 0.1,
 	short_delay = 0.2,
-	wake_delay = 2.0,
+	wake_delay = 0.6,
 	copy_delay = 1,
 }
 

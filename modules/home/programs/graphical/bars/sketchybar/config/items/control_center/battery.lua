@@ -5,6 +5,7 @@ local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local logger = require("helpers.logger")
 local percent = 0
+local refresh_in_flight = false
 
 local battery = Sbar.add("item", "battery", {
 	position = "right",
@@ -61,10 +62,16 @@ battery:subscribe({
 	"routine",
 	"forced",
 	"power_source_change",
-	"system_woke",
+	"system_woke_debounced",
 }, function(_)
+	if IS_SYSTEM_SLEEPING or refresh_in_flight then
+		return
+	end
+
+	refresh_in_flight = true
 	logger.debug("battery", "refresh", {})
 	Sbar.exec("pmset -g batt", function(batt_info)
+		refresh_in_flight = false
 		if IS_EMPTY(batt_info) then
 			logger.warn("battery", "pmset_empty", {})
 			return

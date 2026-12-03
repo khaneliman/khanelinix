@@ -67,7 +67,7 @@ local monitor = process_monitor(
 )
 
 local function refresh_memory()
-	if not isActive then
+	if not isActive or IS_SYSTEM_SLEEPING then
 		return
 	end
 
@@ -91,7 +91,7 @@ end
 memory:subscribe({
 	"routine",
 	"forced",
-	"system_woke",
+	"system_woke_debounced",
 }, refresh_memory)
 
 memory:subscribe("mouse.clicked", function()

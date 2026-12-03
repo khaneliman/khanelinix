@@ -86,6 +86,9 @@ weather.details = Sbar.add("item", "weather.details", {
 local popupVisible = false
 local latestForecast = nil
 local lastRenderedSignature = nil
+local last_fetch_time = 0
+local last_fetch_failed = false
+local forecast_in_flight = false
 
 local function forecast_signature(forecast)
 	return tostring(forecast.text or "") .. "|" .. tostring(forecast.tooltip or "")
@@ -216,12 +219,23 @@ local function render_forecast_tooltip()
 	logger.debug("weather", "forecast_tooltip_rendered", { lines = line_count })
 end
 
-weather.temp:subscribe({ "routine", "forced", "system_woke", "weather_update" }, function()
-	if IS_SYSTEM_SLEEPING then
-		logger.debug("weather", "update_skipped_sleeping", {})
+weather.temp:subscribe({ "routine", "forced", "system_woke_debounced", "wifi_change", "weather_update" }, function(env)
+	if IS_SYSTEM_SLEEPING or forecast_in_flight then
+		logger.debug("weather", "update_skipped", { sleeping = IS_SYSTEM_SLEEPING, in_flight = forecast_in_flight })
 		return
 	end
 
+	if
+		env
+		and env.SENDER == "wifi_change"
+		and latestForecast ~= nil
+		and not last_fetch_failed
+		and (os.time() - last_fetch_time) < 60
+	then
+		return
+	end
+
+	forecast_in_flight = true
 	Sbar.exec(
 		[[LOCATION=$(jq -ers '
       if length == 1 then .[0].wttr.location else null end
@@ -232,11 +246,15 @@ weather.temp:subscribe({ "routine", "forced", "system_woke", "weather_update" },
     ' "$HOME/weather_config.json") || exit $?
     exec wttrbar --fahrenheit --ampm --location="$LOCATION"]],
 		function(forecast)
+			forecast_in_flight = false
 			if IS_EMPTY(forecast) or IS_EMPTY(forecast.text) then
+				last_fetch_failed = true
 				logger.warn("weather", "empty_forecast", {})
 				return
 			end
 
+			last_fetch_failed = false
+			last_fetch_time = os.time()
 			local signature = forecast_signature(forecast)
 			latestForecast = forecast
 			apply_forecast_summary(forecast)

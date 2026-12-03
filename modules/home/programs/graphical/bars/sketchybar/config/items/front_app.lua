@@ -126,7 +126,11 @@ if wm_config.use_yabai then
 	yabai:subscribe("system_woke", function()
 		is_sleeping = false
 		logger.debug("front_app", "system_woke", {})
-		schedule_yabai_update(2.0)
+	end)
+
+	yabai:subscribe("system_woke_debounced", function()
+		logger.debug("front_app", "system_woke_debounced", {})
+		schedule_yabai_update(0)
 	end)
 end
 

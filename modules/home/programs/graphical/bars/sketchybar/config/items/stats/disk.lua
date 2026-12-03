@@ -71,7 +71,7 @@ local monitor = process_monitor(
 )
 
 local function refresh_disk()
-	if not isActive then
+	if not isActive or IS_SYSTEM_SLEEPING then
 		return
 	end
 
@@ -92,7 +92,7 @@ end
 disk:subscribe({
 	"routine",
 	"forced",
-	"system_woke",
+	"system_woke_debounced",
 }, refresh_disk)
 
 disk:subscribe("mouse.clicked", function()

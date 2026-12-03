@@ -5,6 +5,7 @@ local icons = require("helpers.icons")
 local logger = require("helpers.logger")
 local last_events = nil
 local item_index = 0
+local refresh_in_flight = false
 
 local ical = Sbar.add("item", "ical", {
 	icon = {
@@ -582,12 +583,17 @@ function calendar_popup.set_popup_anchor(anchor)
 end
 
 local function update_events()
-	item_index = 0
-
 	if IS_SYSTEM_SLEEPING then
 		logger.debug("ical", "update_skipped_sleeping", {})
 		return
 	end
+
+	if refresh_in_flight then
+		return
+	end
+
+	refresh_in_flight = true
+	item_index = 0
 
 	local command = "icalBuddy -sd -nrd -npn -df '%Y-%m-%d' -tf '%I:%M %p' -b '' -ps "
 		.. SHELL_QUOTE(separator_arg)
@@ -596,6 +602,7 @@ local function update_events()
 		.. " -nnr ' ' -nnc 180 -na 8 eventsToday+7"
 
 	Sbar.exec(command, function(events)
+		refresh_in_flight = false
 		if events == last_events then
 			return
 		end
@@ -623,7 +630,7 @@ local function update_events()
 	end)
 end
 
-ical:subscribe({ "routine", "forced", "ical_update" }, update_events)
+ical:subscribe({ "routine", "forced", "ical_update", "system_woke_debounced" }, update_events)
 
 setup_popup_target(ical)
 

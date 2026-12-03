@@ -1,5 +1,6 @@
 #!/usr/bin/env lua
 local utf8 = require("utf8")
+local settings = require("helpers.settings")
 local logger = require("helpers.logger")
 IS_SYSTEM_SLEEPING = false
 
@@ -30,16 +31,30 @@ local function _is_popup_drawing(item_name)
 	return false
 end
 
+Sbar.add("event", "system_woke_debounced")
+
+local wake_generation = 0
 local system_watcher = Sbar.add("item", {
 	drawing = false,
 })
 
 system_watcher:subscribe("system_will_sleep", function()
 	IS_SYSTEM_SLEEPING = true
+	wake_generation = wake_generation + 1
 end)
 
 system_watcher:subscribe("system_woke", function()
 	IS_SYSTEM_SLEEPING = false
+	wake_generation = wake_generation + 1
+	local generation = wake_generation
+	-- Upstream fires system_woke up to 3 times per wake (+0ms, +500ms, unlock);
+	-- coalesce heavy widget refreshes behind one debounced event.
+	DELAY(settings.animation.wake_delay, function()
+		if IS_SYSTEM_SLEEPING or generation ~= wake_generation then
+			return
+		end
+		Sbar.trigger("system_woke_debounced")
+	end)
 end)
 
 POPUP_TOGGLE = function(name)

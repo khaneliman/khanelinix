@@ -62,7 +62,14 @@ local nix_details = Sbar.add("item", "nix.details", {
 
 SETUP_POPUP_HOVER(nix)
 
-nix:subscribe({ "forced", "system_woke", "routine", "nix_update" }, function()
+local refresh_in_flight = false
+
+nix:subscribe({ "forced", "system_woke_debounced", "routine", "nix_update" }, function()
+	if IS_SYSTEM_SLEEPING or refresh_in_flight then
+		return
+	end
+
+	refresh_in_flight = true
 	logger.debug("nix", "update_start", {})
 	local cmd = [[
 		launchd_pid() {
@@ -109,6 +116,7 @@ nix:subscribe({ "forced", "system_woke", "routine", "nix_update" }, function()
 		fi
 	]]
 	Sbar.exec(cmd, function(result)
+		refresh_in_flight = false
 		if IS_EMPTY(result) then
 			logger.debug("nix", "no_active_jobs", {})
 			nix:set({ drawing = false })

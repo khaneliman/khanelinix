@@ -23,7 +23,7 @@ DELAY = function(seconds, fn)
 	fn()
 end
 local objects, bracket, hover, payload, clears, triggers = {}, nil, nil, nil, 0, 0
-local exec_commands, popup_opened, popup_closed = {}, 0, 0
+local exec_commands, popup_opened, popup_closed, triggered_events = {}, 0, 0, {}
 
 local function merge_options(target, updates)
 	for key, value in pairs(updates) do
@@ -54,6 +54,9 @@ end
 
 Sbar = {
 	add = function(kind, name, options, ...)
+		if kind == "event" then
+			return {}
+		end
 		if kind == "bracket" then
 			bracket = name
 			return {}
@@ -98,8 +101,11 @@ Sbar = {
 			callback(payload)
 		end
 	end,
-	trigger = function(...)
+	trigger = function(name, ...)
 		triggers = triggers + 1
+		if type(name) == "string" then
+			triggered_events[#triggered_events + 1] = name
+		end
 	end,
 }
 POPUP_ON = function(_)
@@ -523,5 +529,69 @@ assert(objects.github.last.icon.string == icons.bell_dot)
 assert(objects["github.empty"] ~= nil)
 assert(objects["github.header"].options.label.string == "All caught up  ↗")
 assert(objects["github.width_floor"] ~= nil)
+
+-- 8. Post-wake github retry on wifi_change and no-op when fresh
+local fetches_before_healthy_wifi = count_gh_fetches()
+github.events.wifi_change({ SENDER = "wifi_change" })
+assert(count_gh_fetches() == fetches_before_healthy_wifi, "fresh github cache must ignore routine wifi_change")
+
+payload = "gh: offline on wake"
+github.events.system_woke_debounced({ SENDER = "system_woke_debounced" })
+payload = {
+	{
+		id = "601",
+		updated_at = "2026-12-03T12:00:00Z",
+		repository = { full_name = "owner/wake" },
+		subject = { title = "Recovered after wake", type = "Issue" },
+	},
+}
+github.events.wifi_change({ SENDER = "wifi_change" })
+assert(count_gh_fetches() == fetches_before_healthy_wifi + 2, "wifi_change must retry after failed wake fetch")
+assert(objects.github.last.label.string == 1)
+
+-- 9. Wake debouncing in utils.lua and immediate clock/date updates in calendar.lua
+Sbar.delay = function(seconds, fn)
+	if delay_queue ~= nil then
+		delay_queue[#delay_queue + 1] = { seconds = seconds, fn = fn }
+		return
+	end
+	fn()
+end
+delay_queue = {}
+triggered_events = {}
+objects = {}
+dofile(bar .. "config/helpers/utils.lua")
+local system_watcher = assert(objects["anonymous.1"])
+system_watcher.events.system_will_sleep()
+assert(IS_SYSTEM_SLEEPING == true)
+system_watcher.events.system_woke()
+assert(IS_SYSTEM_SLEEPING == false)
+system_watcher.events.system_woke()
+system_watcher.events.system_woke()
+local queued_wake_delays = delay_queue
+delay_queue = {}
+for _, entry in ipairs(queued_wake_delays) do
+	entry.fn()
+end
+assert(#triggered_events == 1 and triggered_events[1] == "system_woke_debounced", "duplicate system_woke must coalesce")
+
+triggered_events = {}
+system_watcher.events.system_woke()
+system_watcher.events.system_will_sleep()
+queued_wake_delays = delay_queue
+delay_queue = {}
+for _, entry in ipairs(queued_wake_delays) do
+	entry.fn()
+end
+assert(#triggered_events == 0, "sleeping before debounce expires must suppress debounced wake")
+delay_queue = nil
+
+objects = {}
+local calendar = dofile(bar .. "config/items/today/calendar.lua")
+system_watcher.events.system_woke()
+calendar.cal.events.system_woke()
+calendar.clock.events.system_woke()
+assert(type(calendar.cal.last.icon) == "string" and calendar.cal.last.icon ~= "")
+assert(type(calendar.clock.last.icon) == "string" and calendar.clock.last.icon ~= "")
 
 print("PASS Lua bracket, Wi-Fi field positions, GitHub popup UI/UX and cache invalidation")

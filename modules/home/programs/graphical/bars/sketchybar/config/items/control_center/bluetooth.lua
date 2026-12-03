@@ -283,6 +283,10 @@ for i = 1, max_rows_per_section do
 end
 
 local function refresh_icon()
+	if IS_SYSTEM_SLEEPING then
+		return
+	end
+
 	if icon_refresh_in_flight then
 		icon_refresh_pending = true
 		logger.debug("bluetooth", "refresh_icon_coalesced", {})
@@ -421,7 +425,7 @@ bluetooth:subscribe({
 	"routine",
 	"forced",
 	"bluetooth_update",
-	"system_woke",
+	"system_woke_debounced",
 }, function()
 	refresh_icon()
 end)

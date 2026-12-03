@@ -75,7 +75,7 @@ local function clock_update()
 	today.clock:set({ icon = time })
 end
 
-today.cal:subscribe({ "forced", "routine" }, date_update)
-today.clock:subscribe({ "forced", "routine" }, clock_update)
+today.cal:subscribe({ "forced", "routine", "system_woke" }, date_update)
+today.clock:subscribe({ "forced", "routine", "system_woke" }, clock_update)
 
 return today

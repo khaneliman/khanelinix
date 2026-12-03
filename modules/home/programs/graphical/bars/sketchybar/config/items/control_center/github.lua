@@ -25,6 +25,7 @@ local read_threads = {}
 local known_thread_keys = {}
 local current_page = 1
 local last_fetch_time = 0
+local last_fetch_failed = false
 local last_rendered_signature = nil
 local refresh_in_flight = false
 local refresh_pending = false
@@ -1065,7 +1066,6 @@ local function refresh_github()
 	refresh_in_flight = true
 	Sbar.exec("gh api notifications", function(notifications)
 		refresh_in_flight = false
-		last_fetch_time = os.time()
 
 		local function finish_refresh()
 			if refresh_pending then
@@ -1075,12 +1075,16 @@ local function refresh_github()
 		end
 
 		if type(notifications) ~= "table" then
+			last_fetch_failed = true
 			logger.warn("github", "invalid_payload", { type = type(notifications) })
 			if last_rendered_signature ~= nil then
 				finish_refresh()
 				return
 			end
 			notifications = {}
+		else
+			last_fetch_failed = false
+			last_fetch_time = os.time()
 		end
 
 		local sorted_notifications = collect_sorted_notifications(notifications)
@@ -1173,7 +1177,18 @@ github:subscribe({
 	"routine",
 	"forced",
 	"github_update",
-}, function(_)
+	"system_woke_debounced",
+	"wifi_change",
+}, function(env)
+	if
+		env
+		and env.SENDER == "wifi_change"
+		and last_rendered_signature ~= nil
+		and not last_fetch_failed
+		and (os.time() - last_fetch_time) < 60
+	then
+		return
+	end
 	refresh_github()
 end)
 
