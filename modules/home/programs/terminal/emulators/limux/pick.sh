@@ -7,6 +7,10 @@
 candidates() {
     zoxide query --list 2>/dev/null || true
 
+    for dir in "${layout_project_directories[@]}"; do
+        [ -d "$dir" ] && printf '%s\n' "$dir"
+    done
+
     for root in "${layout_project_roots[@]}"; do
         [ -d "$root" ] || continue
         find "$root" -mindepth 1 -maxdepth 1 -type d

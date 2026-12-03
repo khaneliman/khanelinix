@@ -21,6 +21,12 @@ in
 
   options.khanelinix.programs.terminal.tools.antigravity-cli = {
     enable = mkEnableOption "Antigravity CLI configuration";
+    trustedPaths = lib.khanelinix.mkOpt (lib.types.listOf lib.types.str) [ ] ''
+      Additional absolute directory paths marked as trusted workspaces.
+    '';
+    trustedProjects = lib.khanelinix.mkOpt (lib.types.listOf lib.types.str) [ ] ''
+      Project directory names under khanelinix.user.workspaceDirectory marked as trusted workspaces.
+    '';
   };
 
   config = mkIf cfg.enable {
@@ -145,31 +151,9 @@ in
 
           trustedWorkspaces =
             let
-              documentsPath =
-                if config.xdg.userDirs.enable then
-                  config.xdg.userDirs.documents
-                else
-                  config.home.homeDirectory + lib.optionalString pkgs.stdenv.hostPlatform.isLinux "/Documents";
-              githubRoot =
-                if pkgs.stdenv.hostPlatform.isLinux then
-                  "${documentsPath}/github"
-                else
-                  "${config.home.homeDirectory}/github";
-
-              trustedGithubProjects = [
-                "home-manager"
-                "khanelivim"
-                "nixpkgs"
-                "nixvim"
-                "Austin-Horstman"
-                "neotest-nix"
-                "waybar"
-              ];
+              githubRoot = config.khanelinix.user.workspaceDirectory;
             in
-            [
-              "${config.home.homeDirectory}/khanelinix"
-            ]
-            ++ map (project: "${githubRoot}/${project}") trustedGithubProjects;
+            cfg.trustedPaths ++ map (project: "${githubRoot}/${project}") cfg.trustedProjects;
         };
 
       inherit (aiTools.antigravityCli) skills;

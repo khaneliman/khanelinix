@@ -16,9 +16,17 @@ let
     khanelinix = {
       programs.terminal = {
         tools = {
-          codex.enable = true;
+          codex = {
+            enable = true;
+            trustedPaths = [ ];
+            trustedProjects = [ ];
+          };
           opencode.enable = true;
           pi-coding-agent.enable = true;
+          sesh = {
+            enable = false;
+            pinnedProjects = [ ];
+          };
         };
         emulators.alacritty = {
           enable = true;
@@ -32,6 +40,7 @@ let
       };
       fonts = { };
       services.cliproxyapi.enable = gatewayEnabled;
+      user.workspaceDirectory = "/home/test/Documents/github";
     };
     services = {
       exo.enable = true;

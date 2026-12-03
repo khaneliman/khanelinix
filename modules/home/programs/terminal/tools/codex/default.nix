@@ -189,6 +189,12 @@ in
 {
   options.khanelinix.programs.terminal.tools.codex = {
     enable = mkEnableOption "Codex configuration";
+    trustedPaths = lib.khanelinix.mkOpt (lib.types.listOf lib.types.str) [ ] ''
+      Additional absolute directory paths marked trusted in Codex.
+    '';
+    trustedProjects = lib.khanelinix.mkOpt (lib.types.listOf lib.types.str) [ ] ''
+      Project directory names under khanelinix.user.workspaceDirectory marked trusted in Codex.
+    '';
   };
 
   config = mkIf cfg.enable {
@@ -515,40 +521,15 @@ in
 
         projects =
           let
-            documentsPath =
-              if config.xdg.userDirs.enable then
-                config.xdg.userDirs.documents
-              else
-                config.home.homeDirectory + lib.optionalString pkgs.stdenv.hostPlatform.isLinux "/Documents";
-            githubRoot =
-              if pkgs.stdenv.hostPlatform.isLinux then
-                "${documentsPath}/github"
-              else
-                "${config.home.homeDirectory}/github";
-
-            trustedGithubProjects = [
-              "home-manager"
-              "khanelivim"
-              "midnight-scavenger"
-              "nixpkgs"
-              "nixvim"
-              "Austin-Horstman"
-              "neotest-nix"
-              "waybar"
-            ];
+            githubRoot = config.khanelinix.user.workspaceDirectory;
           in
-          {
-            "${config.home.homeDirectory}/khanelinix" = {
-              trust_level = "trusted";
-            };
-          }
-          // builtins.listToAttrs (
-            map (project: {
-              name = "${githubRoot}/${project}";
+          builtins.listToAttrs (
+            map (path: {
+              name = path;
               value = {
                 trust_level = "trusted";
               };
-            }) trustedGithubProjects
+            }) (cfg.trustedPaths ++ map (project: "${githubRoot}/${project}") cfg.trustedProjects)
           );
       };
 

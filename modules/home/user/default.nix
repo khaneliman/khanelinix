@@ -50,6 +50,12 @@ in
     home = mkOpt (types.nullOr types.str) home-directory "The user's home directory.";
     icon = mkOpt (types.nullOr types.package) null "The profile picture to use for the user.";
     name = mkOpt (types.nullOr types.str) username "The user account.";
+    workspaceDirectory = mkOpt types.str (
+      if pkgs.stdenv.hostPlatform.isLinux then
+        "${lib.khanelinix.userDir config "documents" "Documents"}/github"
+      else
+        "${config.home.homeDirectory}/github"
+    ) "Primary directory holding cloned Git repositories on this host.";
   };
 
   config = mkIf cfg.enable (mkMerge [

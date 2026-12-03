@@ -432,24 +432,36 @@ in
         ];
       };
 
-    xdg.configFile."kitty/nix.conf".text = /* Bash */ ''
-      launch zellij -l system
-
-      new_tab khanelivim
-      cd ${config.home.homeDirectory}/github/khanelivim
-      launch zellij --layout dev  attach --create "$(basename "$(pwd)")" options --default-cwd "$(pwd)"
-
-      new_tab nixvim
-      cd ${config.home.homeDirectory}/github/nixvim
-      launch zellij --layout dev  attach --create "$(basename "$(pwd)")" options --default-cwd "$(pwd)"
-
-      new_tab home-manager
-      cd ${config.home.homeDirectory}/github/home-manager
-      launch zellij --layout dev  attach --create "$(basename "$(pwd)")" options --default-cwd "$(pwd)"
-
-      new_tab nixpkgs
-      cd ${config.home.homeDirectory}/github/nixpkgs
-      launch zellij --layout dev  attach --create "$(basename "$(pwd)")" options --default-cwd "$(pwd)"
-    '';
+    xdg.configFile."kitty/nix.conf" =
+      let
+        seshCfg = config.khanelinix.programs.terminal.tools.sesh;
+        zellijEnabled = config.khanelinix.programs.terminal.tools.zellij.enable;
+        rootCmd =
+          if zellijEnabled then
+            "launch zellij -l system"
+          else if seshCfg.enable then
+            ''launch zsh -lc 'sesh connect "$(basename "$(pwd)")"' ''
+          else
+            "launch";
+        projectCmd =
+          if zellijEnabled then
+            ''launch zellij --layout dev attach --create "$(basename "$(pwd)")" options --default-cwd "$(pwd)"''
+          else if seshCfg.enable then
+            ''launch zsh -lc 'sesh connect "$(basename "$(pwd)")"' ''
+          else
+            "launch";
+      in
+      lib.mkIf (seshCfg.pinnedProjects != [ ]) {
+        text = lib.concatStringsSep "\n\n" (
+          [
+            (lib.optionalString (!zellijEnabled) "cd ${config.home.homeDirectory}/khanelinix\n" + rootCmd)
+          ]
+          ++ map (project: ''
+            new_tab ${project}
+            cd ${config.khanelinix.user.workspaceDirectory}/${project}
+            ${projectCmd}
+          '') seshCfg.pinnedProjects
+        );
+      };
   };
 }

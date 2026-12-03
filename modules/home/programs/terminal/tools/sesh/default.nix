@@ -1,15 +1,15 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
-  inherit (lib) mkEnableOption mkIf;
+  inherit (lib) mkEnableOption mkIf types;
+  inherit (lib.khanelinix) mkOpt;
 
   cfg = config.khanelinix.programs.terminal.tools.sesh;
 
-  githubRoot = if pkgs.stdenv.hostPlatform.isLinux then "~/Documents/github" else "~/github";
+  githubRoot = config.khanelinix.user.workspaceDirectory;
   previewCommand = "eza --all --git --icons --color=always {}";
   seshWindowNames = [
     "git"
@@ -25,6 +25,12 @@ in
 {
   options.khanelinix.programs.terminal.tools.sesh = {
     enable = mkEnableOption "sesh";
+    pinnedPaths =
+      mkOpt (types.attrsOf types.str) { }
+        "Named absolute directory paths to preconfigure as sesh sessions.";
+    pinnedProjects =
+      mkOpt (types.listOf types.str) [ ]
+        "Project directory names under khanelinix.user.workspaceDirectory to preconfigure as sesh sessions.";
   };
 
   config = mkIf cfg.enable {
@@ -49,16 +55,9 @@ in
           "zoxide"
         ];
         default_session.preview_command = previewCommand;
-        session = [
-          (editorSession "khanelinix" "~/khanelinix")
-        ]
-        ++ map (name: editorSession name "${githubRoot}/${name}") [
-          "khanelivim"
-          "nixpkgs"
-          "home-manager"
-          "nixvim"
-          "waybar"
-        ];
+        session =
+          lib.mapAttrsToList editorSession cfg.pinnedPaths
+          ++ map (name: editorSession name "${githubRoot}/${name}") cfg.pinnedProjects;
         wildcard =
           map
             (pattern: {

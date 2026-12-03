@@ -172,6 +172,7 @@ let
       zoxide
     ];
     text = ''
+      layout_project_directories=(${lib.escapeShellArgs cfg.layouts.projectDirectories})
       layout_project_roots=(${lib.escapeShellArgs cfg.layouts.projectRoots})
       ${builtins.readFile ./pick.sh}
     '';
@@ -184,9 +185,11 @@ in
       Layout run by plain New Workspace and by `cmux-workspace` without
       `--layout`.
     '';
-    projectRoots = mkOpt (lib.types.listOf lib.types.str) [
+    projectDirectories = mkOpt (lib.types.listOf lib.types.str) [
       "${config.home.homeDirectory}/khanelinix"
-      "${config.home.homeDirectory}/github"
+    ] "Exact standalone project directories offered directly by `cmux-pick`";
+    projectRoots = mkOpt (lib.types.listOf lib.types.str) [
+      config.khanelinix.user.workspaceDirectory
     ] "Directories whose immediate children `cmux-pick` offers alongside zoxide";
   };
 

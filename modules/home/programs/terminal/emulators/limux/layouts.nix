@@ -142,6 +142,7 @@ let
       zoxide
     ];
     text = ''
+      layout_project_directories=(${lib.escapeShellArgs cfg.layouts.projectDirectories})
       layout_project_roots=(${lib.escapeShellArgs cfg.layouts.projectRoots})
       ${builtins.readFile ./pick.sh}
     '';
@@ -153,9 +154,11 @@ in
     default = mkOpt (lib.types.enum (lib.attrNames layouts)) "dev" ''
       Layout built by `limux-workspace` when `--layout` is omitted.
     '';
-    projectRoots = mkOpt (lib.types.listOf lib.types.str) [
+    projectDirectories = mkOpt (lib.types.listOf lib.types.str) [
       "${config.home.homeDirectory}/khanelinix"
-      "${config.home.homeDirectory}/github"
+    ] "Exact standalone project directories offered directly by `limux-pick`";
+    projectRoots = mkOpt (lib.types.listOf lib.types.str) [
+      config.khanelinix.user.workspaceDirectory
     ] "Directories whose immediate children `limux-pick` offers alongside zoxide";
   };
 

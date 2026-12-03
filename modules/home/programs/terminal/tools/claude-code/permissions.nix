@@ -295,7 +295,7 @@ in
           "Bash(coredumpctl list:*)"
 
           # Additional home directory reads
-          "Read(~/Documents/github/home-manager/**)"
+          "Read(${config.khanelinix.user.workspaceDirectory}/home-manager/**)"
           "Read(~/.config/sway/**)"
         ];
 

@@ -33,7 +33,7 @@ in
         homePath = config.programs.claude-code.configDir;
       };
 
-      githubRoot = "${config.home.homeDirectory}/${lib.optionalString pkgs.stdenv.hostPlatform.isLinux "Documents/"}github";
+      githubRoot = config.khanelinix.user.workspaceDirectory;
 
       worktreeIdleDays = 3;
 

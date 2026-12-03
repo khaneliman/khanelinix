@@ -34,6 +34,7 @@ in
         config.home.homeDirectory
         "${config.home.homeDirectory}/Documents"
         "${config.home.homeDirectory}/khanelinix"
+        config.khanelinix.user.workspaceDirectory
         "/nix/store"
       ] "Allowed directories for the filesystem MCP server.";
     };
