@@ -11,6 +11,11 @@ _: _final: prev: {
       # (see https://github.com/FelixKratz/SketchyBar/issues/776 and
       # https://github.com/FelixKratz/SketchyBar/pull/847).
       ./sketchybar-2.24.1-coalesce-wake-reconfig.patch
+      # Retain UUID-matched bars across display ID or arrangement changes and
+      # avoid allocating SLSWindow instances for undrawn items or closed popups
+      # (see https://github.com/FelixKratz/SketchyBar/pull/881 and
+      # https://github.com/FelixKratz/SketchyBar/pull/887).
+      ./sketchybar-2.24.1-retain-and-lazy-windows.patch
     ];
   });
 }

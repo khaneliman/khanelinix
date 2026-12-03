@@ -1,0 +1,697 @@
+diff --git a/src/background.c b/src/background.c
+index 646d157..358ca4b 100644
+--- a/src/background.c
++++ b/src/background.c
+@@ -148,6 +148,37 @@ struct background* background_get_clip(struct background* background, uint32_t a
+   return background->clips[adid - 1];
+ }
+ 
++void background_remap_clips(struct background* background, const uint32_t* old_to_new_adid, uint32_t map_len, uint32_t max_new_adid) {
++  if (!background->clips || background->num_clips == 0) return;
++
++  struct background** new_clips = max_new_adid > 0
++                                  ? calloc(max_new_adid, sizeof(struct background*))
++                                  : NULL;
++
++  for (uint32_t old_adid = 1; old_adid <= background->num_clips; old_adid++) {
++    struct background* clip = background->clips[old_adid - 1];
++    if (!clip) continue;
++
++    uint32_t new_adid = (old_adid < map_len) ? old_to_new_adid[old_adid] : 0;
++    if (new_adid >= 1 && new_adid <= max_new_adid && !new_clips[new_adid - 1]) {
++      new_clips[new_adid - 1] = clip;
++    } else {
++      free(clip);
++    }
++  }
++
++  free(background->clips);
++  uint32_t trimmed = max_new_adid;
++  while (trimmed > 0 && !new_clips[trimmed - 1]) trimmed--;
++  if (trimmed == 0) {
++    free(new_clips);
++    background->clips = NULL;
++  } else {
++    background->clips = new_clips;
++  }
++  background->num_clips = trimmed;
++}
++
+ bool background_clips_bar(struct background* background) {
+   return background->enabled && (background->clip > 0.f);
+ }
+diff --git a/src/background.h b/src/background.h
+index bde5e40..ee4e31a 100644
+--- a/src/background.h
++++ b/src/background.h
+@@ -37,6 +37,7 @@ bool background_set_padding_right(struct background* background, uint32_t pad);
+ void background_draw(struct background* background, CGContextRef context);
+ 
+ struct background* background_get_clip(struct background* background, uint32_t adid);
++void background_remap_clips(struct background* background, const uint32_t* old_to_new_adid, uint32_t map_len, uint32_t max_new_adid);
+ void background_clip_bar(struct background* background, int offset, struct bar* bar);
+ bool background_clip_needs_update(struct background* background, struct bar* bar);
+ bool background_clips_bar(struct background* background);
+diff --git a/src/bar.c b/src/bar.c
+index 236735e..49a8fa1 100644
+--- a/src/bar.c
++++ b/src/bar.c
+@@ -34,7 +34,8 @@ bool bar_draws_item(struct bar* bar, struct bar_item* bar_item) {
+ 
+ static void bar_calculate_popup_anchor_for_bar_item(struct bar* bar, struct bar_item* bar_item) {
+   if (bar->adid != g_bar_manager.active_adid) return;
+-  struct window* window = bar_item_get_window(bar_item, bar->adid);
++  struct window* window = bar_item_peek_window(bar_item, bar->adid);
++  if (!window) return;
+ 
+   if (!bar_item->popup.overrides_cell_size) {
+     if (g_bar_manager.position == POSITION_LEFT
+@@ -95,11 +96,10 @@ void bar_order_item_windows(struct bar* bar) {
+     struct bar_item* bar_item = g_bar_manager.bar_items[i];
+     if (bar_item->position == POSITION_POPUP) continue;
+ 
+-    struct window* window = bar_item_get_window(bar_item, bar->adid);
++    struct window* window = bar_item_peek_window(bar_item, bar->adid);
++    if (!window) continue;
+     window_set_level(window, g_bar_manager.window_level);
+ 
+-    if (!first_window) first_window = window;
+-
+     if (bar_item->type == BAR_COMPONENT_GROUP) {
+       chain[group_count++] = window;
+       if (first_window)
+@@ -109,6 +109,7 @@ void bar_order_item_windows(struct bar* bar) {
+       continue;
+     }
+ 
++    if (!first_window) first_window = window;
+     items[item_count++] = window;
+     if (previous_window) window_order(window, previous_window, W_ABOVE);
+     else window_order(window, &bar->window, W_ABOVE);
+@@ -125,12 +126,12 @@ static void bar_check_for_clip_updates(struct bar* bar) {
+   if (!g_bar_manager.bar_needs_update) {
+     for (int i = 0; i < g_bar_manager.bar_item_count; i++) {
+       struct bar_item* bar_item = g_bar_manager.bar_items[i];
+-      struct window* window = bar_item_get_window(bar_item, bar->adid);
++      struct window* window = bar_item_peek_window(bar_item, bar->adid);
+ 
+       bool clips_bar = bar_item_clips_bar(bar_item);
+       if (!clips_bar || (!bar_draws_item(bar, bar_item))) {
+ 
+-        if (clips_bar && !CGPointEqualToPoint(window->origin, g_nirvana)) {
++        if (clips_bar && window && !CGPointEqualToPoint(window->origin, g_nirvana)) {
+           g_bar_manager.bar_needs_update = true;
+           break;
+         }
+@@ -138,6 +139,11 @@ static void bar_check_for_clip_updates(struct bar* bar) {
+         continue;
+       }
+ 
++      if (!window) {
++        g_bar_manager.bar_needs_update = true;
++        break;
++      }
++
+       g_bar_manager.bar_needs_update
+                        |= window->needs_move
+                           || window->needs_resize
+@@ -166,10 +172,14 @@ void bar_draw(struct bar* bar, bool forced) {
+ 
+   for (int i = 0; i < g_bar_manager.bar_item_count; i++) {
+     struct bar_item* bar_item = g_bar_manager.bar_items[i];
+-    struct window* window = bar_item_get_window(bar_item, bar->adid);
+-
+-    if (!bar_draws_item(bar, bar_item)){
+-      if (!CGPointEqualToPoint(window->origin, g_nirvana)) {
++    bool empty_group = bar_item->type == BAR_COMPONENT_GROUP
++                       && (!bar_item->group
++                           || !bar_item->group->first_item
++                           || !bar_item->group->last_item);
++
++    if (!bar_draws_item(bar, bar_item) || empty_group) {
++      struct window* window = bar_item_peek_window(bar_item, bar->adid);
++      if (window && !CGPointEqualToPoint(window->origin, g_nirvana)) {
+         window_move(window, g_nirvana);
+       }
+ 
+@@ -177,6 +187,7 @@ void bar_draw(struct bar* bar, bool forced) {
+       continue;
+     }
+ 
++    struct window* window = bar_item_get_window(bar_item, bar->adid);
+     bar_item_append_associated_bar(bar_item, bar->adid);
+ 
+     if (bar_item->popup.drawing && bar->adid == g_bar_manager.active_adid)
+@@ -319,6 +330,14 @@ static void bar_calculate_bounds_top_bottom(struct bar* bar) {
+     }
+ 
+     group_calculate_bounds(bar_item->group, bar, y);
++    if (CGPointEqualToPoint(bar_item->group->bounds.origin, g_nirvana)) {
++      struct window* window = bar_item_peek_window(bar_item->group->members[0],
++                                                   bar->adid                   );
++      if (window && !CGPointEqualToPoint(window->origin, g_nirvana)) {
++        window_move(window, g_nirvana);
++      }
++      continue;
++    }
+     window_set_frame(bar_item_get_window(bar_item->group->members[0],
+                                          bar->adid                   ),
+                      bar_item->group->bounds                           );
+@@ -551,6 +570,11 @@ struct bar *bar_create(uint32_t did) {
+   bar->hidden = false;
+   bar->mouse_over = false;
+   bar->did = did;
++  CFStringRef uuid = display_uuid(did);
++  if (uuid) {
++    CFStringGetCString(uuid, bar->uuid, sizeof(bar->uuid), kCFStringEncodingUTF8);
++    CFRelease(uuid);
++  }
+   bar->dsid = display_space_id(did);
+   bar->sid = mission_control_index(bar->dsid);
+   bar->shown = SLSSpaceGetType(g_connection, bar->dsid) != 4;
+diff --git a/src/bar.h b/src/bar.h
+index eb73760..30b25c5 100644
+--- a/src/bar.h
++++ b/src/bar.h
+@@ -9,9 +9,10 @@ struct bar {
+   bool mouse_over;
+ 
+   uint32_t sid;
+-  uint32_t dsid;
++  uint64_t dsid;
+   uint32_t did;
+   uint32_t adid;
++  char uuid[64];
+ 
+   struct window window;
+ };
+diff --git a/src/bar_item.c b/src/bar_item.c
+index 0eb11aa..68d3aa7 100644
+--- a/src/bar_item.c
++++ b/src/bar_item.c
+@@ -540,6 +540,11 @@ uint32_t bar_item_get_height(struct bar_item* bar_item) {
+   return max(item_height, background_height);
+ }
+ 
++struct window* bar_item_peek_window(struct bar_item* bar_item, uint32_t adid) {
++  if (adid < 1 || !bar_item || bar_item->num_windows < adid) return NULL;
++  return bar_item->windows[adid - 1];
++}
++
+ struct window* bar_item_get_window(struct bar_item* bar_item, uint32_t adid) {
+   if (adid < 1 || !bar_item) return NULL;
+   if (bar_item->num_windows < adid) {
+@@ -576,6 +581,69 @@ void bar_item_remove_window(struct bar_item* bar_item, uint32_t adid) {
+   }
+ }
+ 
++void bar_item_remap_adids(struct bar_item* bar_item, const uint32_t* old_to_new_adid, uint32_t map_len, uint32_t max_new_adid) {
++  if (!bar_item) return;
++
++  if (bar_item->windows && bar_item->num_windows > 0) {
++    struct window** new_windows = max_new_adid > 0
++                                  ? calloc(max_new_adid, sizeof(struct window*))
++                                  : NULL;
++
++    for (uint32_t old_adid = 1; old_adid <= bar_item->num_windows; old_adid++) {
++      struct window* window = bar_item->windows[old_adid - 1];
++      if (!window) continue;
++
++      uint32_t new_adid = (old_adid < map_len) ? old_to_new_adid[old_adid] : 0;
++      if (new_adid >= 1 && new_adid <= max_new_adid && !new_windows[new_adid - 1]) {
++        new_windows[new_adid - 1] = window;
++      } else {
++        window_destroy(window);
++      }
++    }
++
++    free(bar_item->windows);
++    uint32_t trimmed = max_new_adid;
++    while (trimmed > 0 && !new_windows[trimmed - 1]) trimmed--;
++    if (trimmed == 0) {
++      free(new_windows);
++      bar_item->windows = NULL;
++    } else {
++      bar_item->windows = new_windows;
++    }
++    bar_item->num_windows = trimmed;
++  }
++
++  uint32_t new_associated_bar = 0;
++  for (uint32_t old_adid = 1; old_adid <= 32; old_adid++) {
++    if (!(bar_item->associated_bar & (1u << (old_adid - 1)))) continue;
++    uint32_t new_adid = (old_adid < map_len) ? old_to_new_adid[old_adid] : 0;
++    if (new_adid >= 1 && new_adid <= 32) {
++      new_associated_bar |= (1u << (new_adid - 1));
++    }
++  }
++  bar_item->associated_bar = new_associated_bar;
++
++  background_remap_clips(&bar_item->background, old_to_new_adid, map_len, max_new_adid);
++  background_remap_clips(&bar_item->icon.background, old_to_new_adid, map_len, max_new_adid);
++  background_remap_clips(&bar_item->label.background, old_to_new_adid, map_len, max_new_adid);
++
++  if (bar_item->popup.adid > 0) {
++    uint32_t old_popup_adid = bar_item->popup.adid;
++    uint32_t new_popup_adid = (old_popup_adid < map_len)
++                              ? old_to_new_adid[old_popup_adid]
++                              : 0;
++    if (new_popup_adid > 0) {
++      if (bar_item->popup.adid != new_popup_adid) {
++        bar_item->popup.adid = new_popup_adid;
++        bar_item->popup.needs_ordering = true;
++        bar_item_needs_update(bar_item);
++      }
++    } else {
++      popup_set_drawing(&bar_item->popup, false);
++    }
++  }
++}
++
+ CGPoint bar_item_calculate_shadow_offsets(struct bar_item* bar_item) {
+   CGPoint offset;
+   offset.x = (int)((bar_item->background.shadow.enabled
+diff --git a/src/bar_item.h b/src/bar_item.h
+index aaf881f..6eec5fe 100644
+--- a/src/bar_item.h
++++ b/src/bar_item.h
+@@ -127,8 +127,10 @@ bool bar_item_set_media_cover(struct bar_item* bar_item, struct image* image);
+ uint32_t bar_item_get_length(struct bar_item* bar_item, bool ignore_override);
+ uint32_t bar_item_get_height(struct bar_item* bar_item);
+ 
++struct window* bar_item_peek_window(struct bar_item* bar_item, uint32_t adid);
+ struct window* bar_item_get_window(struct bar_item* bar_item, uint32_t adid);
+ void bar_item_remove_window(struct bar_item* bar_item, uint32_t adid);
++void bar_item_remap_adids(struct bar_item* bar_item, const uint32_t* old_to_new_adid, uint32_t map_len, uint32_t max_new_adid);
+ 
+ CGPoint bar_item_calculate_shadow_offsets(struct bar_item* bar_item);
+ uint32_t bar_item_calculate_bounds(struct bar_item* bar_item, uint32_t bar_height, uint32_t x, uint32_t y);
+diff --git a/src/bar_manager.c b/src/bar_manager.c
+index 1b4d535..ec602c4 100644
+--- a/src/bar_manager.c
++++ b/src/bar_manager.c
+@@ -302,8 +302,11 @@ bool bar_manager_set_show_in_fullscreen(struct bar_manager* bar_manager, bool sh
+ bool bar_manager_set_hidden(struct bar_manager *bar_manager, uint32_t adid, bool hidden) {
+   bar_manager->any_bar_hidden = false;
+   if (adid > 0) {
+-    bar_set_hidden(bar_manager->bars[adid - 1], hidden);
+-    bar_manager->any_bar_hidden |= hidden;
++    struct bar* bar = bar_manager_get_bar_by_adid(bar_manager, adid);
++    if (bar) {
++      bar_set_hidden(bar, hidden);
++      bar_manager->any_bar_hidden |= hidden;
++    }
+   }
+   else {
+     for (int i = 0; i < bar_manager->bar_count; i++) {
+@@ -677,7 +680,7 @@ struct bar_item* bar_manager_get_item_by_point(struct bar_manager* bar_manager,
+     if (!bar_item->drawing) continue;
+ 
+     for (int adid = 1; adid <= bar_item->num_windows; adid++) {
+-      struct window* window = bar_item_get_window(bar_item, adid);
++      struct window* window = bar_item_peek_window(bar_item, adid);
+       if (!window) continue;
+ 
+       CGRect frame = window->frame;
+@@ -697,7 +700,7 @@ struct bar_item* bar_manager_get_item_by_wid(struct bar_manager* bar_manager, ui
+     if (!bar_item->drawing) continue;
+ 
+     for (int adid = 1; adid <= bar_item->num_windows; adid++) {
+-      struct window* window = bar_item_get_window(bar_item, adid);
++      struct window* window = bar_item_peek_window(bar_item, adid);
+       if (!window) continue;
+ 
+       if (window->id == wid) {
+@@ -718,6 +721,16 @@ struct bar* bar_manager_get_bar_by_wid(struct bar_manager* bar_manager, uint32_t
+   return NULL;
+ }
+ 
++struct bar* bar_manager_get_bar_by_adid(struct bar_manager* bar_manager, uint32_t adid) {
++  if (adid == 0) return NULL;
++  for (int i = 0; i < bar_manager->bar_count; i++) {
++    if (bar_manager->bars[i]->adid == adid) {
++      return bar_manager->bars[i];
++    }
++  }
++  return NULL;
++}
++
+ bool bar_manager_mouse_over_any_bar(struct bar_manager* bar_manager) {
+   for (int i = 0; i < bar_manager->bar_count; i++) {
+     if (bar_manager->bars[i]->mouse_over) return true;
+@@ -809,30 +822,179 @@ static uint32_t bar_manager_expected_bar_count(struct bar_manager* bar_manager)
+   return expected;
+ }
+ 
+-static bool bar_manager_topology_matches(struct bar_manager* bar_manager) {
++struct bar_target {
++  uint32_t did;
++  uint32_t adid;
++  char uuid[64];
++};
++
++static void bar_target_fill_uuid(struct bar_target* target) {
++  target->uuid[0] = '\0';
++  CFStringRef uuid = display_uuid(target->did);
++  if (uuid) {
++    CFStringGetCString(uuid, target->uuid, sizeof(target->uuid), kCFStringEncodingUTF8);
++    CFRelease(uuid);
++  }
++}
++
++static uint32_t bar_manager_collect_targets(struct bar_manager* bar_manager, struct bar_target* targets, uint32_t max_targets) {
++  uint32_t target_count = 0;
+   if (bar_manager->displays == DISPLAY_MAIN_PATTERN) {
+     uint32_t did = display_main_display_id();
+     int adid = did ? display_arrangement(did) : 0;
+-    return bar_manager->bar_count == 1
+-           && did != 0
+-           && adid > 0
+-           && bar_manager->bars[0] != NULL
+-           && bar_manager->bars[0]->did == did
+-           && bar_manager->bars[0]->adid == (uint32_t)adid;
++    if (did != 0 && adid > 0 && adid < 32 && target_count < max_targets) {
++      targets[target_count].did = did;
++      targets[target_count].adid = (uint32_t)adid;
++      bar_target_fill_uuid(&targets[target_count]);
++      target_count++;
++    }
++    return target_count;
+   }
+ 
+   uint32_t display_count = display_active_display_count();
+-  uint32_t limit = display_count < 32 ? display_count : 32;
+-  uint32_t bar_index = 0;
++  uint32_t limit = display_count < 32 ? display_count : 31;
+   for (uint32_t index = 1; index <= limit; index++) {
+     if (!(bar_manager->displays & (1u << (index - 1)))) continue;
+-    if (bar_index >= bar_manager->bar_count) return false;
+     uint32_t did = display_arrangement_display_id(index);
+-    struct bar* bar = bar_manager->bars[bar_index];
+-    if (!did || !bar || bar->did != did || bar->adid != index) return false;
+-    bar_index++;
++    if (!did || target_count >= max_targets) continue;
++    targets[target_count].did = did;
++    targets[target_count].adid = index;
++    bar_target_fill_uuid(&targets[target_count]);
++    target_count++;
++  }
++  return target_count;
++}
++
++static void bar_manager_remap_item_adids(struct bar_manager* bar_manager, const uint32_t* old_to_new_adid, uint32_t map_len, uint32_t max_new_adid) {
++  for (uint32_t i = 0; i < bar_manager->bar_item_count; i++) {
++    bar_item_remap_adids(bar_manager->bar_items[i], old_to_new_adid, map_len, max_new_adid);
++  }
++}
++
++static bool bar_manager_reconcile_bars(struct bar_manager* bar_manager) {
++  struct bar_target targets[32];
++  uint32_t target_count = bar_manager_collect_targets(bar_manager, targets, 32);
++  if (target_count == 0) return false;
++
++  uint32_t old_count = bar_manager->bar_count;
++  struct bar** old_bars = bar_manager->bars;
++  bool old_matched[old_count ? old_count : 1];
++  memset(old_matched, 0, sizeof(old_matched));
++
++  int target_match[32];
++  for (uint32_t t = 0; t < target_count; t++) target_match[t] = -1;
++
++  for (uint32_t t = 0; t < target_count; t++) {
++    if (!targets[t].uuid[0]) continue;
++    for (uint32_t i = 0; i < old_count; i++) {
++      if (old_matched[i] || !old_bars[i] || !old_bars[i]->uuid[0]) continue;
++      if (strcmp(old_bars[i]->uuid, targets[t].uuid) == 0) {
++        old_matched[i] = true;
++        target_match[t] = (int)i;
++        break;
++      }
++    }
++  }
++
++  for (uint32_t t = 0; t < target_count; t++) {
++    if (target_match[t] >= 0 || targets[t].did == 0) continue;
++    for (uint32_t i = 0; i < old_count; i++) {
++      if (old_matched[i] || !old_bars[i]) continue;
++      if (targets[t].uuid[0] && old_bars[i]->uuid[0]) continue;
++      if (old_bars[i]->did == targets[t].did) {
++        old_matched[i] = true;
++        target_match[t] = (int)i;
++        break;
++      }
++    }
++  }
++
++  uint32_t old_to_new_adid[32] = { 0 };
++  uint32_t max_mapped_adid = 0;
++  bool topology_changed = (old_count != target_count);
++  bool remap_needed = false;
++
++  for (uint32_t t = 0; t < target_count; t++) {
++    if (target_match[t] < 0) {
++      topology_changed = true;
++      continue;
++    }
++    struct bar* old_bar = old_bars[target_match[t]];
++    if (old_bar->adid >= 1 && old_bar->adid < 32) {
++      old_to_new_adid[old_bar->adid] = targets[t].adid;
++      if (old_bar->adid != targets[t].adid) {
++        remap_needed = true;
++        topology_changed = true;
++      }
++    }
++    if (targets[t].adid > max_mapped_adid) {
++      max_mapped_adid = targets[t].adid;
++    }
++  }
++
++  // Destroy removed bars and their item windows before assigning or reusing adids.
++  for (uint32_t i = 0; i < old_count; i++) {
++    if (old_matched[i] || !old_bars[i]) continue;
++    remap_needed = true;
++    topology_changed = true;
++    struct bar* old_bar = old_bars[i];
++    if (old_bar->adid > 0) {
++      for (uint32_t j = 0; j < bar_manager->bar_item_count; j++) {
++        struct bar_item* item = bar_manager->bar_items[j];
++        bar_item_remove_window(item, old_bar->adid);
++        if (item->popup.adid == old_bar->adid) {
++          popup_set_drawing(&item->popup, false);
++        }
++      }
++    }
++    bar_destroy(old_bar);
++    old_bars[i] = NULL;
++  }
++
++  if (remap_needed) {
++    bar_manager_remap_item_adids(bar_manager, old_to_new_adid, 32, max_mapped_adid);
++    bar_manager->needs_ordering = true;
++    bar_manager->bar_needs_update = true;
++  }
++
++  struct bar** new_bars = calloc(target_count, sizeof(struct bar*));
++  for (uint32_t t = 0; t < target_count; t++) {
++    if (target_match[t] >= 0) {
++      struct bar* bar = old_bars[target_match[t]];
++      if (bar->adid != targets[t].adid) {
++        bar_manager->needs_ordering = true;
++        bar_manager->bar_needs_update = true;
++      }
++      bar->did = targets[t].did;
++      bar->adid = targets[t].adid;
++      if (targets[t].uuid[0]) {
++        snprintf(bar->uuid, sizeof(bar->uuid), "%s", targets[t].uuid);
++      }
++      new_bars[t] = bar;
++    } else {
++      struct bar* bar = bar_create(targets[t].did);
++      bar->adid = targets[t].adid;
++      if (bar_manager->any_bar_hidden) {
++        bar_set_hidden(bar, true);
++      }
++      new_bars[t] = bar;
++      bar_manager->needs_ordering = true;
++      topology_changed = true;
++    }
++  }
++
++  free(old_bars);
++  bar_manager->bars = new_bars;
++  bar_manager->bar_count = target_count;
++
++  bar_manager->active_displays = 0;
++  for (uint32_t i = 0; i < bar_manager->bar_count; i++) {
++    if (bar_manager->bars[i]->adid < 32) {
++      bar_manager->active_displays |= 1u << bar_manager->bars[i]->adid;
++    }
+   }
+-  return bar_index == bar_manager->bar_count;
++  bar_manager->active_adid = display_active_display_adid();
++  return topology_changed;
+ }
+ 
+ static void bar_manager_sync_animator(struct bar_manager* bar_manager) {
+@@ -866,12 +1028,13 @@ void bar_manager_display_changed(struct bar_manager* bar_manager) {
+   bar_manager->active_adid = display_active_display_adid();
+ 
+   bar_manager_freeze(bar_manager);
+-  bar_manager_reset(bar_manager);
++  bool topology_changed = bar_manager_reconcile_bars(bar_manager);
+   bar_manager_unfreeze(bar_manager);
+-  bar_manager_refresh(bar_manager, true);
++  bar_manager_resize(bar_manager);
++  bar_manager_refresh(bar_manager, false);
+ 
+   bar_manager_handle_display_change(bar_manager);
+-  bar_manager_handle_space_change(bar_manager, true);
++  bar_manager_handle_space_change(bar_manager, topology_changed);
+   bar_manager_sync_animator(bar_manager);
+ }
+ 
+@@ -894,21 +1057,14 @@ void bar_manager_reconcile_displays(struct bar_manager* bar_manager) {
+   }
+ 
+   uint32_t expected_count = bar_manager_expected_bar_count(bar_manager);
+-  if (bar_manager_topology_matches(bar_manager)) {
+-    bar_manager->wake_time_ns = 0;
+-    bar_manager->active_adid = display_active_display_adid();
+-    bar_manager_resize(bar_manager);
+-    bar_manager_handle_space_change(bar_manager, true);
+-    bar_manager_handle_display_change(bar_manager);
+-    bar_manager_sync_animator(bar_manager);
+-  } else if (within_wake_settle && expected_count < bar_manager->bar_count) {
++  if (within_wake_settle && expected_count < bar_manager->bar_count) {
+     bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_RETRY_SEC);
+     return;
+-  } else {
+-    bar_manager->wake_time_ns = 0;
+-    bar_manager_display_changed(bar_manager);
+   }
+ 
++  bar_manager->wake_time_ns = 0;
++  bar_manager_display_changed(bar_manager);
++
+   if (bar_manager->wake_script_pending) {
+     bar_manager->wake_script_pending = false;
+     bar_manager_custom_events_trigger(bar_manager,
+diff --git a/src/bar_manager.h b/src/bar_manager.h
+index dad0cee..bf2ce68 100644
+--- a/src/bar_manager.h
++++ b/src/bar_manager.h
+@@ -95,6 +95,7 @@ struct popup* bar_manager_get_popup_by_point(struct bar_manager* bar_manager, CG
+ struct bar_item* bar_manager_get_item_by_wid(struct bar_manager* bar_manager, uint32_t wid, struct window** window_out);
+ struct popup* bar_manager_get_popup_by_wid(struct bar_manager* bar_manager, uint32_t wid);
+ struct bar* bar_manager_get_bar_by_wid(struct bar_manager* bar_manager, uint32_t wid);
++struct bar* bar_manager_get_bar_by_adid(struct bar_manager* bar_manager, uint32_t adid);
+ int bar_manager_get_item_index_for_name(struct bar_manager* bar_manager, char* name);
+ uint32_t bar_manager_length_for_bar_side(struct bar_manager* bar_manager, struct bar* bar, char side);
+ bool bar_manager_mouse_over_any_popup(struct bar_manager* bar_manager);
+diff --git a/src/group.c b/src/group.c
+index 004bf39..a656413 100644
+--- a/src/group.c
++++ b/src/group.c
+@@ -10,8 +10,8 @@ static struct bar_item* group_get_first_member(struct group* group, struct bar*
+   for (int i = 1; i < group->num_members; i++) {
+     struct bar_item* member = group->members[i];
+     if (bar_draws_item(bar, member)) {
+-      struct window* window = bar_item_get_window(member, bar->adid);
+-      if (window->origin.x < min) {
++      struct window* window = bar_item_peek_window(member, bar->adid);
++      if (window && window->origin.x < min) {
+         min = window->origin.x;
+         first_item = member;
+       }
+@@ -30,8 +30,8 @@ static struct bar_item* group_get_last_member(struct group* group, struct bar* b
+   for (int i = 1; i < group->num_members; i++) {
+     struct bar_item* member = group->members[i];
+     if (bar_draws_item(bar, member)) {
+-      struct window* window = bar_item_get_window(member, bar->adid);
+-      if (window->origin.x + window->frame.size.width > max) {
++      struct window* window = bar_item_peek_window(member, bar->adid);
++      if (window && window->origin.x + window->frame.size.width > max) {
+         max = window->origin.x + window->frame.size.width;
+         last_item = member;
+       }
+@@ -108,10 +108,10 @@ void group_destroy(struct group* group) {
+ 
+ void group_calculate_bounds(struct group* group, struct bar* bar, uint32_t y) {
+   group->first_item = group_get_first_member(group, bar);
+-  group->first_window = bar_item_get_window(group->first_item, bar->adid);
++  group->first_window = bar_item_peek_window(group->first_item, bar->adid);
+ 
+   group->last_item = group_get_last_member(group, bar);
+-  group->last_window = bar_item_get_window(group->last_item, bar->adid);
++  group->last_window = bar_item_peek_window(group->last_item, bar->adid);
+ 
+   if (!group->first_window || !group->last_window) {
+     group->bounds.origin = g_nirvana;
+diff --git a/src/message.c b/src/message.c
+index 7400ae9..ea68f95 100644
+--- a/src/message.c
++++ b/src/message.c
+@@ -382,11 +382,12 @@ static bool handle_domain_bar(FILE *rsp, struct token domain, char *message) {
+     uint32_t adid = 0;
+     if (token_equals(state, "current")) {
+       adid = display_active_display_adid();
++      struct bar* bar = bar_manager_get_bar_by_adid(&g_bar_manager, adid);
+ 
+-      if (adid > 0 && adid <= g_bar_manager.bar_count)
++      if (bar)
+         needs_refresh = bar_manager_set_hidden(&g_bar_manager,
+                                                adid,
+-                                               !g_bar_manager.bars[adid - 1]->hidden);
++                                               !bar->hidden);
+       else
+         printf("No bar on display %u \n", adid);
+     } else needs_refresh = bar_manager_set_hidden(&g_bar_manager,
+diff --git a/src/popup.c b/src/popup.c
+index 629f61b..8063cf3 100644
+--- a/src/popup.c
++++ b/src/popup.c
+@@ -55,9 +55,9 @@ static void popup_order_windows(struct popup* popup) {
+   for (int i = 0; i < popup->num_items; i++) {
+     struct bar_item* bar_item = popup->items[i];
+ 
+-    struct window* window = bar_item_get_window(bar_item, popup->adid);
++    struct window* window = bar_item_peek_window(bar_item, popup->adid);
++    if (!window) continue;
+     window_set_level(window, level);
+-    if (!first_window) first_window = window;
+ 
+     if (bar_item->type == BAR_COMPONENT_GROUP) {
+       chain[group_count++] = window;
+@@ -68,6 +68,7 @@ static void popup_order_windows(struct popup* popup) {
+       continue;
+     }
+ 
++    if (!first_window) first_window = window;
+     items[item_count++] = window;
+     if (previous_window) window_order(window, previous_window, W_ABOVE);
+     else window_order(window, &popup->window, W_ABOVE);
+@@ -82,7 +83,8 @@ static void popup_order_windows(struct popup* popup) {
+ 
+ static void popup_calculate_popup_anchor_for_bar_item(struct popup* popup, struct bar_item* bar_item, struct bar* bar) {
+   if (popup->adid != g_bar_manager.active_adid) return;
+-  struct window* window = bar_item_get_window(bar_item, popup->adid);
++  struct window* window = bar_item_peek_window(bar_item, popup->adid);
++  if (!window) return;
+ 
+   if (!bar_item->popup.overrides_cell_size)
+     bar_item->popup.cell_size = window->frame.size.height;
+@@ -209,6 +211,14 @@ void popup_calculate_bounds(struct popup* popup, struct bar* bar) {
+     uint32_t item_y = item_height / 2;
+ 
+     group_calculate_bounds(bar_item->group, bar, item_y);
++    if (CGPointEqualToPoint(bar_item->group->bounds.origin, g_nirvana)) {
++      struct window* window = bar_item_peek_window(bar_item->group->members[0],
++                                                   popup->adid                 );
++      if (window && !CGPointEqualToPoint(window->origin, g_nirvana)) {
++        window_move(window, g_nirvana);
++      }
++      continue;
++    }
+ 
+     window_set_frame(bar_item_get_window(bar_item->group->members[0],
+                                          popup->adid                 ),
