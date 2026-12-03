@@ -34,10 +34,6 @@ in
         include ${pkgs.kitty-themes}/share/kitty-themes/themes/Nord.conf
       '';
 
-      neovim.plugins = [
-        pkgs.vimPlugins.nord-nvim
-      ];
-
       tmux.plugins = [
         { plugin = pkgs.tmuxPlugins.nord; }
       ];

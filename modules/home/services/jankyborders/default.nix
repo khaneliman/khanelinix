@@ -37,8 +37,8 @@ in
         # AeroSpace modifies window state, so use AX-backed focus resolution
         # for better border/focus consistency.
         ax_focus = "on";
-        active_color = "0xff7793d1";
-        inactive_color = "0xff5e6798";
+        active_color = "0xff${lib.removePrefix "#" (config.khanelinix.theme.active.accent or "#7aa2f7")}";
+        inactive_color = "0xff${lib.removePrefix "#" (config.khanelinix.theme.active.border or "#394b70")}";
         # FIXME: broken atm
         # background_color = "0x302c2e34";
       };

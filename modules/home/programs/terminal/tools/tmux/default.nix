@@ -112,7 +112,7 @@ in
           bind-key S display-popup -E -w 80% -h 70% "sesh connect \"$(sesh list | fzf)\""
         ''}
 
-        set-option -sa terminal-features ",tmux-256color:RGB,xterm-256color:RGB,xterm-kitty:RGB,*:extkeys"
+        set-option -sa terminal-features ",tmux-256color:RGB,xterm-256color:RGB,xterm-ghostty:RGB,xterm-kitty:RGB,*:extkeys"
         set -ga terminal-overrides ",xterm-kitty:Tc"
 
         set -g allow-passthrough on

@@ -140,6 +140,14 @@ in
 
     system.logging = enabled;
 
+    theme = {
+      stylix = {
+        enable = true;
+        theme = "tokyo-night-dark";
+      };
+      tokyonight = enabled;
+    };
+
     tools.homebrew = {
       idempotentActivation = false;
       masEnable = true;

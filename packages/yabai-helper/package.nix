@@ -241,7 +241,11 @@ writeShellApplication {
     }
 
     wallpaper_files() {
-      find "${wallpapers}/share/wallpapers" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -print0
+      local search_dir="${wallpapers}/share/wallpapers"
+      if [[ -n "''${YABAI_WALLPAPER_THEME:-}" && -d "$search_dir/$YABAI_WALLPAPER_THEME" ]]; then
+        search_dir="$search_dir/$YABAI_WALLPAPER_THEME"
+      fi
+      find "$search_dir" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -print0
     }
 
     set_random_wallpaper() {

@@ -9,6 +9,19 @@ let
   inherit (pkgs.stdenv.hostPlatform) isLinux;
 
   cfg = config.khanelinix.programs.graphical.addons.wlogout;
+  active =
+    config.khanelinix.theme.active or {
+      accent = "#7aa2f7";
+      background = "#1a1b26";
+      border = "#394b70";
+      foreground = "#c0caf5";
+      surface = "#16161e";
+      surfaceRaised = "#292e42";
+    };
+  bgHex = lib.removePrefix "#" active.background;
+  bgChannel = offset: toString (lib.fromHexString (builtins.substring offset 2 bgHex));
+  windowBackground = "rgba(${bgChannel 0}, ${bgChannel 2}, ${bgChannel 4}, 0.9)";
+  fontFamily = config.khanelinix.fonts.monaspace.families.neon or "MonaspaceNeon NF";
 in
 {
   options.khanelinix.programs.graphical.addons.wlogout = {
@@ -74,15 +87,16 @@ in
         style = lib.mkDefault /* css */ ''
           * {
             background-image: none;
-            font-family: MonaspaceNeon NF;
+            font-family: ${fontFamily};
             font-size: 20px;
           }
           window {
-            background-color: rgba(36, 39, 58, 0.9);
+            background-color: ${windowBackground};
           }
           button {
-            color: #cad3f5;
-            background-color: #1e2030;
+            color: ${active.foreground};
+            background-color: ${active.surface};
+            border-color: ${active.border};
             border-style: solid;
             border-width: 2px;
             background-repeat: no-repeat;
@@ -93,7 +107,8 @@ in
           button:focus,
           button:active,
           button:hover {
-            background-color: #181926;
+            background-color: ${active.surfaceRaised};
+            border-color: ${active.accent};
             outline-style: none;
           }
 
@@ -102,7 +117,7 @@ in
               url("${config.programs.wlogout.package}/share/wlogout/icons/lock.png"),
               url("/usr/local/share/wlogout/icons/lock.png")
             );
-            color: #8aadf4;
+            color: ${active.accent};
           }
 
           #logout {
@@ -110,39 +125,39 @@ in
               url("${config.programs.wlogout.package}/share/wlogout/icons/logout.png"),
               url("/usr/local/share/wlogout/icons/logout.png")
             );
-            color: #8aadf4;
+            color: ${active.accent};
           }
 
           #suspend {
             background-image: image(
-              url("/${config.programs.wlogout.package}/share/wlogout/icons/suspend.png"),
+              url("${config.programs.wlogout.package}/share/wlogout/icons/suspend.png"),
               url("/usr/local/share/wlogout/icons/suspend.png")
             );
-            color: #8aadf4;
+            color: ${active.accent};
           }
 
           #hibernate {
             background-image: image(
-              url("/${config.programs.wlogout.package}/share/wlogout/icons/hibernate.png"),
+              url("${config.programs.wlogout.package}/share/wlogout/icons/hibernate.png"),
               url("/usr/local/share/wlogout/icons/hibernate.png")
             );
-            color: #8aadf4;
+            color: ${active.accent};
           }
 
           #shutdown {
             background-image: image(
-              url("/${config.programs.wlogout.package}/share/wlogout/icons/shutdown.png"),
+              url("${config.programs.wlogout.package}/share/wlogout/icons/shutdown.png"),
               url("/usr/local/share/wlogout/icons/shutdown.png")
             );
-            color: #8aadf4;
+            color: ${active.accent};
           }
 
           #reboot {
             background-image: image(
-              url("/${config.programs.wlogout.package}/share/wlogout/icons/reboot.png"),
+              url("${config.programs.wlogout.package}/share/wlogout/icons/reboot.png"),
               url("/usr/local/share/wlogout/icons/reboot.png")
             );
-            color: #8aadf4;
+            color: ${active.accent};
           }
         '';
       };

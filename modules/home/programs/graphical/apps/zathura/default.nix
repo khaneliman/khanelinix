@@ -22,7 +22,7 @@ in
 
       options = {
         adjust-open = "best-fit";
-        font = "MonaspaceNeon NF 14";
+        font = "${config.khanelinix.fonts.monaspace.families.neon} 14";
         pages-per-row = "1";
         # recolor-lightcolor = "rgba(0,0,0,0)";
         scroll-full-overlap = "0.01";

@@ -155,7 +155,9 @@ in
         split_type = "auto";
         split_ratio = "0.5";
         auto_balance = "off";
-        insert_feedback_color = "0xff7793d1";
+        insert_feedback_color = "0xff${
+          lib.removePrefix "#" (hmCfg.khanelinix.theme.active.accent or "#7aa2f7")
+        }";
         menubar_opacity = "0.5";
 
         window_placement = "second_child";
@@ -196,6 +198,7 @@ in
           inherit (pkgs.khanelinix) yabai-helper;
         in
         /* Bash */ ''
+          export YABAI_WALLPAPER_THEME=${lib.escapeShellArg (hmCfg.khanelinix.theme.wallpaper.theme or "")}
           source ${getExe yabai-helper}
 
           # Set external_bar here in case we launch after sketchybar

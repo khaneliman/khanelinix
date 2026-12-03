@@ -8,6 +8,13 @@ let
   inherit (lib) mkIf;
 
   cfg = config.khanelinix.programs.terminal.tools.lazygit;
+  active =
+    config.khanelinix.theme.active or {
+      danger = "#f7768e";
+      secondary = "#7dcfff";
+      tertiary = "#bb9af7";
+      warning = "#e0af68";
+    };
 in
 {
   options.khanelinix.programs.terminal.tools.lazygit = {
@@ -24,13 +31,13 @@ in
         gui = {
           theme = {
             authorColors = {
-              "${config.khanelinix.user.fullName}" = "#c6a0f6";
-              "dependabot[bot]" = "#eed49f";
+              "${config.khanelinix.user.fullName}" = active.tertiary;
+              "dependabot[bot]" = active.warning;
             };
             branchColorPatterns = {
-              "^main$" = "#ed8796";
-              "^master$" = "#ed8796";
-              "^dev" = "#8bd5ca";
+              "^main$" = active.danger;
+              "^master$" = active.danger;
+              "^dev" = active.secondary;
             };
           };
           nerdFontsVersion = "3";

@@ -126,16 +126,11 @@ in
             sudo
             toggle-pane
             yatline
+            yatline-githead
             ;
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           inherit (pkgs.yaziPlugins) restore;
-        }
-        // lib.optionalAttrs config.khanelinix.theme.nord.enable {
-          inherit (pkgs.yaziPlugins) nord;
-        }
-        // lib.optionalAttrs config.khanelinix.theme.catppuccin.enable {
-          inherit (pkgs.yaziPlugins) yatline-catppuccin;
         };
 
         # Yazi configuration

@@ -250,11 +250,18 @@ in
               assertion = !config.khanelinix.theme.nord.enable;
               message = "Nord and Catppuccin themes cannot be enabled at the same time";
             }
+            {
+              assertion = !config.khanelinix.theme.tokyonight.enable;
+              message = "Catppuccin and Tokyonight themes cannot be enabled at the same time";
+            }
           ];
 
           khanelinix = {
             theme = {
-              stylix.theme = mkDefault "catppuccin-${cfg.flavor}";
+              stylix = {
+                enable = mkDefault true;
+                theme = mkDefault "catppuccin-${cfg.flavor}";
+              };
               active = {
                 accent = readableColors.${cfg.accent};
                 accentForeground = if isLatte then "#ffffff" else readableColors.base;
@@ -375,7 +382,6 @@ in
               enable = true;
               inherit (cfg) accent;
             };
-            nvim = enabled;
             nushell = enabled;
             television = enabled;
             thunderbird = {

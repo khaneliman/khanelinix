@@ -161,7 +161,7 @@ in
               ];
             };
             stylix = {
-              enable = true;
+              enable = mkDefault true;
               theme = stylixThemes.${cfg.variant};
 
               cursor = {

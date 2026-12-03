@@ -7,6 +7,13 @@ let
   inherit (lib) mkIf;
 
   cfg = config.khanelinix.programs.graphical.wms.hyprland;
+  active =
+    config.khanelinix.theme.active or {
+      accent = "#7aa2f7";
+      border = "#394b70";
+      shadow = "#16161e";
+    };
+  stripHash = lib.removePrefix "#";
 in
 {
   config = mkIf cfg.enable {
@@ -161,8 +168,8 @@ in
               enabled = true;
               range = 20;
               render_power = 3;
-              color = lib.mkDefault "0x55161925";
-              color_inactive = lib.mkDefault "0x22161925";
+              color = lib.mkDefault "0x55${stripHash active.shadow}";
+              color_inactive = lib.mkDefault "0x22${stripHash active.shadow}";
             };
           };
 
@@ -179,8 +186,8 @@ in
           general = {
             allow_tearing = true;
             border_size = 2;
-            "col.active_border" = lib.mkDefault "rgba(7793D1FF)";
-            "col.inactive_border" = lib.mkDefault "rgb(5e6798)";
+            "col.active_border" = lib.mkDefault "rgba(${stripHash active.accent}ff)";
+            "col.inactive_border" = lib.mkDefault "rgb(${stripHash active.border})";
             gaps_in = 5;
             gaps_out = 20;
             layout = "dwindle";
@@ -189,8 +196,8 @@ in
           group = {
             insert_after_current = true;
             focus_removed_window = true;
-            "col.border_active" = lib.mkDefault "rgba(88888888)";
-            "col.border_inactive" = lib.mkDefault "rgba(00000088)";
+            "col.border_active" = lib.mkDefault "rgba(${stripHash active.accent}cc)";
+            "col.border_inactive" = lib.mkDefault "rgba(${stripHash active.border}88)";
 
             groupbar = {
               gradients = false;
@@ -226,7 +233,7 @@ in
             disable_hyprland_logo = true;
             enable_swallow = true;
             focus_on_activate = false;
-            font_family = lib.mkDefault "MonaspaceNeon NF";
+            font_family = lib.mkDefault (config.khanelinix.fonts.monaspace.families.neon or "MonaspaceNeon NF");
             key_press_enables_dpms = true;
             middle_click_paste = false;
             mouse_move_enables_dpms = true;

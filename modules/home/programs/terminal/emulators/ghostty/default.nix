@@ -82,7 +82,7 @@ in
 
             selection-background = "cell-foreground";
             selection-foreground = "cell-background";
-            split-divider-color = "#313244";
+            split-divider-color = config.khanelinix.theme.active.border or "#394b70";
 
             # NOTE: Disables some functionality available through window
             # But, doesn't fit theme of a clean WM with its GTK interface

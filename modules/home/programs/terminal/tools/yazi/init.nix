@@ -4,6 +4,100 @@
 }:
 let
   enabledPlugins = config.programs.yazi.plugins;
+  active =
+    config.khanelinix.theme.active or {
+      accent = "#7aa2f7";
+      accentForeground = "#0c0e14";
+      danger = "#f7768e";
+      foreground = "#c0caf5";
+      muted = "#a9b1d6";
+      orange = "#ff9e64";
+      pink = "#ff007c";
+      secondary = "#7dcfff";
+      success = "#9ece6a";
+      surface = "#16161e";
+      surfaceRaised = "#292e42";
+      tertiary = "#bb9af7";
+      warning = "#e0af68";
+    };
+  yatlineTheme = {
+    section_separator = {
+      open = "";
+      close = "";
+    };
+    part_separator = {
+      open = "";
+      close = "";
+    };
+    inverse_separator = {
+      open = "";
+      close = "";
+    };
+    style_a = {
+      fg = active.accentForeground;
+      bg_mode = {
+        normal = active.accent;
+        select = active.secondary;
+        un_set = active.danger;
+      };
+    };
+    style_b = {
+      bg = active.surfaceRaised;
+      fg = active.foreground;
+    };
+    style_c = {
+      bg = active.surface;
+      fg = active.muted;
+    };
+    permissions_t_fg = active.success;
+    permissions_r_fg = active.warning;
+    permissions_w_fg = active.danger;
+    permissions_x_fg = active.secondary;
+    permissions_s_fg = active.tertiary;
+    selected = {
+      icon = "󰻭";
+      fg = active.warning;
+    };
+    copied = {
+      icon = "";
+      fg = active.success;
+    };
+    cut = {
+      icon = "";
+      fg = active.danger;
+    };
+    files = {
+      icon = "";
+      fg = active.accent;
+    };
+    filtereds = {
+      icon = "";
+      fg = active.tertiary;
+    };
+    total = {
+      icon = "";
+      fg = active.warning;
+    };
+    success = {
+      icon = "";
+      fg = active.success;
+    };
+    failed = {
+      icon = "";
+      fg = active.danger;
+    };
+    branch_color = active.accent;
+    remote_branch_color = active.tertiary;
+    tag_color = active.pink;
+    commit_color = active.secondary;
+    behind_remote_color = active.orange;
+    ahead_remote_color = active.success;
+    stashes_color = active.tertiary;
+    state_color = active.danger;
+    staged_color = active.success;
+    unstaged_color = active.warning;
+    untracked_color = active.accent;
+  };
 in
 {
   initLua = lib.concatStringsSep "\n" [
@@ -70,18 +164,10 @@ in
       end)
     ''
     (lib.optionalString (lib.hasAttr "yatline" enabledPlugins) /* Lua */ ''
+      local yatline_theme = ${lib.generators.toLua { } yatlineTheme}
+
       require("yatline"):setup({
-        ${
-          if config.khanelinix.theme.nord.enable then
-            ''theme = require("nord"):setup(),''
-          else if config.khanelinix.theme.catppuccin.enable then
-            lib.optionalString (lib.hasAttr "yatline-catppuccin" enabledPlugins) ''
-              theme_dark = require("yatline-catppuccin"):setup("macchiato"),
-              theme_light = require("yatline-catppuccin"):setup("latte"),
-            ''
-          else
-            ""
-        }
+      	theme = yatline_theme,
       	show_background = false,
       	header_line = {
       		left = {
@@ -142,7 +228,9 @@ in
     (lib.optionalString
       (lib.hasAttr "yatline" enabledPlugins && lib.hasAttr "yatline-githead" enabledPlugins)
       /* Lua */ ''
-        require("yatline-githead"):setup()
+        require("yatline-githead"):setup({
+        	theme = yatline_theme,
+        })
       ''
     )
     (lib.optionalString (lib.hasAttr "githead" enabledPlugins) /* Lua */ ''

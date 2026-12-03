@@ -36,8 +36,8 @@ in
 
         focus-ring = {
           width = mkDefault 4;
-          active-color = mkDefault "#81A1C1";
-          inactive-color = mkDefault "#4C566A";
+          active-color = mkDefault (config.khanelinix.theme.active.accent or "#7aa2f7");
+          inactive-color = mkDefault (config.khanelinix.theme.active.border or "#394b70");
         };
 
         preset-column-widths._children = [

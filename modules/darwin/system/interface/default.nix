@@ -9,6 +9,28 @@ let
   cfg = config.khanelinix.system.interface;
   hmCfg = lib.khanelinix.hmUserConfig config;
   userName = config.khanelinix.user.name;
+
+  isLight =
+    (
+      (hmCfg.khanelinix.theme.tokyonight.enable or false)
+      && (hmCfg.khanelinix.theme.tokyonight.variant or "night") == "day"
+    )
+    || (
+      (hmCfg.khanelinix.theme.catppuccin.enable or false)
+      && (hmCfg.khanelinix.theme.catppuccin.flavor or "macchiato") == "latte"
+    );
+  accentHex = lib.removePrefix "#" (hmCfg.khanelinix.theme.active.accent or "#7aa2f7");
+  hexChannelFloat =
+    offset:
+    let
+      scaled = builtins.floor (
+        ((lib.fromHexString (builtins.substring offset 2 accentHex)) / 255.0) * 100000 + 0.5
+      );
+      whole = scaled / 100000;
+      frac = scaled - (whole * 100000);
+    in
+    "${toString whole}.${lib.fixedWidthString 5 "0" (toString frac)}";
+  appleHighlightColor = "${hexChannelFloat 0} ${hexChannelFloat 2} ${hexChannelFloat 4}";
 in
 {
   options.khanelinix.system.interface = {
@@ -27,9 +49,13 @@ in
         };
 
         NSGlobalDomain = {
-          AppleAccentColor = 1;
-          AppleHighlightColor = "0.65098 0.85490 0.58431";
+          AppleAccentColor = 4;
+          AppleHighlightColor = appleHighlightColor;
+          AppleInterfaceStyleSwitchesAutomatically = false;
           WebKitDeveloperExtras = true;
+        }
+        // lib.optionalAttrs (!isLight) {
+          AppleInterfaceStyle = "Dark";
         };
         "com.apple.Terminal" = {
           # skhd requires Secure Keyboard Entry to be disabled.

@@ -173,11 +173,20 @@ in
       lazygit.settings.gui.theme = {
         lightTheme = cfg.variant == "day";
         activeBorderColor = [
-          "blue"
+          colors.blue
           "bold"
         ];
-        inactiveBorderColor = [ "white" ];
-        selectedLineBgColor = [ "blue" ];
+        inactiveBorderColor = [ colors.blue7 ];
+        searchingActiveBorderColor = [
+          colors.orange
+          "bold"
+        ];
+        optionsTextColor = [ colors.blue ];
+        selectedLineBgColor = [ colors.bg_highlight ];
+        cherryPickedCommitBgColor = [ colors.bg_highlight ];
+        cherryPickedCommitFgColor = [ colors.blue ];
+        unstagedChangesColor = [ colors.red1 ];
+        defaultFgColor = [ colors.fg ];
       };
 
       ncspot.settings = {

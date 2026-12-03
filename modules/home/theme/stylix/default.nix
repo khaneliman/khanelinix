@@ -24,8 +24,10 @@ let
     catppuccin = [
       "alacritty"
       "bat"
+      "bottom"
       "btop"
       "cava"
+      "firefox"
       "fish"
       "foot"
       "fzf"
@@ -37,6 +39,7 @@ let
       "lazygit"
       "ncspot"
       "neovim"
+      "nushell"
       "opencode"
       "tmux"
       "vesktop"
@@ -52,6 +55,7 @@ let
     ];
     nord = [
       "alacritty"
+      "firefox"
       "ghostty"
       "helix"
       "kitty"
@@ -67,6 +71,7 @@ let
       "bat"
       "btop"
       "cava"
+      "firefox"
       "fish"
       "foot"
       "fzf"
@@ -85,6 +90,8 @@ let
       "zathura"
       "zellij"
       # Wayland/Linux specific
+      "dunst"
+      "fuzzel"
       "hyprland"
       "qt"
       "sway"
@@ -181,12 +188,21 @@ in
       name =
         mkOpt types.str "catppuccin-macchiato-blue-cursors"
           "The home fallback cursor theme; a followed system cursor takes precedence.";
-      package = mkOpt types.package (
-        if pkgs.stdenv.hostPlatform.isLinux then
-          pkgs.catppuccin-cursors.macchiatoBlue
-        else
-          pkgs.emptyDirectory
-      ) "The home fallback cursor package; a followed system cursor takes precedence.";
+      package = lib.mkOption {
+        type = types.package;
+        default =
+          if pkgs.stdenv.hostPlatform.isLinux then
+            pkgs.catppuccin-cursors.macchiatoBlue
+          else
+            pkgs.emptyDirectory;
+        defaultText = lib.literalExpression ''
+          if pkgs.stdenv.hostPlatform.isLinux then
+            pkgs.catppuccin-cursors.macchiatoBlue
+          else
+            pkgs.emptyDirectory
+        '';
+        description = "The home fallback cursor package; a followed system cursor takes precedence.";
+      };
       size =
         mkOpt types.int 32
           "The home fallback cursor size; a followed system cursor takes precedence.";
@@ -194,19 +210,34 @@ in
 
     icon = {
       name = mkOpt types.str "Papirus-Dark" "The name of the icon theme to apply.";
-      package = mkOpt types.package (
-        if isLinux then
-          pkgs.catppuccin-papirus-folders.override {
-            accent = "blue";
-            flavor = "macchiato";
-          }
-        else
-          pkgs.emptyDirectory
-      ) "The package to use for the icon theme.";
+      package = lib.mkOption {
+        type = types.package;
+        default =
+          if isLinux then
+            pkgs.catppuccin-papirus-folders.override {
+              accent = "blue";
+              flavor = "macchiato";
+            }
+          else
+            pkgs.emptyDirectory;
+        defaultText = lib.literalExpression ''
+          if pkgs.stdenv.hostPlatform.isLinux then
+            pkgs.catppuccin-papirus-folders.override {
+              accent = "blue";
+              flavor = "macchiato";
+            }
+          else
+            pkgs.emptyDirectory
+        '';
+        description = "The package to use for the icon theme.";
+      };
     };
   };
 
   config = lib.mkMerge [
+    (mkIf (config.stylix.enable or false) {
+      stylix.targets.vicinae.enable = lib.mkIf graphical.launchers.vicinae.enable false;
+    })
     (mkIf (isLinux && (config.stylix.enable or false)) {
       khanelinix.theme.gtk.cursor = mkIf ((config.stylix.cursor or null) != null) {
         name = mkDefault config.stylix.cursor.name;
@@ -218,7 +249,6 @@ in
         ashell.enable = lib.mkIf graphical.bars.ashell.enable false;
         rofi.enable = lib.mkIf graphical.launchers.rofi.enable false;
         swaylock.enable = lib.mkIf graphical.screenlockers.swaylock.enable false;
-        vicinae.enable = lib.mkIf graphical.launchers.vicinae.enable false;
         waybar.enable = lib.mkIf graphical.bars.waybar.enable false;
         wofi.enable = lib.mkIf graphical.launchers.wofi.enable false;
       };
@@ -338,7 +368,10 @@ in
         # │   Check which themes support which feature and toggle    │
         # ╰──────────────────────────────────────────────────────────╯
         targets = {
-          firefox.profileNames = [ config.khanelinix.user.name ];
+          firefox = {
+            enable = !(isThemedBy "firefox");
+            profileNames = [ config.khanelinix.user.name ];
+          };
 
           # TODO: Very custom styling, integrate with their variables
           # Currently setup only for catppuccin/nix
@@ -346,6 +379,7 @@ in
 
           alacritty.enable = !(isThemedBy "alacritty");
           bat.enable = !(isThemedBy "bat");
+          bottom.enable = !(isThemedBy "bottom");
           btop.enable = !(isThemedBy "btop");
           cava.enable = !(isThemedBy "cava");
           fish.enable = !(isThemedBy "fish");
@@ -361,6 +395,7 @@ in
           lazygit.enable = !(isThemedBy "lazygit");
           ncspot.enable = !(isThemedBy "ncspot");
           neovim.enable = !(isThemedBy "neovim");
+          nushell.enable = !(isThemedBy "nushell");
           opencode.enable = !(isThemedBy "opencode");
           tmux.enable = !(isThemedBy "tmux");
           vesktop.enable = !(isThemedBy "vesktop");
@@ -370,6 +405,8 @@ in
           zellij.enable = !(isThemedBy "zellij");
         }
         // lib.optionalAttrs isLinux {
+          dunst.enable = !(isThemedBy "dunst");
+          fuzzel.enable = !(isThemedBy "fuzzel");
           gnome.enable = !(isThemedBy "gnome");
           # FIXME: not working
           gtk.enable = false;

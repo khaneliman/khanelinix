@@ -94,6 +94,10 @@ in
             assertion = !config.khanelinix.theme.catppuccin.enable;
             message = "Nord and Catppuccin themes cannot be enabled at the same time";
           }
+          {
+            assertion = !config.khanelinix.theme.tokyonight.enable;
+            message = "Nord and Tokyonight themes cannot be enabled at the same time";
+          }
         ];
 
         khanelinix = {
@@ -136,7 +140,7 @@ in
               ];
             };
             stylix = {
-              enable = true;
+              enable = mkDefault true;
               theme = "nord";
 
               cursor = {
