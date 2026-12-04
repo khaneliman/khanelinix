@@ -82,6 +82,30 @@ local function detectMonitorWidthFromBar(query, barName)
 	return nil
 end
 
+local function detectMonitorWidthFromYabai()
+	local handle = io.popen("yabai -m query --displays --display 2>/dev/null")
+	if handle == nil then
+		return nil
+	end
+
+	local output = handle:read("*a")
+	pcall(handle.close, handle)
+	if output == nil or output == "" then
+		return nil
+	end
+
+	local frameSection = output:match('"frame"%s*:%s*(%b{})')
+	if frameSection ~= nil then
+		local widthText = frameSection:match('"w"%s*:%s*(%d+)')
+		local width = asPositiveInteger(widthText)
+		if width ~= nil then
+			return width
+		end
+	end
+
+	return asPositiveInteger(output:match('"w"%s*:%s*(%d+)'))
+end
+
 local function detectMonitorWidthFromSystemProfiler()
 	local handle = io.popen("/usr/sbin/system_profiler SPDisplaysDataType 2>/dev/null")
 	if handle == nil then
@@ -185,6 +209,12 @@ local function resolveMonitorResolution(config)
 	local detectedWidth = detectMonitorWidthFromBar(query, barName)
 	if detectedWidth ~= nil then
 		logInfo("[monitor] width resolved from Sbar query: " .. tostring(detectedWidth))
+		return detectedWidth
+	end
+
+	detectedWidth = detectMonitorWidthFromYabai()
+	if detectedWidth ~= nil then
+		logInfo("[monitor] width resolved from yabai: " .. tostring(detectedWidth))
 		return detectedWidth
 	end
 

@@ -393,6 +393,39 @@ local islandState = {
 	persistentHidden = false,
 	isSleeping = false,
 }
+local activeIslandLifecycle = nil
+local baseCtx
+
+local function refreshMonitorGeometry()
+	local resolved = monitorHelpers.resolveMonitorResolution({
+		get = get,
+		barName = barName,
+		query = Sbar.query,
+		logInfo = logInfo,
+		logWarn = logWarn,
+	})
+	if resolved == monitorResolution then
+		return
+	end
+
+	monitorResolution = resolved
+	calculateMargin = monitorHelpers.calculateMargin(monitorResolution)
+	calculateIslandWidth = monitorHelpers.calculateIslandWidth(monitorResolution)
+	calculateVisibleMargin = monitorHelpers.calculateVisibleMargin(monitorResolution)
+	margin = calculateMargin(defaultWidth) or 0
+
+	if baseCtx ~= nil then
+		baseCtx.monitorResolution = monitorResolution
+		baseCtx.calculateMargin = calculateMargin
+		baseCtx.calculateIslandWidth = calculateIslandWidth
+		baseCtx.calculateVisibleMargin = calculateVisibleMargin
+		baseCtx.margin = margin
+	end
+
+	if activeIslandLifecycle == nil and islandState.persistentOwner == nil then
+		Sbar.bar({ margin = margin })
+	end
+end
 
 local systemWatcher = Sbar.add("item", "island_system_watcher", {
 	drawing = false,
@@ -405,6 +438,10 @@ systemWatcher:subscribe("system_woke", function()
 	logDebug("[init] system_woke received")
 	islandState.isSleeping = false
 end)
+systemWatcher:subscribe("display_change", function()
+	logDebug("[init] display_change received")
+	refreshMonitorGeometry()
+end)
 
 local islandAnimationToken = 0
 ---@class IslandLifecycle
@@ -414,7 +451,7 @@ local islandAnimationToken = 0
 ---@field onHideContent fun(interrupted: boolean, token: integer)?
 ---@field onCleanup fun(interrupted: boolean, token: integer?)?
 ---@type IslandLifecycle?
-local activeIslandLifecycle = nil
+activeIslandLifecycle = nil
 
 local function interruptActiveIsland(nextOwner)
 	local lifecycle = activeIslandLifecycle
@@ -634,7 +671,7 @@ local function loadIslandModule(moduleName)
 	return islandModule
 end
 
-local baseCtx = {
+baseCtx = {
 	Sbar = Sbar,
 	registry = islandRegistry,
 	appendLog = appendLog,

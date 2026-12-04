@@ -55,9 +55,21 @@ return function(ctx)
 		end
 		inFlight = true
 
-		local privacyCheckCommand = [[lsof -n 2>/dev/null | awk 'BEGIN{IGNORECASE=1} ]]
-			.. [[/AppleCamera/ {cam=1} /Capture/ {mic=1} ]]
-			.. [[END {printf "%d|%d", cam ? 1 : 0, mic ? 1 : 0}']]
+		local privacyCheckCommand = [[
+			cam=0
+			mic=0
+			if /usr/sbin/ioreg -r -n AppleH13CamIn -d 1 -w 0 2>/dev/null | grep -q '"FrontCameraStreaming" = Yes'; then
+				cam=1
+			elif /usr/sbin/ioreg -r -n AppleCamIn -d 1 -w 0 2>/dev/null | grep -q '"FrontCameraStreaming" = Yes'; then
+				cam=1
+			fi
+			if /usr/sbin/ioreg -r -c AppleSecondaryAudio -d 1 -w 0 2>/dev/null | awk '/"device name" = "(CS42L84 Input|Digital Mic)"/{m=1} /"device name" = "/ && !/"(CS42L84 Input|Digital Mic)"/{m=0} m && /"current state" = "on"/{found=1} END{exit !found}'; then
+				mic=1
+			elif /usr/sbin/ioreg -r -c IOAudioEngine -d 2 -w 0 2>/dev/null | awk '/"IOAudioStreamDirection" = 1/{has_in=1} /"IOAudioEngineState" = 1/{running=1} END{exit !(has_in && running)}'; then
+				mic=1
+			fi
+			printf '%d|%d' "$cam" "$mic"
+		]]
 
 		ctx.Sbar.exec(privacyCheckCommand, function(result)
 			inFlight = false

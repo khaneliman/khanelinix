@@ -83,13 +83,14 @@ return function(ctx)
 		end
 		inFlight = true
 
-		ctx.Sbar.exec("pbpaste", function(content)
+		ctx.Sbar.exec("LC_CTYPE=UTF-8 /usr/bin/pbpaste -Prefer txt 2>/dev/null", function(content)
 			inFlight = false
 			if not content or content == "" then
 				return
 			end
 
-			local firstLine = content:match("([^\r\n]+)") or ""
+			local bounded = #content > 2048 and content:sub(1, 2048) or content
+			local firstLine = bounded:match("([^\r\n]+)") or ""
 			local trimmed = truncatePreview(ctx.trim(firstLine))
 			if trimmed == "" then
 				return

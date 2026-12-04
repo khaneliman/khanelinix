@@ -56,7 +56,7 @@ Sbar = {
 		if callback then
 			if command:find("osascript", 1, true) and TEST_MUSIC_ENABLED then
 				callback("playing|||Artist - Track", 0)
-			elseif command == "pbpaste" then
+			elseif command:find("pbpaste", 1, true) then
 				callback(payload)
 			else
 				callback(command:find("ps -ww", 1, true) and payload or "", 0)
