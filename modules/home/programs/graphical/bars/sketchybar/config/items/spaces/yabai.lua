@@ -75,6 +75,7 @@ for i = 1, 10, 1 do
 end
 
 local space_creator = Sbar.add("item", {
+	updates = true,
 	padding_left = settings.spacing.medium,
 	padding_right = settings.spacing.row_gap,
 	icon = {
@@ -90,6 +91,8 @@ local space_creator = Sbar.add("item", {
 	associated_display = "active",
 })
 
+Sbar.add("event", "windows_on_spaces")
+
 space_creator:subscribe("mouse.clicked", function(_)
 	Sbar.exec("yabai -m space --create")
 end)
@@ -97,6 +100,14 @@ end)
 space_creator:subscribe("space_windows_change", function(env)
 	-- TODO: figure out animation after https://github.com/FelixKratz/SketchyBar/commit/1a192019c171e9cc7d87069dbd1822b5f25cdc89
 	-- Sbar.animate("tanh", 10, function()
-	spaces_utils.apply_space_windows(spaces[env.INFO.space], env.INFO.apps, app_icons, logger)
+	if env and env.INFO then
+		spaces_utils.apply_space_windows(spaces[env.INFO.space], env.INFO.apps, app_icons, logger)
+	end
 	-- end)
 end)
+
+space_creator:subscribe({ "windows_on_spaces", "system_woke_debounced" }, function()
+	Sbar.trigger("space_windows_change")
+end)
+
+Sbar.trigger("space_windows_change")

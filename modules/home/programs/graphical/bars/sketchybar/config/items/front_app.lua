@@ -43,7 +43,12 @@ local function apply_front_app_name(window_name)
 		return
 	end
 
+	window_name = window_name:gsub("^%.(.*)%-wrapped$", "%1")
+	window_name = window_name:gsub("^%.(.*)%-old$", "%1")
+
 	local window_rewrite_map = {
+		["firefox-devedition"] = "Firefox Developer Edition",
+		["vesktop"] = "Vesktop",
 		["wezterm-gui"] = "WezTerm",
 	}
 

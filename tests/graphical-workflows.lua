@@ -896,10 +896,14 @@ custom_exec_responder = function(command)
 end
 local vol = dofile(bar .. "config/items/control_center/volume.lua")
 vol.icon.events["mouse.entered"]()
+assert(objects["volume.icon"].options.icon.drawing == true, "unmuted volume must keep background wave glyph")
 assert_split_row_geometry(objects["volume.header"])
 assert_split_row_geometry(objects["volume.mute"])
 assert_split_row_geometry(objects["volume.inline"])
 assert(objects["volume.header"].options.label.string == "35% · Sound  ↗")
+local clears_before_rehover = clears
+vol.icon.events["mouse.entered"]()
+assert(clears == clears_before_rehover, "unchanged audio devices must not rebuild popup")
 local out_rows = collect_popup_items("volume.icon.out.")
 assert(#out_rows == 2)
 assert_split_row_geometry(out_rows[2])
@@ -920,7 +924,13 @@ assert(#delay_queue == 1)
 delay_queue[1].fn()
 delay_queue = nil
 assert(exec_commands[#exec_commands] == "osascript -e 'set volume output volume 43'")
+vol.icon.events["mouse.exited.global"]()
+local opened_before_other = popup_opened
+vol.icon.events["mouse.clicked"]({ BUTTON = "left" })
+assert(objects["volume.slider"].options.slider.width == settings.widths.volume_slider)
+assert(objects["volume.inline"].options.label.string == "Shown")
 vol.icon.events["mouse.clicked"]({ BUTTON = "other" })
+assert(popup_opened > opened_before_other, "middle-click on volume icon must open pinned popup")
 assert(objects["volume.slider"].options.slider.width == settings.widths.volume_slider)
 custom_exec_responder = function(command)
 	if command:find("set mutedNow", 1, true) then
@@ -933,6 +943,8 @@ custom_exec_responder = function(command)
 	return ""
 end
 vol.icon.events["mouse.clicked"]({ BUTTON = "right" })
+assert(objects["volume.icon"].options.icon.drawing == false, "muted volume must hide background wave glyph")
+assert(objects["volume.icon"].options.label.string == icons.volume._0)
 assert(objects["volume.header"].options.label.string == "Muted · Sound  ↗")
 assert(objects["volume.mute"].options.label.string == "On")
 
@@ -959,8 +971,16 @@ assert(space_cfg.label.highlight_color == palette[2], "space icon and label must
 
 objects = {}
 exec_commands = {}
+triggered_events = {}
 package.loaded["helpers.wm_config"] = { use_yabai = true, use_aerospace = false }
-package.loaded["helpers.icon_map"] = { Default = ":default:", Kitty = ":kitty:", WezTerm = ":wezterm:" }
+package.loaded["helpers.icon_map"] = {
+	Default = ":default:",
+	Kitty = ":kitty:",
+	kitty = ":kitty:",
+	Element = ":element:",
+	["Firefox Developer Edition"] = ":firefox_developer_edition:",
+	WezTerm = ":wezterm:",
+}
 package.loaded["helpers.app_icons"] = nil
 package.loaded["items.spaces.utils"] = nil
 custom_exec_responder = function(command)
@@ -973,13 +993,30 @@ custom_exec_responder = function(command)
 end
 delay_queue = {}
 dofile(bar .. "config/items/spaces/yabai.lua")
+local saw_initial_space_windows = false
+for _, ev in ipairs(triggered_events) do
+	if ev == "space_windows_change" then
+		saw_initial_space_windows = true
+	end
+end
+assert(saw_initial_space_windows, "yabai spaces must trigger initial space_windows_change")
 local spaces_by_id = {}
+local space_creator = nil
 for _, obj in ipairs(objects) do
 	if obj.options and obj.options.associated_space then
 		spaces_by_id[obj.options.associated_space] = obj
+	elseif obj.events and obj.events.space_windows_change then
+		space_creator = obj
 	end
 end
+assert(space_creator ~= nil and space_creator.options.updates == true, "space_creator must set updates = true")
+local before_space_triggers = #triggered_events
+space_creator.events.windows_on_spaces()
+space_creator.events.system_woke_debounced()
+assert(#triggered_events == before_space_triggers + 2)
 local space2 = assert(spaces_by_id[2])
+space_creator.events.space_windows_change({ INFO = { space = 2, apps = { Kitty = 1 } } })
+assert(space2.options.label.string == ":kitty:")
 local space3 = assert(spaces_by_id[3])
 local before_destroy = #exec_commands
 space2.events["mouse.clicked"]({ BUTTON = "right", SID = "2" })
@@ -1006,6 +1043,18 @@ end
 local front_mod = dofile(bar .. "config/items/front_app.lua")
 assert(front_mod.front_app.options.icon.string == ":kitty:")
 assert(front_mod.front_app.options.label.string == "Kitty")
+front_mod.front_app.events.front_app_switched({ INFO = ".kitty-wrapped" })
+assert(front_mod.front_app.options.icon.string == ":kitty:")
+assert(front_mod.front_app.options.label.string == "kitty")
+front_mod.front_app.events.front_app_switched({ INFO = ".Element-wrapped" })
+assert(front_mod.front_app.options.icon.string == ":element:")
+assert(front_mod.front_app.options.label.string == "Element")
+front_mod.front_app.events.front_app_switched({ INFO = ".firefox-devedition-old" })
+assert(front_mod.front_app.options.icon.string == ":firefox_developer_edition:")
+assert(front_mod.front_app.options.label.string == "Firefox Developer Edition")
+front_mod.front_app.events.front_app_switched({ INFO = "vesktop" })
+assert(front_mod.front_app.options.label.string == "Vesktop")
+assert(front_mod.front_app.options.icon.string ~= ":default:")
 assert(front_mod.yabai.options.popup.align == "left")
 assert_split_row_geometry(objects["yabai.header"])
 assert_split_row_geometry(objects["yabai.bsp"])

@@ -11,6 +11,7 @@ local current_volume = 0
 local is_muted = false
 local slider_visible = false
 local refresh_in_flight = false
+local last_device_raw = nil
 local scroll_generation = 0
 local pending_volume = nil
 
@@ -43,6 +44,7 @@ volume.icon = Sbar.add("item", "volume.icon", {
 		padding_right = settings.spacing.tight,
 	},
 	icon = {
+		drawing = false,
 		string = icons.volume._100,
 		width = settings.spacing.none,
 		align = "left",
@@ -105,9 +107,13 @@ local function volume_icon_for(vol, muted)
 end
 
 local function apply_bar_icon()
+	local glyph = volume_icon_for(current_volume, is_muted)
 	volume.icon:set({
+		icon = {
+			drawing = glyph ~= icons.volume._0,
+		},
 		label = {
-			string = volume_icon_for(current_volume, is_muted),
+			string = glyph,
 			color = is_muted and colors.red or colors.text,
 		},
 	})
@@ -129,6 +135,15 @@ local function sync_popup_summary()
 		label = {
 			string = is_muted and "On" or "Off",
 			color = is_muted and colors.red or colors.subtext0,
+		},
+	})
+end
+
+local function sync_popup_inline()
+	Sbar.set("volume.inline", {
+		label = {
+			string = slider_visible and "Shown" or "Hidden",
+			color = slider_visible and colors.blue or colors.subtext0,
 		},
 	})
 end
@@ -178,6 +193,7 @@ local function toggle_inline_slider()
 		logger.debug("volume", "slider_shown", {})
 		animate_slider_width(settings.widths.volume_slider)
 	end
+	sync_popup_inline()
 end
 
 local refresh_volume_popup
@@ -213,18 +229,15 @@ controller = popup.new(volume.icon, {
 	end,
 	on_left_click = function(env)
 		if env and env.BUTTON == "other" then
-			toggle_inline_slider()
-			if controller.is_open and refresh_volume_popup then
-				refresh_volume_popup()
+			if controller.is_pinned then
+				controller:close()
+			else
+				controller.is_pinned = true
+				controller:open()
 			end
 			return
 		end
-		if controller.is_pinned then
-			controller:close()
-		else
-			controller.is_pinned = true
-			controller:open()
-		end
+		toggle_inline_slider()
 	end,
 	on_right_click = function()
 		toggle_mute()
@@ -293,7 +306,6 @@ local function render_volume_popup(outputs, inputs)
 	})
 	slider_row:subscribe("mouse.clicked", function()
 		toggle_inline_slider()
-		render_volume_popup(outputs, inputs)
 	end)
 
 	local function append_device_group(kind, title, devices)
@@ -358,6 +370,12 @@ SwitchAudioSource -a -t output -f json 2>/dev/null | jq -r --arg cur "$cur_out" 
 SwitchAudioSource -a -t input -f json 2>/dev/null | jq -r --arg cur "$cur_in" '"in\t" + (.id|tostring) + "\t" + (if (.id|tostring)==$cur then "1" else "0" end) + "\t" + .name' || true]],
 		function(raw)
 			refresh_in_flight = false
+			if raw == last_device_raw then
+				sync_popup_summary()
+				sync_popup_inline()
+				return
+			end
+			last_device_raw = raw
 			local outputs, inputs = parse_devices(raw)
 			render_volume_popup(outputs, inputs)
 		end
