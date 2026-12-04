@@ -331,6 +331,11 @@ class Workflows(unittest.TestCase):
         )
         executable.chmod(0o755)
         quoted = str(executable)
+        osd_pkg = scratch / "sketchyhelper"
+        (osd_pkg / "bin").mkdir(parents=True, exist_ok=True)
+        osd_bin = osd_pkg / "bin/sketchy_osd"
+        if not osd_bin.exists():
+            osd_bin.symlink_to(executable)
         module_path = root / "modules/home/services/skhd/default.nix"
         expression = f"""let
           module = import {module_path};
@@ -351,7 +356,8 @@ class Workflows(unittest.TestCase):
             home.homeDirectory = "/fixture";
           }};
           pkgs = {{ sketchybar = "{quoted}"; yabai = "{quoted}";
-            kitty = "{quoted}"; stdenv.hostPlatform.isDarwin = false; }};
+            kitty = "{quoted}"; khanelinix.sketchyhelper = "{osd_pkg}";
+            stdenv.hostPlatform.isDarwin = false; }};
         in (module {{ inherit lib config pkgs; }}).config.services.skhd.config"""
         rendered = subprocess.check_output(
             ["nix", "eval", "--impure", "--raw", "--expr", expression], text=True
@@ -411,6 +417,19 @@ class Workflows(unittest.TestCase):
             log.write_text("")
             subprocess.run(["bash", "-c", command], env=env, check=True)
             self.assertEqual(log.read_text().splitlines(), expected)
+
+        for mode in ("default", "window", "scripts"):
+            for key, expected in [
+                ("sound_up", ["volume", "up"]),
+                ("sound_down", ["volume", "down"]),
+                ("mute", ["mute"]),
+                ("brightness_up", ["brightness", "up"]),
+                ("brightness_down", ["brightness", "down"]),
+            ]:
+                command = bindings[mode, key]
+                log.write_text("")
+                subprocess.run(["bash", "-c", command], env=env, check=True)
+                self.assertEqual(log.read_text().splitlines(), expected)
 
     def test_cpu_callback(self):
         bin_dir = scratch / "cpu-bin"

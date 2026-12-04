@@ -19,6 +19,7 @@ let
   userHome = config.home.homeDirectory;
 
   sketchybar = getExe (config.programs.sketchybar.finalPackage or pkgs.sketchybar);
+  sketchyOsd = "${pkgs.khanelinix.sketchyhelper}/bin/sketchy_osd";
 
   yabai =
     if (osConfig ? services.yabai.package) then
@@ -56,6 +57,9 @@ in
       # Without its TCC grant, skhd exits at once and prompts on every launch.
       ThrottleInterval = 60;
     };
+
+    xdg.configFile."skhd/skhdrc".onChange =
+      "/usr/bin/pkill -USR1 -x skhd-stable >/dev/null 2>&1 || true";
 
     services.skhd = {
       # Skhd documentation
@@ -107,6 +111,13 @@ in
         # Toggle sketchybar
         default < shift + lalt - space : ${sketchybar} --bar hidden=toggle
         default < shift + lalt - r : ${sketchybar} --exit
+
+        # Media and Brightness (swallow NX_SYSDEFINED so macOS HUD stays hidden)
+        default, window, scripts < sound_up : ${sketchyOsd} volume up
+        default, window, scripts < sound_down : ${sketchyOsd} volume down
+        default, window, scripts < mute : ${sketchyOsd} mute
+        default, window, scripts < brightness_up : ${sketchyOsd} brightness up
+        default, window, scripts < brightness_down : ${sketchyOsd} brightness down
 
         # ░█░█░▀█▀░█▀█░█▀▄░█▀█░█░█
         # ░█▄█░░█░░█░█░█░█░█░█░█▄█
