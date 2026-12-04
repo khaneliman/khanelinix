@@ -7,6 +7,8 @@ local settings = require("helpers.settings")
 local logger = require("helpers.logger")
 local popup = require("helpers.popup")
 
+Sbar.add("event", "power_mode_change")
+
 local popup_width = 304
 local current_states = {
 	awake = false,
@@ -15,6 +17,7 @@ local current_states = {
 
 local power_modes = Sbar.add("item", "power_modes", {
 	position = "right",
+	updates = true,
 	update_freq = 300,
 	icon = {
 		string = icons.sleep,
@@ -41,6 +44,11 @@ local power_modes = Sbar.add("item", "power_modes", {
 local update_item
 
 local controller = popup.new(power_modes, {
+	on_open = function()
+		if update_item then
+			update_item()
+		end
+	end,
 	on_right_click = function()
 		if update_item then
 			update_item()
@@ -172,26 +180,35 @@ local function apply_states(states)
 end
 
 local refresh_in_flight = false
+local refresh_pending = false
 
 update_item = function()
-	if IS_SYSTEM_SLEEPING or refresh_in_flight then
+	if IS_SYSTEM_SLEEPING then
+		return
+	end
+	if refresh_in_flight then
+		refresh_pending = true
 		return
 	end
 
 	refresh_in_flight = true
 	Sbar.exec(power_config.clamshell .. " snapshot", function(output)
 		refresh_in_flight = false
-		if IS_EMPTY(output) then
+		if not IS_EMPTY(output) then
+			current_states = parse_snapshot(output)
+			logger.debug("keep_awake", "state_updated", {
+				awake = current_states.awake,
+				clamshell = current_states.clamshell,
+			})
+			apply_states(current_states)
+		else
 			logger.warn("keep_awake", "snapshot_empty", {})
-			return
 		end
 
-		current_states = parse_snapshot(output)
-		logger.debug("keep_awake", "state_updated", {
-			awake = current_states.awake,
-			clamshell = current_states.clamshell,
-		})
-		apply_states(current_states)
+		if refresh_pending then
+			refresh_pending = false
+			update_item()
+		end
 	end)
 end
 
@@ -208,6 +225,7 @@ end
 power_modes:subscribe({
 	"routine",
 	"forced",
+	"power_mode_change",
 	"system_woke_debounced",
 }, function(_)
 	update_item()

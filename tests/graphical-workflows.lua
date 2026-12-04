@@ -1063,6 +1063,45 @@ for _, cmd in ipairs(exec_commands) do
 end
 assert(saw_playpause, "right-clicking media item should toggle active player playpause")
 
+objects = {}
+exec_commands = {}
+package.loaded["helpers.power_config"] = { use_closed_lid_awake = true, clamshell = "/mock/clamshell" }
+local keep_awake_snapshot = "awake=on\nclamshell=off\n"
+custom_exec_responder = function(command)
+	if command == "/mock/clamshell awake toggle" then
+		keep_awake_snapshot = "awake=on\nclamshell=off\n"
+		return "enabled\n"
+	elseif command == "/mock/clamshell snapshot" then
+		return keep_awake_snapshot
+	end
+	return ""
+end
+local keep_awake = dofile(bar .. "config/items/control_center/keep_awake.lua")
+assert(keep_awake.options.updates == true)
+assert(keep_awake.options.icon.string == icons.power)
+assert(objects["power_modes.summary"].options.label.string == "Awake on")
+assert(objects["power_modes.awake"].options.label.string == "On")
+keep_awake_snapshot = "awake=on\nclamshell=on\n"
+keep_awake.events.power_mode_change()
+assert(objects["power_modes.summary"].options.label.string == "2 active")
+assert(objects["power_modes.clamshell"].options.label.string == "On")
+keep_awake_snapshot = "awake=off\nclamshell=off\n"
+keep_awake.events["mouse.entered"]()
+assert(objects["power_modes.summary"].options.label.string == "All off")
+keep_awake.events["mouse.exited"]()
+delay_queue = {}
+objects["power_modes.awake"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(objects["power_modes.awake"].options.label.string == "On")
+drain_queued_delays()
+delay_queue = nil
+local saw_awake_toggle = false
+for _, cmd in ipairs(exec_commands) do
+	if cmd == "/mock/clamshell awake toggle" then
+		saw_awake_toggle = true
+	end
+end
+assert(saw_awake_toggle, "clicking Keep Awake row must run clamshell awake toggle")
+
 custom_exec_responder = nil
 Sbar.exec = orig_sbar_exec
 
