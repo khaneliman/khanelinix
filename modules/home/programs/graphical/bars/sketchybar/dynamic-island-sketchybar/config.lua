@@ -1,3 +1,12 @@
+local okTheme, themeColors = pcall(require, "helpers.colors")
+if not okTheme or type(themeColors) ~= "table" then
+	local home = os.getenv("HOME") or ""
+	if home ~= "" then
+		okTheme, themeColors = pcall(dofile, home .. "/.config/sketchybar/helpers/colors.lua")
+	end
+end
+local palette = (okTheme and type(themeColors) == "table") and themeColors or {}
+
 local layout = {
 	spacing = {
 		none = 0,
@@ -109,7 +118,8 @@ return {
 	enabled = {
 		music = true,
 		appswitch = true,
-		notification = true,
+		-- Notification island helper is not migrated to Lua-only runtime yet.
+		notification = false,
 		volume = true,
 		brightness = true,
 		wifi = true,
@@ -213,14 +223,14 @@ return {
 	},
 
 	colors = {
-		white = 0xffffffff,
+		white = palette.text or 0xffffffff,
 		black = 0xff000000,
 		transparent = 0x00000000,
 		iconHidden = 0xff000000,
-		alertRed = 0xffff3333,
-		privacyCamera = 0xff33ff33,
-		privacyMicrophone = 0xffff9933,
-		musicSecondary = 0xffb8b8b8,
+		alertRed = palette.red or 0xffff3333,
+		privacyCamera = palette.green or 0xff33ff33,
+		privacyMicrophone = palette.peach or 0xffff9933,
+		musicSecondary = palette.subtext0 or 0xffb8b8b8,
 		musicBadge = 0x22ffffff,
 	},
 
