@@ -10,10 +10,14 @@ local hover_refresh_cooldown_seconds = 15
 local popup_close_grace_seconds = 0.2
 local estimated_char_width = 7.0
 
-local row_chrome_width = (settings.spacing.wide + settings.spacing.tight)
-	+ settings.widths.popup_icon
-	+ (settings.spacing.tight * 2)
-	+ settings.spacing.wide
+local repo_header_icon_left = settings.spacing.wide + settings.spacing.tight
+local repo_header_icon_gap = settings.spacing.row_gap
+local row_icon_indent = settings.spacing.bar_left
+local row_icon_slot = settings.widths.popup_icon
+local row_icon_gap = settings.spacing.tight
+-- SketchyBar treats icon.width as total box width (including padding_left/right).
+local row_icon_box_width = row_icon_indent + row_icon_slot + row_icon_gap
+local row_chrome_width = row_icon_box_width + settings.spacing.tight + settings.spacing.wide
 local row_width_allowance = row_chrome_width + settings.spacing.row_gap
 local header_chrome_width = (settings.spacing.wide * 2) + (settings.spacing.compact * 2)
 local max_row_chars = math.floor((settings.widths.github_popup_max - row_width_allowance) / estimated_char_width)
@@ -627,9 +631,9 @@ local function indented_row_icon(icon_string, icon_color, font_size)
 		string = icon_string,
 		color = icon_color,
 		align = "center",
-		width = settings.widths.popup_icon,
-		padding_left = settings.spacing.wide + settings.spacing.tight,
-		padding_right = settings.spacing.tight,
+		width = row_icon_box_width,
+		padding_left = row_icon_indent,
+		padding_right = row_icon_gap,
 		font = {
 			family = settings.font,
 			style = "Semibold",
@@ -643,7 +647,7 @@ local function indented_row_label(text, text_color, popup_width, font_size)
 		string = text,
 		color = text_color,
 		align = "left",
-		width = popup_width - row_chrome_width,
+		width = popup_width - row_icon_box_width,
 		padding_left = settings.spacing.tight,
 		padding_right = settings.spacing.wide,
 		font = {
@@ -655,7 +659,7 @@ local function indented_row_label(text, text_color, popup_width, font_size)
 end
 
 local function add_two_column_row(name, popup_position, popup_width, spec)
-	local content_width = popup_width - header_chrome_width
+	local content_width = popup_width
 	local icon_width = math.floor(content_width * spec.icon_ratio)
 	local label_width = content_width - icon_width
 
@@ -762,8 +766,8 @@ local function add_repo_header(popup_position, popup_width, entry)
 			string = icons.git.indicator,
 			color = colors.blue,
 			align = "left",
-			padding_left = settings.spacing.wide,
-			padding_right = settings.spacing.compact,
+			padding_left = repo_header_icon_left,
+			padding_right = repo_header_icon_gap,
 			font = {
 				family = settings.nerd_font,
 				style = "Bold",

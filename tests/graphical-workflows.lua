@@ -488,8 +488,20 @@ for i = 5, 25 do
 	}
 end
 github.events.routine()
+local function assert_indented_row_geometry(row, repo_header)
+	assert(
+		row.options.icon.width
+			>= row.options.icon.padding_left + settings.widths.popup_icon + row.options.icon.padding_right
+	)
+	assert(row.options.icon.width + row.options.label.width == row.options.width)
+	assert(row.options.icon.padding_left > repo_header.options.icon.padding_left)
+end
+
 local mega_more = collect_popup_items("github.more.")[1]
 assert(mega_more ~= nil)
+local mega_headers_collapsed = collect_popup_items("github.repo_header.")
+assert(#mega_headers_collapsed == 1)
+assert_indented_row_geometry(mega_more, mega_headers_collapsed[1])
 local closed_before_more_right = popup_closed
 mega_more.events["mouse.clicked"]({ BUTTON = "right" })
 assert(popup_closed == closed_before_more_right + 1)
@@ -497,7 +509,15 @@ assert(exec_commands[#exec_commands]:find("notifications%?query=repo%%3Aowner%%2
 
 mega_more.events["mouse.clicked"]({ BUTTON = "left" })
 assert(count_page_entries() <= settings.github.max_page_rows)
+for _, col_item in ipairs({ objects["github.header"], objects["github.footer"] }) do
+	assert(col_item ~= nil)
+	assert(col_item.options.icon.width + col_item.options.label.width == col_item.options.width)
+end
+local expanded_repo_header = collect_popup_items("github.repo_header.")[1]
 local mega_messages = collect_popup_items("github.message.")
+for _, row in ipairs(mega_messages) do
+	assert_indented_row_geometry(row, expanded_repo_header)
+end
 assert(mega_messages[1].options.icon.string == icons.git.alert)
 assert(mega_messages[1].options.label.string:find("@mention · 3h", 1, true))
 assert(mega_messages[2].options.icon.string == icons.git.discussion)
