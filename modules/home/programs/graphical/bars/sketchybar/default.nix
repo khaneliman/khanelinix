@@ -17,6 +17,9 @@ let
   userHome = config.home.homeDirectory;
   sketchybar = lib.getExe (config.programs.sketchybar.finalPackage or pkgs.sketchybar);
   finalSketchybar = config.programs.sketchybar.finalPackage or pkgs.sketchybar;
+  sketchybarLaunchdLabel = "org.nix-community.home.sketchybar";
+  sketchybarConfigSource = lib.cleanSource ./config;
+  sketchybarConfigState = "${userHome}/.cache/khanelinix/sketchybar-source";
   dynamicIslandLaunchdLabel = "org.nix-community.home.dynamic-island-sketchybar";
   dynamicIslandFinalPackage = pkgs.runCommand "dynamic-island-sketchybar-final-bin" { } ''
     mkdir -p "$out/bin"
@@ -31,9 +34,111 @@ let
     stdout = "${userHome}/Library/Logs/sketchybar/dynamic-island.out.log";
     stderr = "${userHome}/Library/Logs/sketchybar/dynamic-island.err.log";
   };
+  wmConfigText = ''
+    -- Window manager configuration for sketchybar
+    return {
+      use_aerospace = ${
+        if (config.khanelinix.programs.graphical.wms.aerospace.enable or false) then "true" else "false"
+      },
+      use_yabai = ${if yabaiEnabled then "true" else "false"},
+    }
+  '';
+  powerConfigText = ''
+    return {
+      use_closed_lid_awake = ${
+        if (osConfig.khanelinix.system.power.enable or false) then "true" else "false"
+      },
+      clamshell = "${lib.getExe pkgs.khanelinix.clamshell}",
+    }
+  '';
+  colorsLuaText =
+    let
+      colors = config.khanelinix.theme.active;
+      toLua = color: "0xff" + lib.removePrefix "#" color;
+    in
+    ''
+      local colors = {
+        base = ${toLua colors.background},
+        mantle = ${toLua colors.surface},
+        text = ${toLua colors.foreground},
+        subtext0 = ${toLua colors.muted},
+        surface0 = ${toLua colors.surfaceRaised},
+        surface1 = ${toLua colors.border},
+        overlay0 = ${toLua colors.subtle},
+        overlay1 = ${toLua colors.subtle},
+        bg2 = ${toLua colors.surface},
+        grey = ${toLua colors.muted},
+        white = ${toLua colors.foreground},
+        blue = ${toLua colors.accent},
+        cyan = ${toLua colors.secondary},
+        mauve = ${toLua colors.tertiary},
+        green = ${toLua colors.success},
+        yellow = ${toLua colors.warning},
+        peach = ${toLua colors.orange},
+        maroon = ${toLua colors.danger},
+        red = ${toLua colors.danger},
+        pink = ${toLua colors.pink},
+      }
+
+      local workspaceColors = {
+        ${toLua colors.accent},
+        ${toLua colors.secondary},
+        ${toLua colors.tertiary},
+        ${toLua colors.success},
+        ${toLua colors.warning},
+        ${toLua colors.orange},
+        ${toLua colors.danger},
+        ${toLua colors.pink},
+      }
+
+      function colors.getRandomCatColor()
+        return workspaceColors[math.random(#workspaceColors)]
+      end
+
+      return colors
+    '';
+  sketchybarStateToken = builtins.hashString "sha256" "${finalSketchybar}|${sketchybarConfigSource}|${wmConfigText}|${powerConfigText}|${colorsLuaText}";
+  dynamicIslandStateToken = builtins.hashString "sha256" "${finalSketchybar}|${dynamicIslandConfigSource}|${colorsLuaText}";
+  mkRestartActivation =
+    {
+      fnName,
+      stateFile,
+      token,
+      launchdLabel,
+    }:
+    lib.hm.dag.entryAfter
+      [
+        "linkGeneration"
+        "setupLaunchAgents"
+      ]
+      ''
+        ${fnName}() (
+          state_file=${lib.escapeShellArg stateFile}
+          current_token=${lib.escapeShellArg token}
+          launchd_target="gui/$(id -u)/${launchdLabel}"
+
+          previous_token=
+          if [ -f "$state_file" ]; then
+            previous_token="$(cat "$state_file")"
+          fi
+
+          if [ "$previous_token" != "$current_token" ]; then
+            restarted=1
+            if /bin/launchctl print "$launchd_target" >/dev/null 2>&1; then
+              /bin/launchctl kickstart -k "$launchd_target" || restarted=0
+            fi
+
+            if [ "$restarted" = 1 ]; then
+              mkdir -p "$(dirname "$state_file")"
+              printf '%s\n' "$current_token" > "$state_file"
+            fi
+          fi
+        )
+        run ${fnName}
+      '';
   shellAliases = {
     push = /* bash */ "command git push && ${sketchybar} --trigger git_push";
-    restart-sketchybar = ''launchctl kickstart -k gui/"$(id -u)"/org.nix-community.home.sketchybar'';
+    restart-sketchybar = ''launchctl kickstart -k gui/"$(id -u)"/${sketchybarLaunchdLabel}'';
   };
 in
 {
@@ -56,38 +161,21 @@ in
         dynamicIslandFinalPackage
       ];
 
-      activation.restartDynamicIslandSketchybar = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
-        lib.hm.dag.entryAfter
-          [
-            "linkGeneration"
-            "setupLaunchAgents"
-          ]
-          ''
-            restartDynamicIslandSketchybar() (
-              state_file=${lib.escapeShellArg dynamicIslandConfigState}
-              current_source=${lib.escapeShellArg "${dynamicIslandConfigSource}"}
-              launchd_target="gui/$(id -u)/${dynamicIslandLaunchdLabel}"
+      activation = {
+        restartSketchybar = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (mkRestartActivation {
+          fnName = "restartSketchybar";
+          stateFile = sketchybarConfigState;
+          token = sketchybarStateToken;
+          launchdLabel = sketchybarLaunchdLabel;
+        });
 
-              previous_source=
-              if [ -f "$state_file" ]; then
-                previous_source="$(cat "$state_file")"
-              fi
-
-              if [ "$previous_source" != "$current_source" ]; then
-                restarted=1
-                if /bin/launchctl print "$launchd_target" >/dev/null 2>&1; then
-                  /bin/launchctl kickstart -k "$launchd_target" || restarted=0
-                fi
-
-                if [ "$restarted" = 1 ]; then
-                  mkdir -p "$(dirname "$state_file")"
-                  printf '%s\n' "$current_source" > "$state_file"
-                fi
-              fi
-            )
-            run restartDynamicIslandSketchybar
-          ''
-      );
+        restartDynamicIslandSketchybar = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (mkRestartActivation {
+          fnName = "restartDynamicIslandSketchybar";
+          stateFile = dynamicIslandConfigState;
+          token = dynamicIslandStateToken;
+          launchdLabel = dynamicIslandLaunchdLabel;
+        });
+      };
 
       inherit shellAliases;
     };
@@ -145,7 +233,7 @@ in
           ];
 
         config = {
-          source = ./config;
+          source = sketchybarConfigSource;
           recursive = true;
         };
       };
@@ -171,72 +259,11 @@ in
       "sketchybar/helpers/icon_map.lua".source =
         "${pkgs.sketchybar-app-font}/lib/sketchybar-app-font/icon_map.lua";
 
-      "sketchybar/helpers/wm_config.lua".text = ''
-        -- Window manager configuration for sketchybar
-        return {
-          use_aerospace = ${
-            if (config.khanelinix.programs.graphical.wms.aerospace.enable or false) then "true" else "false"
-          },
-          use_yabai = ${if yabaiEnabled then "true" else "false"},
-        }
-      '';
+      "sketchybar/helpers/wm_config.lua".text = wmConfigText;
 
-      "sketchybar/helpers/power_config.lua".text = ''
-        return {
-          use_closed_lid_awake = ${
-            if (osConfig.khanelinix.system.power.enable or false) then "true" else "false"
-          },
-          clamshell = "${lib.getExe pkgs.khanelinix.clamshell}",
-        }
-      '';
+      "sketchybar/helpers/power_config.lua".text = powerConfigText;
 
-      "sketchybar/helpers/colors.lua".text = lib.mkDefault (
-        let
-          colors = config.khanelinix.theme.active;
-          toLua = color: "0xff" + lib.removePrefix "#" color;
-        in
-        ''
-          local colors = {
-            base = ${toLua colors.background},
-            mantle = ${toLua colors.surface},
-            text = ${toLua colors.foreground},
-            subtext0 = ${toLua colors.muted},
-            surface0 = ${toLua colors.surfaceRaised},
-            surface1 = ${toLua colors.border},
-            overlay0 = ${toLua colors.subtle},
-            overlay1 = ${toLua colors.subtle},
-            bg2 = ${toLua colors.surface},
-            grey = ${toLua colors.muted},
-            white = ${toLua colors.foreground},
-            blue = ${toLua colors.accent},
-            cyan = ${toLua colors.secondary},
-            mauve = ${toLua colors.tertiary},
-            green = ${toLua colors.success},
-            yellow = ${toLua colors.warning},
-            peach = ${toLua colors.orange},
-            maroon = ${toLua colors.danger},
-            red = ${toLua colors.danger},
-            pink = ${toLua colors.pink},
-          }
-
-          local workspaceColors = {
-            ${toLua colors.accent},
-            ${toLua colors.secondary},
-            ${toLua colors.tertiary},
-            ${toLua colors.success},
-            ${toLua colors.warning},
-            ${toLua colors.orange},
-            ${toLua colors.danger},
-            ${toLua colors.pink},
-          }
-
-          function colors.getRandomCatColor()
-            return workspaceColors[math.random(#workspaceColors)]
-          end
-
-          return colors
-        ''
-      );
+      "sketchybar/helpers/colors.lua".text = lib.mkDefault colorsLuaText;
     };
 
   };
