@@ -211,7 +211,7 @@ in
         };
       };
 
-      opencode.tui.theme = lib.mkForce "tokyonight";
+      opencode.cli.theme.name = lib.mkForce "tokyonight";
 
       satty.settings = mkIf config.khanelinix.programs.graphical.addons.satty.enable {
         color-palette = {

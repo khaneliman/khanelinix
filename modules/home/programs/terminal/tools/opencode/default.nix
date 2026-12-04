@@ -44,7 +44,7 @@ in
   };
 
   config = mkIf cfg.enable {
-    xdg.configFile."opencode/tui.json".force = true;
+    xdg.configFile."opencode/cli.json".force = true;
 
     home.shellAliases = {
       opencode-coding = "opencode --model openai/gpt-6-luna";
@@ -119,8 +119,8 @@ in
         ];
       };
 
-      tui = {
-        theme = mkDefault "opencode";
+      cli = {
+        theme.name = mkDefault "opencode";
       };
 
       agents = aiTools.opencode.renderAgents;

@@ -510,7 +510,7 @@ in
               search_match = readableColors.pink;
             };
 
-            opencode.tui.theme = lib.mkForce opencodeThemeName;
+            opencode.cli.theme.name = lib.mkForce opencodeThemeName;
             tmux.plugins = [
               {
                 plugin = pkgs.tmuxPlugins.catppuccin;
