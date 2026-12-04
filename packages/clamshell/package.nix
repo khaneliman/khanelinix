@@ -32,15 +32,53 @@ writeShellApplication {
       printf '%s/%s.pid\n' "$lockDir" "$mode"
     }
 
+    modeLabel() {
+      case "$1" in
+        awake)
+          printf 'org.khanelinix.clamshell.awake\n'
+          ;;
+        clamshell)
+          printf 'org.khanelinix.clamshell.clamshell\n'
+          ;;
+        *)
+          echo "unknown mode: $1" >&2
+          exit 1
+          ;;
+      esac
+    }
+
     readPid() {
       mode="$1"
       /bin/cat "$(modePidFile "$mode")" 2>/dev/null || true
     }
 
-    isRunning() {
+    readServicePid() {
+      local label listOut
+      label="$(modeLabel "$1")"
+      listOut="$(/bin/launchctl list "$label" 2>/dev/null || true)"
+      printf '%s\n' "$listOut" | /usr/bin/sed -n 's/.*[" ]PID[" ] *= *\([0-9][0-9]*\).*/\1/p'
+    }
+
+    readActivePid() {
+      local mode pid
       mode="$1"
+      pid="$(readServicePid "$mode")"
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        printf '%s\n' "$pid"
+        return 0
+      fi
+
       pid="$(readPid "$mode")"
-      [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        printf '%s\n' "$pid"
+      fi
+      return 0
+    }
+
+    isRunning() {
+      local pid
+      pid="$(readActivePid "$1")"
+      [ -n "$pid" ]
     }
 
     isSleepDisabled() {
@@ -54,6 +92,19 @@ writeShellApplication {
       mode="$1"
       /bin/rm -f "$(modePidFile "$mode")"
       /bin/rmdir "$lockDir" 2>/dev/null || true
+    }
+
+    notifySketchybar() {
+      local candidate
+      for candidate in \
+        "$(command -v sketchybar 2>/dev/null || true)" \
+        "/etc/profiles/per-user/''${USER:-}/bin/sketchybar" \
+        "''${HOME:-}/.nix-profile/bin/sketchybar"; do
+        if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+          BAR_NAME=sketchybar "$candidate" --trigger power_mode_change >/dev/null 2>&1 || true
+          break
+        fi
+      done
     }
 
     startCaffeinate() {
@@ -114,14 +165,14 @@ writeShellApplication {
     printInfo() {
       if isRunning awake; then
         echo "awake caffeinate active"
-        echo "awake pid: $(readPid awake)"
+        echo "awake pid: $(readActivePid awake)"
       else
         echo "awake caffeinate inactive"
       fi
 
       if isRunning clamshell; then
         echo "clamshell caffeinate active"
-        echo "clamshell pid: $(readPid clamshell)"
+        echo "clamshell pid: $(readActivePid clamshell)"
       else
         echo "clamshell caffeinate inactive"
       fi
@@ -161,19 +212,39 @@ writeShellApplication {
     }
 
     startModeDetached() {
+      local mode label
       mode="$1"
-      ensureRuntimeDir
 
       if [ "$mode" = "clamshell" ]; then
         requirePmsetAccess
         enablePmsetSleepOverride
       fi
 
-      startCaffeinate "$mode"
-      pid="$!"
-      printf '%s\n' "$pid" > "$(modePidFile "$mode")"
+      label="$(modeLabel "$mode")"
+      /bin/launchctl remove "$label" >/dev/null 2>&1 || true
 
-      if ! kill -0 "$pid" 2>/dev/null; then
+      case "$mode" in
+        awake)
+          /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$caffeinateBin" -d -i -m
+          ;;
+        clamshell)
+          /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$caffeinateBin" -i -m -s
+          ;;
+        *)
+          echo "unknown mode: $mode" >&2
+          exit 1
+          ;;
+      esac
+
+      for _ in 1 2 3 4 5; do
+        if isRunning "$mode"; then
+          break
+        fi
+        /bin/sleep 0.1
+      done
+
+      if ! isRunning "$mode"; then
+        /bin/launchctl remove "$label" >/dev/null 2>&1 || true
         if [ "$mode" = "clamshell" ]; then
           restorePmsetSleepOverride || true
         fi
@@ -182,6 +253,7 @@ writeShellApplication {
         exit 1
       fi
 
+      notifySketchybar
       echo "enabled"
     }
 
@@ -201,6 +273,7 @@ writeShellApplication {
       startCaffeinate "$mode"
       pid="$!"
       printf '%s\n' "$pid" > "$(modePidFile "$mode")"
+      notifySketchybar
 
       cleanup() {
         disableMode "$mode" >/dev/null 2>&1 || true
@@ -211,10 +284,20 @@ writeShellApplication {
     }
 
     disableMode() {
+      local mode label servicePid
       mode="$1"
 
       if [ "$mode" = "clamshell" ]; then
         requirePmsetAccess
+      fi
+
+      label="$(modeLabel "$mode")"
+      servicePid="$(readServicePid "$mode")"
+      /bin/launchctl remove "$label" >/dev/null 2>&1 || true
+      if [ -n "$servicePid" ] && kill -0 "$servicePid" 2>/dev/null; then
+        if ! waitForExit "$servicePid"; then
+          kill -9 "$servicePid" 2>/dev/null || true
+        fi
       fi
 
       pidFile="$(modePidFile "$mode")"
@@ -234,6 +317,7 @@ writeShellApplication {
       fi
 
       removeRuntimeState "$mode"
+      notifySketchybar
       echo "normal sleep restored"
     }
 
