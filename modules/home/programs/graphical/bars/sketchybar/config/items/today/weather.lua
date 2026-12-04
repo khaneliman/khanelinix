@@ -49,7 +49,7 @@ weather.temp = Sbar.add("item", "weather.temp", {
 		width = settings.widths.weather_stack,
 	},
 	background = {
-		padding_left = settings.spacing.row_gap,
+		padding_left = settings.spacing.large,
 		padding_right = settings.offsets.weather_stack_overlap,
 	},
 	popup = {
@@ -58,7 +58,6 @@ weather.temp = Sbar.add("item", "weather.temp", {
 	},
 	update_freq = 900,
 	position = "right",
-	width = settings.widths.weather_stack,
 	y_offset = settings.offsets.stack_bottom_y,
 })
 

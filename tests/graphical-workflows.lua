@@ -608,10 +608,28 @@ delay_queue = nil
 
 objects = {}
 local calendar = dofile(bar .. "config/items/today/calendar.lua")
+assert(calendar.cal.options.icon.align == "right" and calendar.clock.options.icon.align == "right")
+assert(calendar.cal.options.width == settings.widths.date_label)
+assert(calendar.clock.options.width == nil)
+assert(calendar.clock.options.background.padding_right == -settings.widths.date_label)
 system_watcher.events.system_woke()
 calendar.cal.events.system_woke()
 calendar.clock.events.system_woke()
 assert(type(calendar.cal.last.icon) == "string" and calendar.cal.last.icon ~= "")
 assert(type(calendar.clock.last.icon) == "string" and calendar.clock.last.icon ~= "")
+
+package.loaded["helpers.utils"] = true
+dofile(bar .. "config/items/today/ical.lua")
+assert(objects.ical.options.width == nil and objects.ical.options.icon.width == nil)
+
+dofile(bar .. "config/items/today/weather.lua")
+assert(objects["weather.icon"].options.width == settings.widths.weather_stack)
+assert(objects["weather.temp"].options.width == nil)
+assert(objects["weather.temp"].options.background.padding_right == -settings.widths.weather_stack)
+
+dofile(bar .. "config/items/stats/network.lua")
+assert(objects["network.down"].options.width == settings.widths.network_stack)
+assert(objects["network.up"].options.width == nil)
+assert(objects["network.up"].options.background.padding_right == -settings.widths.network_stack)
 
 print("PASS Lua bracket, Wi-Fi field positions, GitHub popup UI/UX and cache invalidation")

@@ -6,8 +6,8 @@ local today = {}
 
 today.cal = Sbar.add("item", "date", {
 	icon = {
-		align = "left",
-		padding_left = settings.offsets.today_date_indent,
+		align = "right",
+		padding_left = settings.spacing.none,
 		padding_right = settings.spacing.none,
 		font = {
 			family = settings.font,
@@ -21,16 +21,20 @@ today.cal = Sbar.add("item", "date", {
 	label = {
 		drawing = false,
 	},
+	background = {
+		padding_left = settings.spacing.none,
+		padding_right = settings.spacing.none,
+	},
 	position = "right",
 	update_freq = 60,
-	width = settings.widths.stack_item,
+	width = settings.widths.date_label,
 	y_offset = settings.offsets.stack_top_y,
 })
 
 today.clock = Sbar.add("item", "clock", {
 	icon = {
-		align = "left",
-		padding_left = settings.offsets.today_time_indent,
+		align = "right",
+		padding_left = settings.spacing.none,
 		padding_right = settings.spacing.none,
 		font = {
 			family = settings.font,
@@ -45,7 +49,7 @@ today.clock = Sbar.add("item", "clock", {
 		drawing = false,
 	},
 	background = {
-		padding_left = settings.spacing.none,
+		padding_left = settings.spacing.compact,
 		padding_right = settings.offsets.clock_background_overlap,
 	},
 	popup = {

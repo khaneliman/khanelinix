@@ -82,7 +82,6 @@ network.up = Sbar.add("item", "network.up", {
 		width = settings.widths.network_icon,
 	},
 	position = "right",
-	width = settings.widths.network_stack,
 	y_offset = settings.offsets.network_up_y,
 })
 

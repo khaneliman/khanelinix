@@ -9,12 +9,11 @@ local refresh_in_flight = false
 
 local ical = Sbar.add("item", "ical", {
 	icon = {
-		align = "right",
+		align = "center",
 		color = colors.blue,
 		padding_left = settings.spacing.none,
 		padding_right = settings.spacing.none,
 		string = icons.ical,
-		width = settings.widths.stack_item,
 		font = {
 			family = settings.font,
 			style = "Bold",
@@ -25,7 +24,7 @@ local ical = Sbar.add("item", "ical", {
 		drawing = false,
 	},
 	background = {
-		padding_left = settings.spacing.compact,
+		padding_left = settings.spacing.large,
 		padding_right = settings.spacing.none,
 	},
 	popup = {
@@ -33,7 +32,6 @@ local ical = Sbar.add("item", "ical", {
 		height = settings.dimensions.popup_height,
 	},
 	position = "right",
-	width = settings.widths.stack_item,
 	y_offset = settings.offsets.stack_bottom_y,
 	update_freq = 900,
 })
