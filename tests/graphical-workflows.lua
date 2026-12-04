@@ -1034,6 +1034,35 @@ objects["skhd.exit"].events["mouse.clicked"]({ BUTTON = "left" })
 assert(exec_commands[#exec_commands]:find('skhd -k "escape"', 1, true))
 package.loaded["helpers.colors"] = orig_colors_mod
 
+objects = {}
+exec_commands = {}
+custom_exec_responder = function(command)
+	if command:find("artist of t", 1, true) then
+		return "Spotify|||playing|||Boards of Canada|||Roygbiv\n"
+	end
+	return ""
+end
+local media_item = dofile(bar .. "config/items/media.lua")
+assert(media_item.options.popup.align == "center")
+media_item.events.spotify_update({ SENDER = "spotify_update" })
+assert(media_item.options.label.string or media_item.last.label == "Boards of Canada: Roygbiv")
+assert_split_row_geometry(objects["media.header"])
+assert_split_row_geometry(objects["media.track"])
+assert_split_row_geometry(objects["media.artist"])
+assert_split_row_geometry(objects["media.playpause"])
+assert(objects["media.header"].options.label.string == "Spotify  ↗")
+assert(objects["media.track"].options.label.string == "Roygbiv")
+objects["media.track"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("Boards of Canada - Roygbiv", 1, true))
+media_item.events["mouse.clicked"]({ BUTTON = "right" })
+local saw_playpause = false
+for _, cmd in ipairs(exec_commands) do
+	if cmd:find('tell application "Spotify" to playpause', 1, true) then
+		saw_playpause = true
+	end
+end
+assert(saw_playpause, "right-clicking media item should toggle active player playpause")
+
 custom_exec_responder = nil
 Sbar.exec = orig_sbar_exec
 

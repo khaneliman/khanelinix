@@ -116,6 +116,13 @@ return {
 		shuffle = "􀊝",
 		-- repeat = "􀊞",
 	},
+	media = {
+		music = "􀑪",
+		play = "􀊄",
+		pause = "􀊆",
+		prev = "􀊎",
+		next = "􀊐",
+	},
 	yabai = {
 		stack = "􀏭",
 		fullscreen_zoom = "􀏜",
