@@ -25,6 +25,10 @@ let
     mkdir -p "$out/bin"
     ln -s ${lib.getExe finalSketchybar} "$out/bin/dynamic-island-sketchybar"
   '';
+  dynamicIslandClient = pkgs.runCommand "dynamic-island-sketchybar-cli" { } ''
+    mkdir -p "$out/bin"
+    ln -s ${lib.getExe pkgs.sketchybar} "$out/bin/dynamic-island-sketchybar"
+  '';
   dynamicIslandConfigSource = lib.cleanSourceWith {
     src = lib.cleanSource ./dynamic-island-sketchybar/.;
   };
@@ -215,6 +219,7 @@ in
             blueutil
             coreutils
             curl
+            dynamicIslandClient
             gh
             gh-notify
             gnugrep

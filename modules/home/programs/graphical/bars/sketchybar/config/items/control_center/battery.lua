@@ -13,6 +13,8 @@ local status_label = "Unknown"
 local remaining_label = "—"
 local source_label = "Battery"
 local refresh_in_flight = false
+local last_pushed_percent = nil
+local last_pushed_charging = nil
 
 local battery = Sbar.add("item", "battery", {
 	position = "right",
@@ -289,6 +291,18 @@ refresh_battery = function()
 
 		if percent ~= previous_percent then
 			logger.info("battery", "charge_changed", { previous = previous_percent, current = percent })
+		end
+
+		if parsed_percent ~= nil and (percent ~= last_pushed_percent or charging ~= last_pushed_charging) then
+			last_pushed_percent = percent
+			last_pushed_charging = charging
+			Sbar.exec(
+				string.format(
+					"dynamic-island-sketchybar --trigger battery_state_changed PERCENT=%d CHARGING=%d >/dev/null 2>&1 || true",
+					percent,
+					charging and 1 or 0
+				)
+			)
 		end
 
 		if percent <= 15 then

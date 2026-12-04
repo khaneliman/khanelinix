@@ -716,6 +716,14 @@ assert_split_row_geometry(objects["battery.status"])
 assert_split_row_geometry(objects["battery.remaining"])
 assert_split_row_geometry(objects["battery.source"])
 battery.events.routine()
+assert(
+	exec_commands[#exec_commands]:find(
+		"dynamic-island-sketchybar --trigger battery_state_changed PERCENT=42 CHARGING=0",
+		1,
+		true
+	),
+	"battery refresh should push state transitions to dynamic-island"
+)
 assert(objects["battery.header"].options.label.string == "42% · Batt  ↗")
 assert(objects["battery.status"].options.label.string == "Discharging")
 assert(objects["battery.remaining"].options.label.string == "1:15 left")

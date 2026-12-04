@@ -1114,6 +1114,15 @@ local function refresh_github()
 			local title = first.subject and first.subject.title or "New Notification"
 			logger.info("github", "notifications_changed", { count = count, repo = repo, title = title })
 			Sbar.trigger("github_notification", { COUNT = count, TITLE = title, REPO = repo })
+			Sbar.exec(
+				"dynamic-island-sketchybar --trigger github_notification COUNT="
+					.. SHELL_QUOTE(tostring(count))
+					.. " TITLE="
+					.. SHELL_QUOTE(title)
+					.. " REPO="
+					.. SHELL_QUOTE(repo)
+					.. " >/dev/null 2>&1 || true"
+			)
 		end
 
 		if current_signature == last_rendered_signature then

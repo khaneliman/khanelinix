@@ -1,11 +1,9 @@
 return function(ctx)
 	local lastBatteryState = nil
-	local inFlight = false
 
 	local maxExpandWidth = ctx.expandedHalfWidth("islands.power.maxExpandWidth", 160)
 	local expandHeight = ctx.asNumber(ctx.get("islands.power.expandHeight", "76"), 76)
 	local cornerRad = ctx.asNumber(ctx.get("islands.power.cornerRadius", "22"), 22)
-	local pollInterval = ctx.asNumber(ctx.get("islands.power.pollInterval", "300"), 300)
 
 	local textItem = ctx.Sbar.add("item", "island.power_text", {
 		position = "center",
@@ -18,10 +16,10 @@ return function(ctx)
 		width = ctx.layout.dimensions.emptyWidth,
 	})
 
+	ctx.Sbar.add("event", "battery_state_changed")
 	local listener = ctx.Sbar.add("item", "powerChangeListener", {
 		position = "center",
 		width = ctx.layout.dimensions.emptyWidth,
-		update_freq = pollInterval,
 	})
 
 	local function showIsland(text, textColor, duration)
@@ -80,53 +78,37 @@ return function(ctx)
 		showIsland(icon .. " " .. text, ctx.colorWhite, ctx.layout.animation.shortEventDuration)
 	end)
 
-	listener:subscribe("routine", function()
+	listener:subscribe("battery_state_changed", function(env)
 		if ctx.islandState.isSleeping then
 			return
 		end
-		if inFlight then
+
+		local current_percent = tonumber(env and env.PERCENT)
+		if current_percent == nil then
 			return
 		end
-		inFlight = true
+		local is_charging = env ~= nil and (env.CHARGING == "1" or env.CHARGING == "true" or env.CHARGING == true)
 
-		ctx.Sbar.exec("pmset -g batt", function(batt_info)
-			inFlight = false
-			local found, _, percent = string.find(batt_info, "(%d+)%%")
-			if found then
-				local current_percent = tonumber(percent)
-				if current_percent == nil then
-					return
-				end
-				local is_charging = string.find(batt_info, "AC Power")
-
-				-- If battery drops below 20% and we aren't charging
-				if current_percent <= 20 and not is_charging then
-					-- Only alert once when it drops into the low state, or every 5% drop
-					if lastBatteryState == nil or lastBatteryState > current_percent then
-						ctx.logger.warn("power", "low_battery", { percent = current_percent })
-						showIsland(
-							ctx.get("icons.power.lowBattery", "􀛨")
-								.. " Low Battery: "
-								.. tostring(current_percent)
-								.. "%",
-							ctx.get("colors.alertRed", 0xffff3333),
-							ctx.layout.animation.warningDuration
-						)
-						-- Update last known state, snap to nearest 5% step so we alert again if it keeps dropping
-						lastBatteryState = math.floor(current_percent / 5) * 5
-					end
-				else
-					-- Reset state when charged back up
-					if current_percent > 20 then
-						lastBatteryState = nil
-					end
-				end
+		-- If battery drops below 20% and we aren't charging
+		if current_percent <= 20 and not is_charging then
+			-- Only alert once when it drops into the low state, or every 5% drop
+			if lastBatteryState == nil or lastBatteryState > current_percent then
+				ctx.logger.warn("power", "low_battery", { percent = current_percent })
+				showIsland(
+					ctx.get("icons.power.lowBattery", "􀛨") .. " Low Battery: " .. tostring(current_percent) .. "%",
+					ctx.get("colors.alertRed", 0xffff3333),
+					ctx.layout.animation.warningDuration
+				)
+				-- Update last known state, snap to nearest 5% step so we alert again if it keeps dropping
+				lastBatteryState = math.floor(current_percent / 5) * 5
 			end
-		end)
+		elseif current_percent > 20 then
+			lastBatteryState = nil
+		end
 	end)
 
 	ctx.registry.powerTextItem = textItem
 	ctx.registry.powerListener = listener
-	ctx.subscribeItem("powerChangeListener", { "power_source_change", "routine" })
+	ctx.subscribeItem("powerChangeListener", { "power_source_change", "battery_state_changed" })
 	ctx.logDebug("[power][lua] module loaded")
 end
