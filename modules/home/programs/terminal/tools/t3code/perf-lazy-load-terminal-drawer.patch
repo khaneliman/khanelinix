@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/PersistentThreadTerminals.tsx b/apps/web/src/components/PersistentThreadTerminals.tsx
-index f389dbd4..881e0276 100644
+index e1cd285b..c6df8a6f 100644
 --- a/apps/web/src/components/PersistentThreadTerminals.tsx
 +++ b/apps/web/src/components/PersistentThreadTerminals.tsx
 @@ -9,7 +9,7 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -92,7 +92,7 @@ index f389dbd4..881e0276 100644
        </div>
      </div>
    );
-@@ -339,39 +344,43 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
+@@ -339,40 +344,44 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
    if (!project || !cwd) return null;
  
    return (
@@ -170,11 +170,12 @@ index f389dbd4..881e0276 100644
 +    </Suspense>
    );
  });
+ 
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index 690e796210..a4c3a60bf7 100644
+index 2247dfb1..cc0d883e 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
-@@ -436,6 +436,11 @@ export default defineConfig(({ command }) => {
+@@ -525,6 +525,11 @@ export default defineConfig(({ command, mode }) => {
              asset.originalFileNames.some((path) => /[/\\]pdfjs-dist[/\\]wasm[/\\]/.test(path))
                ? `assets/pdfjs-${pdfjsPkg.version}/[name][extname]`
                : "assets/[name]-[hash][extname]",
