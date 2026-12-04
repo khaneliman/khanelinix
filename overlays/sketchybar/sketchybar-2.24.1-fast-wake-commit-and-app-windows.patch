@@ -158,7 +158,7 @@ index 32da974..9ffc86c 100644
                struct app_window window = {.wid = wid, .sid = sid, .pid = pid};
                app_windows_add(windows, &window);
              }
-@@ -218,10 +258,126 @@ static void app_windows_update_space(struct app_windows* windows, uint64_t sid,
+@@ -218,10 +258,128 @@ static void app_windows_update_space(struct app_windows* windows, uint64_t sid,
    }
  
    CFRelease(space_list_ref);
@@ -188,7 +188,9 @@ index 32da974..9ffc86c 100644
  }
  
 +static void app_windows_flush_timer(CFRunLoopTimerRef timer, void* context) {
-+  if (g_bar_manager.sleeps || g_bar_manager.screen_sleeps) {
++  if (g_bar_manager.sleeps
++      || g_bar_manager.screen_sleeps
++      || display_active_display_count() == 0) {
 +    CFRunLoopTimerSetNextFireDate(timer,
 +                                  CFAbsoluteTimeGetCurrent()
 +                                  + APP_WINDOWS_SLEEP_RETRY);
@@ -363,12 +365,13 @@ index 32da974..9ffc86c 100644
  }
  
  void begin_receiving_space_window_events() {
-@@ -313,6 +459,6 @@ void begin_receiving_space_window_events() {
+@@ -313,6 +461,7 @@ void begin_receiving_space_window_events() {
      }
  
      g_space_window_events = true;
 -    update_all_spaces(&g_windows, true);
 +    update_all_spaces_internal(&g_windows, true, false);
++    app_windows_mark_all_dirty(false, true);
    }
  }
 diff --git a/src/bar.c b/src/bar.c
@@ -622,7 +625,7 @@ index ec602c4..18f2627 100644
          bar_manager->needs_ordering = true;
          bar_manager->bar_needs_update = true;
        }
-@@ -1024,18 +1026,125 @@ void bar_manager_display_added(struct bar_manager* bar_manager, uint32_t did) {
+@@ -1024,18 +1026,126 @@ void bar_manager_display_added(struct bar_manager* bar_manager, uint32_t did) {
    bar_manager_schedule_display_reconcile(bar_manager, DISPLAY_RECONCILE_DEBOUNCE_SEC);
  }
  
@@ -686,6 +689,7 @@ index ec602c4..18f2627 100644
 +    }
 +
 +    bar_manager_update_space_components(bar_manager, topology_changed);
++    forced_space_windows_event();
 +
 +    struct env_vars space_env;
 +    env_vars_init(&space_env);
@@ -912,15 +916,20 @@ index 8063cf3..5d85d10 100644
    popup->needs_ordering = true;
  }
  
-@@ -351,8 +353,11 @@ void popup_draw(struct popup* popup) {
+@@ -351,8 +353,16 @@ void popup_draw(struct popup* popup) {
    windows_freeze();
    if (!popup->window.id) popup_create_window(popup);
  
 -  if (!window_apply_frame(&popup->window, false) && !popup->host->needs_update)
 +  if (!window_apply_frame(&popup->window, false)
 +      && !popup->host->needs_update
-+      && !popup->window.needs_draw)
++      && !popup->window.needs_draw) {
++    if (popup->needs_ordering) {
++      popup_order_windows(popup);
++      popup->needs_ordering = false;
++    }
      return;
++  }
 +  popup->window.needs_draw = false;
  
    CGContextClearRect(popup->window.surface->context, popup->background.bounds);
