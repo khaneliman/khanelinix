@@ -33,6 +33,12 @@ return {
 		_10 = "􀊡",
 		_0 = "􀊣",
 	},
+	audio = {
+		headphones = "􀑈",
+		speaker = "􀊤",
+		mic = "􀊰",
+		mic_muted = "􀊱",
+	},
 	battery = {
 		non_charging = {
 			_100 = "󰁹",

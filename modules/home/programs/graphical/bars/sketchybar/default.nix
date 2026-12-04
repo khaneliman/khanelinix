@@ -228,6 +228,7 @@ in
             jq
             pkgs.khanelinix.clamshell
             pkgs.khanelinix.sketchyhelper
+            switchaudio-osx
             wttrbar
           ]
           ++ lib.optionals yabaiEnabled [

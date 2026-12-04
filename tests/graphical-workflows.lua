@@ -76,6 +76,12 @@ Sbar = {
 			bracket = name
 			return {}
 		end
+		if kind == "slider" then
+			local slider_options = select(1, ...)
+			if type(options) == "number" and type(slider_options) == "table" then
+				options = slider_options
+			end
+		end
 		if type(name) == "table" then
 			options = name
 			name = "anonymous." .. (#objects + 1)
@@ -102,6 +108,14 @@ Sbar = {
 	end,
 	remove = function(name)
 		remove_object(name)
+	end,
+	set = function(name, value)
+		if objects[name] then
+			objects[name]:set(value)
+		end
+	end,
+	animate = function(_, _, callback)
+		callback()
 	end,
 	exec = function(command, callback)
 		exec_commands[#exec_commands + 1] = command
@@ -869,6 +883,58 @@ assert(objects["network.down"].options.width == settings.widths.network_stack)
 assert(objects["network.up"].options.width == nil)
 assert(objects["network.up"].options.background.padding_right == -settings.widths.network_stack)
 assert_split_row_geometry(objects["network.header"])
+
+objects = {}
+exec_commands = {}
+custom_exec_responder = function(command)
+	if command:find("get volume settings", 1, true) then
+		return "output volume:35, input volume:65, alert volume:0, output muted:false\n"
+	elseif command:find("SwitchAudioSource -a", 1, true) then
+		return "out\t82\t1\tMacBook Pro Speakers\nout\t99\t0\tAirPods Pro\nin\t71\t1\tMacBook Pro Microphone\n"
+	end
+	return ""
+end
+local vol = dofile(bar .. "config/items/control_center/volume.lua")
+vol.icon.events["mouse.entered"]()
+assert_split_row_geometry(objects["volume.header"])
+assert_split_row_geometry(objects["volume.mute"])
+assert_split_row_geometry(objects["volume.inline"])
+assert(objects["volume.header"].options.label.string == "35% · Sound  ↗")
+local out_rows = collect_popup_items("volume.icon.out.")
+assert(#out_rows == 2)
+assert_split_row_geometry(out_rows[2])
+out_rows[2].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("SwitchAudioSource -a", 1, true))
+local saw_switch, saw_sync = false, false
+for _, cmd in ipairs(exec_commands) do
+	if cmd:find("SwitchAudioSource -i 99 -t output", 1, true) then
+		saw_switch = true
+	elseif cmd:find("get volume settings", 1, true) then
+		saw_sync = true
+	end
+end
+assert(saw_switch and saw_sync, "clicking inactive output device must switch device and resync volume")
+delay_queue = {}
+vol.icon.events["mouse.scrolled"]({ SCROLL_DELTA = 2 })
+assert(#delay_queue == 1)
+delay_queue[1].fn()
+delay_queue = nil
+assert(exec_commands[#exec_commands] == "osascript -e 'set volume output volume 43'")
+vol.icon.events["mouse.clicked"]({ BUTTON = "other" })
+assert(objects["volume.slider"].options.slider.width == settings.widths.volume_slider)
+custom_exec_responder = function(command)
+	if command:find("set mutedNow", 1, true) then
+		return "output volume:43, input volume:65, alert volume:0, output muted:true\n"
+	elseif command:find("get volume settings", 1, true) then
+		return "output volume:43, input volume:65, alert volume:0, output muted:true\n"
+	elseif command:find("SwitchAudioSource -a", 1, true) then
+		return "out\t82\t1\tMacBook Pro Speakers\nin\t71\t1\tMacBook Pro Microphone\n"
+	end
+	return ""
+end
+vol.icon.events["mouse.clicked"]({ BUTTON = "right" })
+assert(objects["volume.header"].options.label.string == "Muted · Sound  ↗")
+assert(objects["volume.mute"].options.label.string == "On")
 
 custom_exec_responder = nil
 Sbar.exec = orig_sbar_exec
