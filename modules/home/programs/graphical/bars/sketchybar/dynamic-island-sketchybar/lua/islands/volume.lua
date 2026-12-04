@@ -1,6 +1,7 @@
 return function(ctx)
+	local rootDir = ctx.dynamicIslandDir or ((os.getenv("HOME") or "") .. "/.config/dynamic-island-sketchybar")
 	---@type fun(ctx: table, options: table)
-	local meter = dofile(os.getenv("HOME") .. "/.config/dynamic-island-sketchybar/lua/islands/helpers/meter.lua")
+	local meter = dofile(rootDir .. "/lua/islands/helpers/meter.lua")
 
 	meter(ctx, {
 		name = "volume",

@@ -176,10 +176,20 @@ class Workflows(unittest.TestCase):
             "cfg.enabled.cpu_panic = TEST_CPU_ENABLED or false\n"
             "cfg.enabled.github = TEST_CPU_ENABLED or false\n"
             "cfg.enabled.music = TEST_MUSIC_ENABLED or false\n"
+            "cfg.enabled.volume = TEST_METER_ENABLED or false\n"
+            "cfg.enabled.brightness = TEST_METER_ENABLED or false\n"
             "cfg.islands.clipboard.maxPreviewLength = TEST_PREVIEW_LIMIT\n"
             "return cfg\n"
         )
-        for scenario in ["media", "stats", "helper", "clipboard", "cpu", "cpu_music"]:
+        for scenario in [
+            "media",
+            "stats",
+            "helper",
+            "clipboard",
+            "cpu",
+            "cpu_music",
+            "meter",
+        ]:
             with self.subTest(scenario=scenario):
                 subprocess.run(
                     [

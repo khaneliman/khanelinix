@@ -118,8 +118,6 @@ return {
 	enabled = {
 		music = true,
 		appswitch = true,
-		-- Notification island helper is not migrated to Lua-only runtime yet.
-		notification = false,
 		volume = true,
 		brightness = true,
 		wifi = true,
@@ -213,12 +211,6 @@ return {
 			maxExpandWidth = 190,
 			expandHeight = 95,
 			cornerRadius = 32,
-		},
-		notification = {
-			maxExpandWidth = 190,
-			expandHeight = 90,
-			cornerRadius = 42,
-			maxAllowedBody = 250,
 		},
 	},
 

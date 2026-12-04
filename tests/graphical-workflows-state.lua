@@ -227,6 +227,55 @@ elseif scenario == "cpu" or scenario == "cpu_music" then
 	now = 150
 	items.cpuPanicListener.callbacks.routine()
 	assert(not title.drawing and not detail.drawing)
+elseif scenario == "meter" then
+	TEST_METER_ENABLED = true
+	TEST_MUSIC_ENABLED = true
+	local island = bar .. "dynamic-island-sketchybar/"
+	local cfg = dofile(island .. "config.lua")
+	dofile(island .. "init.lua")
+	local function drain()
+		for _ = 1, 10 do
+			if #timers == 0 then
+				return
+			end
+			local queued = timers
+			timers = {}
+			for _, timer in ipairs(queued) do
+				timer[2]()
+			end
+		end
+		error("island timers did not settle")
+	end
+	local music = assert(items["island.music_title"])
+	items.musicListener.callbacks.spotify_update({ SENDER = "spotify_update" })
+	drain()
+	assert(music.drawing)
+	local musicHeight = barSettings.height
+
+	local volIcon = assert(items["island.volume_icon"])
+	local volBar = assert(items["island.volume_bar"])
+	items.volumeChangeListener.callbacks.volume_change({ INFO = "50" })
+	assert(volIcon.drawing and volBar.drawing)
+	assert(volBar.width > 0)
+	assert(not music.drawing, "volume meter must hide persistent music")
+
+	items.volumeChangeListener.callbacks.volume_change({ INFO = "0" })
+	assert(volIcon.drawing and volBar.drawing)
+	assert(volBar.width == 0)
+	assert(volIcon.icon.string == cfg.icons.volume.muted)
+
+	local brightIcon = assert(items["island.brightness_icon"])
+	local brightBar = assert(items["island.brightness_bar"])
+	items.brightnessChangeListener.callbacks.brightness_change({ INFO = "75" })
+	assert(not volIcon.drawing and not volBar.drawing, "brightness meter must clear volume meter")
+	assert(brightIcon.drawing and brightBar.drawing)
+	assert(brightBar.width > 0)
+	assert(not music.drawing, "brightness meter must keep persistent music hidden")
+
+	drain()
+	assert(not brightIcon.drawing and not brightBar.drawing)
+	assert(music.drawing, "persistent music must restore after meter sequence")
+	assert(barSettings.height == musicHeight, "collapse must not overwrite restored music geometry")
 elseif scenario == "clipboard" then
 	local island = bar .. "dynamic-island-sketchybar/"
 	local cfg = dofile(island .. "config.lua")

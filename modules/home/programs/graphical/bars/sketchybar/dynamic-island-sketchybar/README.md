@@ -98,6 +98,8 @@ The Lua logger buffers structured records and flushes them according to
 
 Loaded from `init.lua` when enabled:
 
+- `volume`: expands on `volume_change`.
+- `brightness`: expands on `brightness_change`.
 - `appswitch`: expands on `front_app_switched`.
 - `wifi`: expands on `wifi_change`.
 - `power`: expands on `power_source_change` and routine polling.
@@ -107,14 +109,11 @@ Loaded from `init.lua` when enabled:
 - `privacy`: shows camera and microphone privacy dots.
 - `github`: expands on `github_notification` from the main SketchyBar config.
 
-Present but not currently loaded:
-
-- `volume`: Lua module exists, but `init.lua` leaves it disabled until macOS OSD
-  handling is resolved.
-- `brightness`: Lua module exists, but `init.lua` leaves it disabled until macOS
-  OSD handling is resolved.
-- `notification`: config placeholder exists, but generic notifications are not
-  migrated into the Lua-only runtime.
+For `volume` and `brightness`, `skhd` intercepts `NX_SYSDEFINED` consumer media
+and brightness keys and invokes `sketchy_osd` so macOS Control Center's native
+HUD stays suppressed. External keyboards (including Kinesis Advantage360 Pro)
+emit standard consumer control keys, while built-in MacBook `F1`/`F2` brightness
+keys emit Apple vendor HID events when undocked unless remapped.
 
 ## CPU activity notices
 

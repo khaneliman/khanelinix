@@ -674,6 +674,7 @@ end
 baseCtx = {
 	Sbar = Sbar,
 	registry = islandRegistry,
+	dynamicIslandDir = dynamicIslandDir,
 	appendLog = appendLog,
 	logger = logger,
 	logDebug = logDebug,
@@ -716,21 +717,19 @@ baseCtx = {
 	islandState = islandState,
 	animateIsland = animateIsland,
 }
--- TODO: figure out disable macos OSD
--- if asBool(get("enabled.volume", true)) then
--- 	local mod = loadIslandModule("volume")
--- 	if mod ~= nil then
--- 		mod(baseCtx)
--- 	end
--- end
---
--- TODO: figure out disable macos OSD
--- if asBool(get("enabled.brightness", true)) then
--- 	local mod = loadIslandModule("brightness")
--- 	if mod ~= nil then
--- 		mod(baseCtx)
--- 	end
--- end
+if asBool(get("enabled.volume", true)) then
+	local mod = loadIslandModule("volume")
+	if mod ~= nil then
+		mod(baseCtx)
+	end
+end
+
+if asBool(get("enabled.brightness", true)) then
+	local mod = loadIslandModule("brightness")
+	if mod ~= nil then
+		mod(baseCtx)
+	end
+end
 
 if asBool(get("enabled.appswitch", true)) then
 	local mod = loadIslandModule("appswitch")
@@ -786,8 +785,4 @@ if asBool(get("enabled.github", true)) then
 	if mod ~= nil then
 		mod(baseCtx)
 	end
-end
-
-if asBool(get("enabled.notification", true)) then
-	logInfo("[notification][lua] not migrated yet; currently disabled in lua-only runtime")
 end
