@@ -404,13 +404,21 @@ local function step_volume(env)
 		end
 		local target = pending_volume
 		pending_volume = nil
-		Sbar.exec("osascript -e 'set volume output volume " .. tostring(target) .. "'")
+		Sbar.exec("osascript -e 'set volume output volume " .. tostring(target) .. " without output muted'")
 	end)
 end
 
 volume.slider:subscribe("mouse.clicked", function(env)
-	logger.debug("volume", "slider_set", { percentage = tostring(env.PERCENTAGE) })
-	Sbar.exec("osascript -e 'set volume output volume " .. env["PERCENTAGE"] .. "'")
+	local pct = tonumber(env and env.PERCENTAGE)
+	if pct == nil then
+		return
+	end
+	current_volume = math.max(0, math.min(100, math.floor(pct + 0.5)))
+	is_muted = false
+	apply_bar_icon()
+	sync_popup_summary()
+	logger.debug("volume", "slider_set", { percentage = tostring(current_volume) })
+	Sbar.exec("osascript -e 'set volume output volume " .. tostring(current_volume) .. " without output muted'")
 end)
 
 volume.slider:subscribe("volume_change", function(env)
@@ -420,8 +428,14 @@ volume.slider:subscribe("volume_change", function(env)
 		return
 	end
 
-	current_volume = new_volume
 	pending_volume = nil
+	if new_volume == 0 then
+		sync_volume_settings(false)
+		return
+	end
+
+	current_volume = new_volume
+	is_muted = false
 	volume.slider:set({ slider = { percentage = new_volume } })
 	apply_bar_icon()
 	sync_popup_summary()

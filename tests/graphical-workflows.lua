@@ -923,7 +923,7 @@ vol.icon.events["mouse.scrolled"]({ SCROLL_DELTA = 2 })
 assert(#delay_queue == 1)
 delay_queue[1].fn()
 delay_queue = nil
-assert(exec_commands[#exec_commands] == "osascript -e 'set volume output volume 43'")
+assert(exec_commands[#exec_commands] == "osascript -e 'set volume output volume 43 without output muted'")
 vol.icon.events["mouse.exited.global"]()
 local opened_before_other = popup_opened
 vol.icon.events["mouse.clicked"]({ BUTTON = "left" })
@@ -947,6 +947,38 @@ assert(objects["volume.icon"].options.icon.drawing == false, "muted volume must 
 assert(objects["volume.icon"].options.label.string == icons.volume._0)
 assert(objects["volume.header"].options.label.string == "Muted · Sound  ↗")
 assert(objects["volume.mute"].options.label.string == "On")
+local volume_colors = package.loaded["helpers.colors"]
+vol.slider.events.volume_change({ INFO = "19" })
+assert(
+	objects["volume.icon"].options.label.color == volume_colors.text,
+	"non-zero volume_change must clear muted color"
+)
+assert(objects["volume.icon"].options.icon.drawing == true)
+assert(objects["volume.header"].options.label.string == "19% · Sound  ↗")
+assert(objects["volume.mute"].options.label.string == "Off")
+custom_exec_responder = function(command)
+	if command:find("get volume settings", 1, true) then
+		return "output volume:19, input volume:65, alert volume:0, output muted:true\n"
+	elseif command:find("SwitchAudioSource -a", 1, true) then
+		return "out\t82\t1\tMacBook Pro Speakers\nin\t71\t1\tMacBook Pro Microphone\n"
+	end
+	return ""
+end
+vol.slider.events.volume_change({ INFO = "0" })
+assert(
+	objects["volume.icon"].options.label.color == volume_colors.red,
+	"zero volume_change while muted must keep muted color"
+)
+assert(objects["volume.icon"].options.icon.drawing == false)
+assert(objects["volume.slider"].options.slider.percentage == 19)
+assert(objects["volume.header"].options.label.string == "Muted · Sound  ↗")
+assert(objects["volume.mute"].options.label.string == "On")
+vol.slider.events["mouse.clicked"]({ PERCENTAGE = "28" })
+assert(
+	objects["volume.icon"].options.label.color == volume_colors.text,
+	"clicking volume slider must clear muted color"
+)
+assert(exec_commands[#exec_commands] == "osascript -e 'set volume output volume 28 without output muted'")
 
 objects = {}
 exec_commands = {}
