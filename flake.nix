@@ -82,7 +82,6 @@
       url = "github:khaneliman/khanelivim";
       inputs = {
         nixpkgs.follows = "nixpkgs-unstable";
-        nixpkgs-master.follows = "nixpkgs-master";
         flake-parts.follows = "flake-parts";
         neovim-nightly-overlay.inputs.flake-parts.follows = "flake-parts";
       };
@@ -118,7 +117,6 @@
       inputs = {
         nixpkgs.follows = "nixpkgs";
         nix-darwin.follows = "nix-darwin";
-        treefmt-nix.follows = "llm-agents/treefmt-nix";
       };
     };
     plasma-manager = {
