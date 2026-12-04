@@ -99,6 +99,11 @@ let
         return workspaceColors[math.random(#workspaceColors)]
       end
 
+      function colors.getWorkspaceColor(index)
+        local n = tonumber(index) or 1
+        return workspaceColors[((math.max(1, math.floor(n)) - 1) % #workspaceColors) + 1]
+      end
+
       return colors
     '';
   sketchybarStateToken = builtins.hashString "sha256" "${finalSketchybar}|${sketchybarConfigSource}|${wmConfigText}|${powerConfigText}|${colorsLuaText}";

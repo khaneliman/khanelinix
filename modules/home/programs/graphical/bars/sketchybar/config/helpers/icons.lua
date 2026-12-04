@@ -93,6 +93,7 @@ return {
 	},
 	brew = "􀐛",
 	nix = "",
+	keyboard = "􀇳",
 	wifi = "􀙇",
 	wifi_off = "􀙈",
 	wifi_host = "􀟛",

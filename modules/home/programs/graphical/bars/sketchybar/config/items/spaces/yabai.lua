@@ -7,6 +7,7 @@ local spaces_utils = require("items.spaces.utils")
 local logger = require("helpers.logger")
 
 local spaces = {}
+local selected_spaces = {}
 
 for i = 1, 10, 1 do
 	local config = spaces_utils.get_space_item_config(tostring(i), false)
@@ -31,7 +32,9 @@ for i = 1, 10, 1 do
 
 	-- Event handlers
 	space:subscribe("space_change", function(env)
-		local color = env.SELECTED == "true" and colors.white or colors.surface1
+		local is_selected = env.SELECTED == "true" or env.SELECTED == true
+		selected_spaces[i] = is_selected
+		local color = is_selected and colors.white or colors.surface1
 		space:set({
 			icon = { highlight = env.SELECTED },
 			label = { highlight = env.SELECTED },
@@ -40,17 +43,29 @@ for i = 1, 10, 1 do
 	end)
 
 	space:subscribe("mouse.clicked", function(env)
+		local sid = env.SID or tostring(i)
 		if env.BUTTON == "other" then
 			space_popup:set({
 				background = {
-					image = "space." .. env.SID,
+					image = "space." .. tostring(sid),
 				},
 			})
 			space:set({ popup = { drawing = "toggle" } })
 		elseif env.BUTTON == "right" then
-			Sbar.exec("yabai -m space --destroy " .. env.SID)
+			Sbar.exec("yabai -m query --spaces --space " .. tostring(sid), function(info)
+				if type(info) == "table" and type(info.windows) == "table" and #info.windows == 0 then
+					Sbar.exec("yabai -m space --destroy " .. tostring(sid))
+					return
+				end
+				logger.info("spaces", "space_destroy_blocked_non_empty", { space = tostring(sid) })
+				space:set({ background = { border_color = colors.red } })
+				DELAY(0.6, function()
+					local border = selected_spaces[i] and colors.white or colors.surface1
+					space:set({ background = { border_color = border } })
+				end)
+			end)
 		else
-			Sbar.exec("yabai -m space --focus " .. env.SID)
+			Sbar.exec("yabai -m space --focus " .. tostring(sid))
 		end
 	end)
 

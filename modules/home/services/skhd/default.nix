@@ -69,9 +69,9 @@ in
         # hyper (cmd + shift + alt + ctrl)
         # meh (shift + alt + ctrl)
         # Modes
-        :: default : ${sketchybar} -m --set skhd icon="N" icon.color="0xff8aadf4" drawing=off
-        :: window : ${sketchybar} -m --set skhd icon="W" icon.color="0xffa6da95" drawing=on
-        :: scripts : ${sketchybar} -m --set skhd icon="S" icon.color="0xffed8796" drawing=on
+        :: default : ${sketchybar} -m --set skhd icon="N" icon.color="0xff8aadf4" drawing=off; ${sketchybar} --trigger skhd_mode_change MODE=default
+        :: window : ${sketchybar} -m --set skhd icon="W" icon.color="0xffa6da95" drawing=on; ${sketchybar} --trigger skhd_mode_change MODE=window
+        :: scripts : ${sketchybar} -m --set skhd icon="S" icon.color="0xffed8796" drawing=on; ${sketchybar} --trigger skhd_mode_change MODE=scripts
 
         # Mode Shortcuts
         # Ctrl+Escape enters window mode, then toggles between window and scripts.

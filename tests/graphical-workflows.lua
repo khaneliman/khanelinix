@@ -936,6 +936,104 @@ vol.icon.events["mouse.clicked"]({ BUTTON = "right" })
 assert(objects["volume.header"].options.label.string == "Muted · Sound  ↗")
 assert(objects["volume.mute"].options.label.string == "On")
 
+objects = {}
+exec_commands = {}
+local orig_colors_mod = package.loaded["helpers.colors"]
+local theme_colors = {}
+for k, v in pairs(orig_colors_mod) do
+	theme_colors[k] = v
+end
+local palette = { 0xff7aa2f7, 0xff7dcfff, 0xff9ece6a, 0xffe0af68 }
+theme_colors.getWorkspaceColor = function(index)
+	local n = tonumber(index) or 1
+	return palette[((math.max(1, math.floor(n)) - 1) % #palette) + 1]
+end
+theme_colors.getRandomCatColor = function()
+	return 0xffff00ff
+end
+package.loaded["helpers.colors"] = theme_colors
+local spaces_utils = dofile(bar .. "config/items/spaces/utils.lua")
+local space_cfg = spaces_utils.get_space_item_config("2", false)
+assert(space_cfg.icon.highlight_color == palette[2])
+assert(space_cfg.label.highlight_color == palette[2], "space icon and label must share deterministic color")
+
+objects = {}
+exec_commands = {}
+package.loaded["helpers.wm_config"] = { use_yabai = true, use_aerospace = false }
+package.loaded["helpers.icon_map"] = { Default = ":default:", Kitty = ":kitty:", WezTerm = ":wezterm:" }
+package.loaded["helpers.app_icons"] = nil
+package.loaded["items.spaces.utils"] = nil
+custom_exec_responder = function(command)
+	if command:find("query --spaces --space 2", 1, true) then
+		return { index = 2, type = "bsp", windows = { 101 } }
+	elseif command:find("query --spaces --space 3", 1, true) then
+		return { index = 3, type = "bsp", windows = {} }
+	end
+	return {}
+end
+delay_queue = {}
+dofile(bar .. "config/items/spaces/yabai.lua")
+local spaces_by_id = {}
+for _, obj in ipairs(objects) do
+	if obj.options and obj.options.associated_space then
+		spaces_by_id[obj.options.associated_space] = obj
+	end
+end
+local space2 = assert(spaces_by_id[2])
+local space3 = assert(spaces_by_id[3])
+local before_destroy = #exec_commands
+space2.events["mouse.clicked"]({ BUTTON = "right", SID = "2" })
+for _, cmd in ipairs(exec_commands) do
+	assert(not cmd:find("space --destroy 2", 1, true), "non-empty space must not be destroyed")
+end
+assert(#delay_queue == 1)
+delay_queue[1].fn()
+delay_queue = nil
+space3.events["mouse.clicked"]({ BUTTON = "right", SID = "3" })
+assert(exec_commands[#exec_commands] == "yabai -m space --destroy 3")
+assert(#exec_commands > before_destroy)
+
+objects = {}
+exec_commands = {}
+custom_exec_responder = function(command)
+	if command:find("query --windows --window", 1, true) then
+		return { app = "Kitty", ["is-floating"] = false }
+	elseif command:find("query --spaces --space", 1, true) then
+		return { type = "bsp" }
+	end
+	return ""
+end
+local front_mod = dofile(bar .. "config/items/front_app.lua")
+assert(front_mod.front_app.options.icon.string == ":kitty:")
+assert(front_mod.front_app.options.label.string == "Kitty")
+assert(front_mod.yabai.options.popup.align == "left")
+assert_split_row_geometry(objects["yabai.header"])
+assert_split_row_geometry(objects["yabai.bsp"])
+delay_queue = {}
+front_mod.yabai.events["mouse.clicked"]({ BUTTON = "right" })
+delay_queue = nil
+local saw_stack_layout = false
+for _, cmd in ipairs(exec_commands) do
+	if cmd:find("space --layout stack", 1, true) then
+		saw_stack_layout = true
+	end
+end
+assert(saw_stack_layout, "right-clicking yabai should cycle space layout to stack")
+
+objects = {}
+exec_commands = {}
+local skhd_item = dofile(bar .. "config/items/skhd.lua")
+assert(skhd_item.options.popup.align == "left")
+assert_split_row_geometry(objects["skhd.header"])
+assert_split_row_geometry(objects["skhd.esc"])
+assert_split_row_geometry(objects["skhd.exit"])
+skhd_item.events.skhd_mode_change({ MODE = "window" })
+assert(skhd_item.options.icon.string == "W")
+assert(objects["skhd.header"].options.label.string == "Window")
+objects["skhd.exit"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find('skhd -k "escape"', 1, true))
+package.loaded["helpers.colors"] = orig_colors_mod
+
 custom_exec_responder = nil
 Sbar.exec = orig_sbar_exec
 

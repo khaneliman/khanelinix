@@ -53,13 +53,16 @@ return {
 		return icon_line
 	end,
 	get_space_item_config = function(icon_string, is_basic)
+		local accent = (type(colors.getWorkspaceColor) == "function" and colors.getWorkspaceColor(icon_string))
+			or (type(colors.getRandomCatColor) == "function" and colors.getRandomCatColor())
+			or colors.blue
 		local config = {
 			icon = {
 				string = icon_string,
 				padding_left = settings.spacing.medium,
 				padding_right = settings.spacing.medium,
 				color = colors.subtext0,
-				highlight_color = colors.getRandomCatColor(),
+				highlight_color = accent,
 				font = {
 					family = settings.font,
 					style = "Bold",
@@ -74,7 +77,7 @@ return {
 				padding_left = settings.spacing.tight,
 				padding_right = settings.spacing.medium,
 				color = colors.subtext0,
-				highlight_color = colors.getRandomCatColor(),
+				highlight_color = accent,
 				font = "sketchybar-app-font:Regular:15.0",
 				y_offset = settings.offsets.space_label_y,
 				background = {
