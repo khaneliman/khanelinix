@@ -36,20 +36,21 @@ local cpu = Sbar.add("item", "cpu", {
 	position = "right",
 	popup = {
 		align = "right",
-		height = settings.dimensions.popup_height,
+		height = settings.spacing.none,
 	},
 })
 
 local helper_command = "killall sketchy_cpu_load >/dev/null 2>&1; sketchy_cpu_load cpu_update 2.0"
 local stop_helper_command = "killall sketchy_cpu_load >/dev/null 2>&1"
-local popupVisible = false
 local isActive = true
 local process_monitor = require("items.stats.process_monitor")
 
 local monitor = process_monitor(
-	cpu.name,
-	settings.widths.popup_process,
-	" PID    CPU  MEM  PROC",
+	cpu,
+	296,
+	"CPU",
+	icons.stats.cpu,
+	"  PID    CPU  MEM  PROC",
 	colors.blue,
 	[[
 		ps -Arcwwwxo pid=,%cpu=,%mem=,comm= | sort -k2 -nr | awk 'NR <= 5 {
@@ -58,7 +59,7 @@ local monitor = process_monitor(
 				if (length(cmd) > 16) {
 					cmd = substr(cmd, 1, 16)
 				}
-				printf "%5s  %4.1f %4.1f  %s\n", $1, $2, $3, cmd
+				printf " %5s  %4.1f %4.1f  %s\n", $1, $2, $3, cmd
 			}'
 	]],
 	function(row_string)
@@ -100,38 +101,19 @@ cpu:subscribe("cpu_update", function(env)
 		end
 	end
 
+	local pct = env.total_load .. "%"
 	cpu:set({
 		label = {
-			string = env.total_load .. "%",
+			string = pct,
 			color = color,
 		},
 	})
+	monitor.set_summary(pct, color == colors.text and colors.subtext0 or color)
 	logger.debug("cpu", "load_updated", { load = load, color = tostring(color) })
 
-	if popupVisible then
+	if monitor.is_open() then
 		monitor.update()
 	end
-end)
-
-cpu:subscribe("mouse.clicked", function()
-	logger.debug("cpu", "open_activity_monitor", {})
-	Sbar.exec("open -a 'Activity Monitor'")
-end)
-
-cpu:subscribe("mouse.entered", function()
-	popupVisible = true
-	monitor.update()
-	cpu:set({ popup = { drawing = true } })
-	logger.debug("cpu", "popup_opened", {})
-end)
-
-cpu:subscribe({
-	"mouse.exited",
-	"mouse.exited.global",
-}, function()
-	popupVisible = false
-	cpu:set({ popup = { drawing = false } })
-	logger.debug("cpu", "popup_closed", {})
 end)
 
 function cpu.activate()
@@ -149,8 +131,7 @@ function cpu.deactivate()
 	end
 
 	isActive = false
-	popupVisible = false
-	cpu:set({ popup = { drawing = false } })
+	monitor.close()
 	stop_helper()
 end
 

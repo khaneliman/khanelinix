@@ -34,20 +34,21 @@ local memory = Sbar.add("item", "memory", {
 	},
 	popup = {
 		align = "right",
-		height = settings.dimensions.popup_height,
+		height = settings.spacing.none,
 	},
 	update_freq = 60,
 	position = "right",
 })
 
-local popupVisible = false
 local isActive = true
 local process_monitor = require("items.stats.process_monitor")
 
 local monitor = process_monitor(
-	memory.name,
-	settings.widths.popup_process,
-	" PID    MEM  CPU  PROC",
+	memory,
+	296,
+	"Memory",
+	icons.stats.memory,
+	"  PID    MEM  CPU  PROC",
 	colors.green,
 	[[
 		ps -Arcwwwxo pid=,%mem=,%cpu=,comm= | sort -k2 -nr | awk 'NR <= 5 {
@@ -56,7 +57,7 @@ local monitor = process_monitor(
 				if (length(cmd) > 16) {
 					cmd = substr(cmd, 1, 16)
 				}
-				printf "%5s  %4.1f %4.1f  %s\n", $1, $2, $3, cmd
+				printf " %5s  %4.1f %4.1f  %s\n", $1, $2, $3, cmd
 			}'
 	]],
 	function(row_string)
@@ -79,11 +80,13 @@ local function refresh_memory()
 				logger.warn("memory", "empty_usage", {})
 				return
 			end
-			memory:set({ label = memoryUsage .. "%" })
+			local pct = memoryUsage .. "%"
+			memory:set({ label = pct })
+			monitor.set_summary(pct, colors.subtext0)
 		end
 	)
 
-	if popupVisible then
+	if monitor.is_open() then
 		monitor.update()
 	end
 end
@@ -93,27 +96,6 @@ memory:subscribe({
 	"forced",
 	"system_woke_debounced",
 }, refresh_memory)
-
-memory:subscribe("mouse.clicked", function()
-	logger.debug("memory", "open_activity_monitor", {})
-	Sbar.exec("open -a 'Activity Monitor'")
-end)
-
-memory:subscribe("mouse.entered", function()
-	popupVisible = true
-	monitor.update()
-	memory:set({ popup = { drawing = true } })
-	logger.debug("memory", "popup_opened", {})
-end)
-
-memory:subscribe({
-	"mouse.exited",
-	"mouse.exited.global",
-}, function()
-	popupVisible = false
-	memory:set({ popup = { drawing = false } })
-	logger.debug("memory", "popup_closed", {})
-end)
 
 function memory.activate()
 	if isActive then
@@ -130,8 +112,7 @@ function memory.deactivate()
 	end
 
 	isActive = false
-	popupVisible = false
-	memory:set({ popup = { drawing = false } })
+	monitor.close()
 end
 
 return memory

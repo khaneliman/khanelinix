@@ -4,6 +4,12 @@ local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local icons = require("helpers.icons")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
+
+local popup_width = 280
+local current_op = nil
+local current_runtime = ""
+local current_scope = ""
 
 local nix = Sbar.add("item", "nix", {
 	position = "right",
@@ -32,35 +38,81 @@ local nix = Sbar.add("item", "nix", {
 		y_offset = settings.offsets.nix_icon_y,
 	},
 	popup = {
-		align = "center",
-		height = settings.dimensions.item_height,
+		align = "right",
+		height = settings.spacing.none,
 	},
 	update_freq = 300,
 	drawing = false,
 })
 
-local nix_details = Sbar.add("item", "nix.details", {
-	position = "popup." .. nix.name,
-	label = {
-		font = {
-			family = settings.font,
-			size = settings.font_sizes.stats_label,
-			style = "Heavy",
-			features = settings.numeric_font_features,
-			typographical_width = true,
-		},
-		color = colors.text,
-	},
-	background = {
-		padding_left = settings.spacing.popup,
-		padding_right = settings.spacing.popup,
-	},
-	icon = {
-		drawing = false,
-	},
+local controller = popup.new(nix, {
+	on_right_click = function()
+		Sbar.trigger("nix_update")
+	end,
 })
 
-SETUP_POPUP_HOVER(nix)
+local nix_header = controller:add_header("nix.header", popup_width, {
+	icon = icons.clock,
+	icon_color = colors.blue,
+	title = "Nix Store",
+	summary = "Idle",
+	icon_ratio = 0.56,
+	on_click = function()
+		Sbar.trigger("nix_update")
+	end,
+	on_right_click = function()
+		Sbar.trigger("nix_update")
+	end,
+})
+
+controller:add_separator("nix.rule", popup_width)
+
+local nix_details = controller:add_kv_row("nix.details", popup_width, {
+	key = "Elapsed",
+	value = "—",
+	left_width = 120,
+})
+
+nix_details:subscribe("mouse.clicked", function()
+	local restore_text = current_runtime ~= "" and current_runtime or "—"
+	popup.copy_with_feedback(nix_details, function()
+		if not current_op then
+			return ""
+		end
+		return string.format("Nix %s running %s (%s)", current_op, current_runtime, current_scope)
+	end, function()
+		nix_details:set({
+			label = {
+				string = restore_text,
+				color = colors.text,
+			},
+		})
+	end)
+end)
+
+local nix_stop = controller:add_item_row("nix.stop", popup_width, {
+	icon = icons.power_sf,
+	icon_color = colors.red,
+	label = "Stop active job…",
+	label_color = colors.red,
+})
+
+nix_stop:subscribe("mouse.clicked", function()
+	logger.debug("nix", "manual_kill_requested", { op = tostring(current_op) })
+	if current_op == "Optimize" then
+		Sbar.exec(
+			'osascript -e \'do shell script "pkill -f \\"nix-store --optimise\\"; pkill -f \\"fast-nix-optimise\\"" with administrator privileges\''
+		)
+	else
+		Sbar.exec(
+			'osascript -e \'do shell script "pkill -f \\"fast-nix-gc\\"; pkill -f \\"nix-collect-garbage\\"; pkill -f \\"nix store gc\\"; pkill -f \\"nh clean user\\"" with administrator privileges\''
+		)
+	end
+	controller:close()
+	Sbar.trigger("nix_update")
+end)
+
+controller:add_width_floor("nix.width_floor", popup_width)
 
 local refresh_in_flight = false
 
@@ -119,8 +171,11 @@ nix:subscribe({ "forced", "system_woke_debounced", "routine", "nix_update" }, fu
 		refresh_in_flight = false
 		if IS_EMPTY(result) then
 			logger.debug("nix", "no_active_jobs", {})
+			current_op = nil
+			current_runtime = ""
+			current_scope = ""
 			nix:set({ drawing = false })
-			nix:set({ popup = { drawing = false } })
+			controller:close()
 			return
 		end
 
@@ -129,40 +184,38 @@ nix:subscribe({ "forced", "system_woke_debounced", "routine", "nix_update" }, fu
 			local op_type, runtime, scope = result:match("([^|]+)|([^|]+)|([^|]+)")
 			if op_type and runtime and scope then
 				local icon_color = op_type == "Optimize" and colors.yellow or colors.red
+				current_op = op_type
+				current_runtime = runtime
+				current_scope = scope
 
 				nix:set({
 					drawing = true,
 					label = op_type,
 					icon = { color = icon_color },
 				})
+				nix_header:set({
+					icon = {
+						color = icon_color,
+					},
+					label = {
+						string = op_type .. " · " .. scope,
+						color = icon_color,
+					},
+				})
 				nix_details:set({
-					label = "Runtime: " .. runtime .. " (" .. scope .. ")",
+					label = {
+						string = runtime,
+						color = colors.text,
+					},
 				})
 				logger.info("nix", "job_active", { type = op_type, runtime = runtime, scope = scope })
 			else
 				logger.warn("nix", "parse_failed", { payload = result })
 				nix:set({ drawing = false })
-				nix:set({ popup = { drawing = false } })
+				controller:close()
 			end
 		end
 	end)
-end)
-
-nix:subscribe("mouse.clicked", function(env)
-	logger.debug("nix", "manual_kill_requested", { button = env.BUTTON })
-	if env.BUTTON == "right" then
-		-- Right click kills active store optimisation jobs
-		Sbar.exec(
-			'osascript -e \'do shell script "pkill -f \\"nix-store --optimise\\"; pkill -f \\"fast-nix-optimise\\"" with administrator privileges\''
-		)
-		Sbar.trigger("nix_update")
-	else
-		-- Left click kills active garbage-collection jobs
-		Sbar.exec(
-			'osascript -e \'do shell script "pkill -f \\"fast-nix-gc\\"; pkill -f \\"nix-collect-garbage\\"; pkill -f \\"nix store gc\\"; pkill -f \\"nh clean user\\"" with administrator privileges\''
-		)
-		Sbar.trigger("nix_update")
-	end
 end)
 
 return nix

@@ -8,10 +8,14 @@ local payload
 local barSettings = {}
 local function noop(...) end
 Sbar = {
-	add = function(_, name, options)
+	add = function(kind, name, options)
+		if kind == "event" or kind == "bracket" then
+			return {}
+		end
 		if type(name) == "table" then
 			options, name = name, "anonymous"
 		end
+		options = options or {}
 		local item = { name = name, drawing = options.drawing ~= false, callbacks = {}, label = options.label }
 		function item:set(values)
 			for key, value in pairs(values) do
@@ -76,6 +80,14 @@ Sbar = {
 	end,
 	default = noop,
 	set_bar_name = noop,
+	remove = function(name)
+		items[name] = nil
+	end,
+	set = function(name, values)
+		if items[name] then
+			items[name]:set(values)
+		end
+	end,
 }
 require("helpers.logger").set_level("off")
 require("helpers.utils")

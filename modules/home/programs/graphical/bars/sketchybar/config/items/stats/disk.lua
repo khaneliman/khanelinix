@@ -32,20 +32,21 @@ local disk = Sbar.add("item", "disk", {
 	},
 	popup = {
 		align = "right",
-		height = settings.dimensions.popup_height,
+		height = settings.spacing.none,
 	},
 	update_freq = 60,
 	position = "right",
 })
 
-local popupVisible = false
 local isActive = true
 local process_monitor = require("items.stats.process_monitor")
 
 local monitor = process_monitor(
-	disk.name,
-	settings.widths.popup_process_wide,
-	" PID   PGINS   FLTS  PROC",
+	disk,
+	312,
+	"Disk I/O",
+	icons.stats.disk_sf,
+	"  PID   PGINS   FLTS  PROC",
 	colors.blue,
 	[=[
 		top -l 1 -o pageins -stats pid,command,pageins,faults,mem | awk '
@@ -58,7 +59,7 @@ local monitor = process_monitor(
 				if (length(cmd) > 16) {
 					cmd = substr(cmd, 1, 16)
 				}
-				printf "%5s  %6s  %5s  %s\n", $1, $3, $4, cmd
+				printf " %5s  %6s  %5s  %s\n", $1, $3, $4, cmd
 				count++
 			}
 		'
@@ -82,9 +83,10 @@ local function refresh_disk()
 			return
 		end
 		disk:set({ label = diskUsage })
+		monitor.set_summary(diskUsage, colors.subtext0)
 	end)
 
-	if popupVisible then
+	if monitor.is_open() then
 		monitor.update()
 	end
 end
@@ -94,27 +96,6 @@ disk:subscribe({
 	"forced",
 	"system_woke_debounced",
 }, refresh_disk)
-
-disk:subscribe("mouse.clicked", function()
-	logger.debug("disk", "open_activity_monitor", {})
-	Sbar.exec("open -a 'Activity Monitor'")
-end)
-
-disk:subscribe("mouse.entered", function()
-	popupVisible = true
-	monitor.update()
-	disk:set({ popup = { drawing = true } })
-	logger.debug("disk", "popup_opened", {})
-end)
-
-disk:subscribe({
-	"mouse.exited",
-	"mouse.exited.global",
-}, function()
-	popupVisible = false
-	disk:set({ popup = { drawing = false } })
-	logger.debug("disk", "popup_closed", {})
-end)
 
 function disk.activate()
 	if isActive then
@@ -131,8 +112,7 @@ function disk.deactivate()
 	end
 
 	isActive = false
-	popupVisible = false
-	disk:set({ popup = { drawing = false } })
+	monitor.close()
 end
 
 return disk

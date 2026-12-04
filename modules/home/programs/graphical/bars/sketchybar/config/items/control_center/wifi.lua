@@ -4,13 +4,23 @@ local icons = require("helpers.icons")
 local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
 
-local popup_width = settings.widths.wifi_popup
+local popup_width = 296
+local status_refresh_in_flight = false
+local details_refresh_in_flight = false
+
+local row_values = {
+	ssid = "",
+	hostname = "",
+	ip = "",
+	mask = "",
+	router = "",
+}
 
 local wifi = Sbar.add("item", "wifi", {
 	position = "right",
 	align = "right",
-	click_script = "sketchybar --set $NAME popup.drawing=toggle",
 	icon = {
 		string = icons.wifi,
 		font = {
@@ -26,118 +36,141 @@ local wifi = Sbar.add("item", "wifi", {
 	label = { drawing = false },
 	popup = {
 		align = "right",
+		height = settings.spacing.none,
 	},
 })
 
-local ssid = Sbar.add("item", {
-	position = "popup." .. wifi.name,
-	padding_left = settings.spacing.popup,
-	padding_right = settings.spacing.popup,
-	icon = {
-		font = {
-			family = settings.font,
-			style = "Bold",
+local refresh_status
+local refresh_popup_details
+
+local controller = popup.new(wifi, {
+	on_open = function()
+		if refresh_popup_details then
+			refresh_popup_details()
+		end
+	end,
+	on_right_click = function()
+		if refresh_status then
+			refresh_status()
+		end
+		if refresh_popup_details then
+			refresh_popup_details()
+		end
+	end,
+})
+
+local header_item = controller:add_header("wifi.header", popup_width, {
+	icon = icons.wifi,
+	icon_color = colors.blue,
+	title = "Wi-Fi",
+	summary = "Loading…  ↗",
+	icon_ratio = 0.42,
+	on_click = function()
+		Sbar.exec("open 'x-apple.systempreferences:com.apple.wifi-settings-extension'", function() end)
+		controller:close()
+	end,
+	on_right_click = function()
+		if refresh_status then
+			refresh_status()
+		end
+		if refresh_popup_details then
+			refresh_popup_details()
+		end
+	end,
+})
+
+controller:add_separator("wifi.rule", popup_width)
+
+local function display_value(value)
+	if IS_EMPTY(value) then
+		return "—", colors.subtext0
+	end
+	return value, colors.text
+end
+
+local function make_field_row(field_key, icon_string, label_title)
+	local row = controller:add_kv_row("wifi." .. field_key, popup_width, {
+		icon = icon_string,
+		key = label_title,
+		key_color = colors.subtext0,
+		value = "—",
+		value_color = colors.subtext0,
+		left_width = 114,
+	})
+	row:subscribe("mouse.clicked", function()
+		local value = row_values[field_key]
+		if IS_EMPTY(value) then
+			logger.warn("wifi", "copy_label_empty", { field = field_key })
+			return
+		end
+		logger.debug("wifi", "copy_label", { field = field_key })
+		popup.copy_with_feedback(row, value, function()
+			local current_display, current_color = display_value(row_values[field_key])
+			row:set({
+				label = {
+					string = current_display,
+					color = current_color,
+				},
+			})
+		end)
+	end)
+	return row
+end
+
+local rows = {
+	ssid = make_field_row("ssid", icons.wifi, "Network"),
+	hostname = make_field_row("hostname", icons.wifi_host, "Host"),
+	ip = make_field_row("ip", icons.wifi_ip, "IP Address"),
+	mask = make_field_row("mask", icons.lock, "Subnet"),
+	router = make_field_row("router", icons.wifi_router, "Router"),
+}
+
+controller:add_width_floor("wifi.width_floor", popup_width)
+
+local function truncate_summary(value)
+	local text = tostring(value or "")
+	if type(TRUNCATE_TEXT) == "function" then
+		return TRUNCATE_TEXT(text, 18)
+	end
+	if #text > 18 then
+		return text:sub(1, 17) .. "…"
+	end
+	return text
+end
+
+local function update_rows(hostname_val, ip_val, ssid_val, mask_val, router_val)
+	row_values.hostname = hostname_val or ""
+	row_values.ip = ip_val or ""
+	row_values.ssid = ssid_val or ""
+	row_values.mask = mask_val or ""
+	row_values.router = router_val or ""
+
+	for key, row in pairs(rows) do
+		local text, color = display_value(row_values[key])
+		row:set({
+			label = {
+				string = text,
+				color = color,
+			},
+		})
+	end
+
+	local connected = not IS_EMPTY(row_values.ssid) or not IS_EMPTY(row_values.ip)
+	local summary = not IS_EMPTY(row_values.ssid) and (truncate_summary(row_values.ssid) .. "  ↗")
+		or (connected and "Connected  ↗" or "Offline  ↗")
+	header_item:set({
+		icon = {
+			string = (connected and icons.wifi or icons.wifi_off) .. "  Wi-Fi",
+			color = connected and colors.blue or colors.red,
 		},
-		string = icons.wifi,
-	},
-	width = popup_width - (settings.spacing.popup * 2),
-	align = "center",
-	label = {
-		font = {
-			size = settings.font_sizes.stats_icon,
-			style = "Bold",
+		label = {
+			string = summary,
+			color = connected and colors.subtext0 or colors.red,
 		},
-		max_chars = 25,
-		string = "????????????",
-		color = colors.yellow,
-	},
-	background = {
-		height = settings.dimensions.rule_height,
-		color = colors.grey,
-		y_offset = settings.offsets.wifi_rule_y,
-	},
-})
+	})
+end
 
-local hostname = Sbar.add("item", {
-	position = "popup." .. wifi.name,
-	padding_left = settings.spacing.popup,
-	padding_right = settings.spacing.popup,
-	icon = {
-		align = "left",
-		string = "",
-		width = settings.widths.wifi_popup_icon,
-		color = colors.yellow,
-	},
-	label = {
-		max_chars = 20,
-		string = "????????????",
-		width = settings.widths.wifi_popup_label,
-		align = "right",
-		color = colors.white,
-	},
-})
-
-local ip = Sbar.add("item", {
-	position = "popup." .. wifi.name,
-	padding_left = settings.spacing.popup,
-	padding_right = settings.spacing.popup,
-	icon = {
-		align = "left",
-		string = "",
-		width = settings.widths.wifi_popup_icon,
-		color = colors.yellow,
-	},
-	label = {
-		string = "???.???.???.???",
-		width = settings.widths.wifi_popup_label,
-		align = "right",
-		color = colors.white,
-	},
-})
-
-local mask = Sbar.add("item", {
-	position = "popup." .. wifi.name,
-	padding_left = settings.spacing.popup,
-	padding_right = settings.spacing.popup,
-	icon = {
-		align = "left",
-		string = icons.lock,
-		width = settings.widths.wifi_popup_icon,
-		color = colors.yellow,
-		font = {
-			family = settings.font,
-			size = settings.font_sizes.popup_header,
-		},
-	},
-	label = {
-		string = "???.???.???.???",
-		width = settings.widths.wifi_popup_label,
-		align = "right",
-		color = colors.white,
-	},
-})
-
-local router = Sbar.add("item", {
-	position = "popup." .. wifi.name,
-	padding_left = settings.spacing.popup,
-	padding_right = settings.spacing.popup,
-	icon = {
-		align = "left",
-		string = icons.stats.network,
-		width = settings.widths.wifi_popup_icon,
-		color = colors.yellow,
-	},
-	label = {
-		string = "???.???.???.???",
-		width = settings.widths.wifi_popup_label,
-		align = "right",
-		color = colors.white,
-	},
-})
-
-local status_refresh_in_flight = false
-
-local function refresh_status()
+refresh_status = function()
 	if IS_SYSTEM_SLEEPING or status_refresh_in_flight then
 		return
 	end
@@ -162,7 +195,12 @@ local function refresh_status()
 	end)
 end
 
-local function refresh_popup_details()
+refresh_popup_details = function()
+	if IS_SYSTEM_SLEEPING or details_refresh_in_flight then
+		return
+	end
+
+	details_refresh_in_flight = true
 	logger.debug("wifi", "refresh_popup_details", {})
 	Sbar.exec(
 		[[
@@ -175,6 +213,7 @@ local function refresh_popup_details()
 		printf '%s\n%s\n%s\n%s\n%s\n' "$network_name" "$ip_address" "$ssid" "$subnet" "$gateway"
 		]],
 		function(result)
+			details_refresh_in_flight = false
 			if IS_EMPTY(result) then
 				logger.warn("wifi", "popup_details_empty", {})
 				return
@@ -184,40 +223,12 @@ local function refresh_popup_details()
 			for part in (result or ""):gmatch("([^\n]*)\n") do
 				table.insert(parts, part)
 			end
-			hostname:set({ label = parts[1] or "" })
-			ip:set({ label = parts[2] or "" })
-			ssid:set({ label = parts[3] or "" })
-			mask:set({ label = parts[4] or "" })
-			router:set({ label = parts[5] or "" })
+			update_rows(parts[1], parts[2], parts[3], parts[4], parts[5])
 		end
 	)
 end
 
 wifi:subscribe({ "wifi_change", "system_woke_debounced", "forced" }, refresh_status)
-
-SETUP_POPUP_HOVER(wifi, function()
-	refresh_popup_details()
-end)
-
-local function copy_label_to_clipboard(env)
-	local label = Sbar.query(env.NAME).label.value
-	if IS_EMPTY(label) then
-		logger.warn("wifi", "copy_label_empty", { item = env.NAME })
-	else
-		logger.debug("wifi", "copy_label", { item = env.NAME })
-	end
-	Sbar.exec("printf %s " .. SHELL_QUOTE(label) .. " | pbcopy")
-	Sbar.set(env.NAME, { label = { string = icons.clipboard, align = "center" } })
-	Sbar.delay(settings.animation.copy_delay, function()
-		Sbar.set(env.NAME, { label = { string = label, align = "right" } })
-	end)
-end
-
-ssid:subscribe("mouse.clicked", copy_label_to_clipboard)
-hostname:subscribe("mouse.clicked", copy_label_to_clipboard)
-ip:subscribe("mouse.clicked", copy_label_to_clipboard)
-mask:subscribe("mouse.clicked", copy_label_to_clipboard)
-router:subscribe("mouse.clicked", copy_label_to_clipboard)
 
 refresh_status()
 

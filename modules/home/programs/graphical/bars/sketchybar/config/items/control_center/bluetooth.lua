@@ -1,12 +1,13 @@
 #!/usr/bin/env lua
+
 local icons = require("helpers.icons")
 local colors = require("helpers.colors")
 local settings = require("helpers.settings")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
 
-local dashes = "─────────────────"
-local max_rows_per_section = 16
-local popup_is_open = false
+local popup_width = 312
+local max_rows_per_section = 10
 local refresh_generation = 0
 local icon_refresh_in_flight = false
 local icon_refresh_pending = false
@@ -38,27 +39,41 @@ local bluetooth = Sbar.add("item", "bluetooth", {
 	},
 	popup = {
 		align = "right",
+		height = settings.spacing.none,
 	},
 })
 
 local function trim(value)
-	return (value:gsub("^%s+", ""):gsub("%s+$", ""))
+	return (tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
-local function parse_device_label(device)
-	local quoted_label = device:match('"(.-)"')
-	if quoted_label and quoted_label ~= "" then
-		return trim(quoted_label)
+local function parse_device_entry(line)
+	local raw = trim(line)
+	if raw == "" then
+		return nil
 	end
-	return trim(device)
+
+	local quoted_label = raw:match('"(.-)"')
+	local name = quoted_label and trim(quoted_label) or raw
+	if name == "" then
+		return nil
+	end
+
+	local address = raw:match("address:%s*([%x%-:]+)")
+	local connected = raw:find(", connected", 1, true) ~= nil and raw:find("not connected", 1, true) == nil
+	return {
+		name = name,
+		address = address,
+		connected = connected,
+	}
 end
 
-local function parse_devices(result)
+local function parse_device_list(result)
 	local devices = {}
-	for line in result:gmatch("[^\n]+") do
-		local label = parse_device_label(line)
-		if label ~= "" then
-			table.insert(devices, label)
+	for line in tostring(result or ""):gmatch("[^\n]+") do
+		local entry = parse_device_entry(line)
+		if entry ~= nil then
+			table.insert(devices, entry)
 		end
 	end
 	return devices
@@ -79,10 +94,10 @@ local function device_icon_for(name)
 	if source:find("speaker") or source:find("home theater") or source:find("sound") then
 		return icons.bluetooth_devices.speaker
 	end
-	if source:find("keyboard") then
+	if source:find("keyboard") or source:find("kinesis") or source:find("advantage") then
 		return icons.bluetooth_devices.keyboard
 	end
-	if source:find("mouse") then
+	if source:find("mouse") or source:find("trackpad") then
 		return icons.bluetooth_devices.mouse
 	end
 	if source:find("controller") or source:find("game") then
@@ -90,137 +105,6 @@ local function device_icon_for(name)
 	end
 
 	return icons.bluetooth_devices.default
-end
-
-local function create_header(name, title)
-	return Sbar.add("item", name, {
-		icon = { drawing = false },
-		label = {
-			string = title,
-			color = colors.blue,
-			padding_left = settings.spacing.popup,
-			padding_right = settings.spacing.popup,
-			font = {
-				family = settings.font,
-				size = settings.font_sizes.popup_header,
-				style = "Bold",
-			},
-		},
-		position = "popup." .. bluetooth.name,
-		click_script = "sketchybar --set $NAME popup.drawing=off",
-	})
-end
-
-local function create_device_row(name)
-	return Sbar.add("item", name, {
-		icon = { drawing = false },
-		label = { drawing = false },
-		position = "popup." .. bluetooth.name,
-		click_script = "sketchybar --set $NAME popup.drawing=off",
-	})
-end
-
-local function hide_row(row)
-	row:set({
-		drawing = false,
-		icon = {
-			drawing = false,
-		},
-		label = {
-			drawing = false,
-		},
-	})
-end
-
-local function set_none_row(row)
-	row:set({
-		drawing = true,
-		icon = {
-			drawing = false,
-		},
-		label = {
-			drawing = true,
-			string = "None",
-			color = colors.grey,
-			padding_left = settings.spacing.popup_indent,
-			font = {
-				family = settings.font,
-				size = settings.font_sizes.popup_row,
-				style = "Italic",
-			},
-		},
-	})
-end
-
-local function set_device_row(row, label)
-	row:set({
-		drawing = true,
-		icon = {
-			drawing = true,
-			string = device_icon_for(label),
-			color = colors.blue,
-			padding_left = settings.spacing.popup_indent,
-			font = {
-				family = settings.font,
-				size = settings.font_sizes.popup_message,
-				style = "Bold",
-			},
-		},
-		label = {
-			drawing = true,
-			string = label,
-			padding_left = settings.spacing.row_gap,
-			padding_right = settings.spacing.popup,
-			font = {
-				family = settings.font,
-				size = settings.font_sizes.popup_row,
-				style = "Regular",
-			},
-		},
-	})
-end
-
-local function set_loading_row(row)
-	row:set({
-		drawing = true,
-		icon = {
-			drawing = false,
-		},
-		label = {
-			drawing = true,
-			string = "Loading...",
-			color = colors.grey,
-			padding_left = settings.spacing.popup_indent,
-			font = {
-				family = settings.font,
-				size = settings.font_sizes.popup_row,
-				style = "Italic",
-			},
-		},
-	})
-end
-
-local function hide_extra_rows(rows, from_index)
-	for i = from_index, #rows do
-		hide_row(rows[i])
-	end
-end
-
-local function render_rows(rows, devices)
-	if #devices == 0 then
-		set_none_row(rows[1])
-		hide_extra_rows(rows, 2)
-		return
-	end
-
-	for i = 1, #rows do
-		local label = devices[i]
-		if label then
-			set_device_row(rows[i], label)
-		else
-			hide_row(rows[i])
-		end
-	end
 end
 
 local function run_next_blueutil()
@@ -247,39 +131,184 @@ local function exec_blueutil(command, callback)
 	run_next_blueutil()
 end
 
-CLEAR_POPUP_ITEMS(bluetooth.name)
+local refresh_popup
+local toggle_power
 
-create_header("bluetooth.paired.header", "Paired Devices")
-local paired_rows = {}
-for i = 1, max_rows_per_section do
-	paired_rows[i] = create_device_row("bluetooth.paired.device." .. i)
-	hide_row(paired_rows[i])
-end
-
-Sbar.add("item", "bluetooth.separator", {
-	icon = {
-		string = "",
-		width = settings.spacing.none,
-	},
-	label = {
-		string = dashes,
-		color = colors.grey,
-		align = "center",
-	},
-	background = {
-		height = settings.dimensions.separator_height,
-	},
-	padding_left = settings.spacing.none,
-	padding_right = settings.spacing.none,
-	position = "popup." .. bluetooth.name,
-	click_script = "sketchybar --set $NAME popup.drawing=off",
+local controller = popup.new(bluetooth, {
+	on_open = function()
+		if refresh_popup then
+			refresh_popup()
+		end
+	end,
+	on_close = function()
+		refresh_generation = refresh_generation + 1
+		popup_refresh_pending = false
+	end,
+	on_right_click = function()
+		if toggle_power then
+			toggle_power()
+		end
+	end,
 })
 
-create_header("bluetooth.connected.header", "Connected Devices")
-local connected_rows = {}
-for i = 1, max_rows_per_section do
-	connected_rows[i] = create_device_row("bluetooth.connected.device." .. i)
-	hide_row(connected_rows[i])
+local function add_device_row(entry, is_connected)
+	local row = controller:add_item_row(controller:next_name("device"), popup_width, {
+		icon = device_icon_for(entry.name),
+		icon_color = is_connected and colors.green or colors.blue,
+		label = entry.name,
+		label_color = is_connected and colors.text or colors.subtext0,
+		indent = settings.spacing.bar_left,
+	})
+
+	row:subscribe("mouse.clicked", function()
+		if IS_EMPTY(entry.address) then
+			return
+		end
+		local verb = is_connected and "--disconnect" or "--connect"
+		local pending_text = is_connected and "Disconnecting…" or "Connecting…"
+		row:set({
+			label = {
+				string = pending_text,
+				color = colors.yellow,
+			},
+		})
+		exec_blueutil("blueutil " .. verb .. " " .. SHELL_QUOTE(entry.address), function()
+			DELAY(1, function()
+				if controller.is_open then
+					refresh_popup()
+				end
+			end)
+		end)
+	end)
+end
+
+local function render_loading()
+	controller:clear()
+	controller:add_header("bluetooth.header", popup_width, {
+		icon = icons.bluetooth_devices.default,
+		icon_color = colors.blue,
+		title = "Bluetooth",
+		summary = "Loading…  ↗",
+		icon_ratio = 0.55,
+		on_click = function()
+			Sbar.exec("open 'x-apple.systempreferences:com.apple.BluetoothSettings'", function() end)
+			controller:close()
+		end,
+		on_right_click = function()
+			refresh_popup()
+		end,
+	})
+	controller:add_separator("bluetooth.rule", popup_width)
+	controller:add_item_row("bluetooth.loading", popup_width, {
+		icon = icons.loading,
+		icon_color = colors.subtext0,
+		label = "Scanning devices…",
+		label_color = colors.subtext0,
+		interactive = false,
+	})
+	controller:add_width_floor("bluetooth.width_floor", popup_width)
+end
+
+local function render_popup_state(power_enabled, paired_devices, connected_devices)
+	local connected_by_addr = {}
+	local connected_by_name = {}
+	for _, dev in ipairs(connected_devices) do
+		if dev.address then
+			connected_by_addr[dev.address] = true
+		end
+		connected_by_name[dev.name] = true
+	end
+
+	local connected_list = {}
+	local paired_only = {}
+	local seen_connected = {}
+
+	for _, dev in ipairs(paired_devices) do
+		local is_conn = dev.connected
+			or (dev.address ~= nil and connected_by_addr[dev.address])
+			or connected_by_name[dev.name] == true
+		if is_conn then
+			table.insert(connected_list, dev)
+			seen_connected[dev.address or dev.name] = true
+		else
+			table.insert(paired_only, dev)
+		end
+	end
+
+	for _, dev in ipairs(connected_devices) do
+		local key = dev.address or dev.name
+		if not seen_connected[key] then
+			table.insert(connected_list, dev)
+		end
+	end
+
+	local is_on = power_enabled ~= 0
+	local summary = is_on and (tostring(#connected_list) .. " connected  ↗") or "Off  ↗"
+
+	controller:clear()
+	controller:add_header("bluetooth.header", popup_width, {
+		icon = icons.bluetooth_devices.default,
+		icon_color = is_on and colors.blue or colors.subtext0,
+		title = "Bluetooth",
+		summary = summary,
+		summary_color = is_on and colors.subtext0 or colors.red,
+		icon_ratio = 0.52,
+		on_click = function()
+			Sbar.exec("open 'x-apple.systempreferences:com.apple.BluetoothSettings'", function() end)
+			controller:close()
+		end,
+		on_right_click = function()
+			refresh_popup()
+		end,
+	})
+	controller:add_separator("bluetooth.rule", popup_width)
+
+	local power_row = controller:add_kv_row("bluetooth.power", popup_width, {
+		icon = icons.bluetooth_devices.default,
+		key = "Bluetooth Power",
+		key_color = colors.text,
+		value = is_on and "On" or "Off",
+		value_color = is_on and colors.blue or colors.subtext0,
+		left_width = 180,
+	})
+	power_row:subscribe("mouse.clicked", function()
+		if toggle_power then
+			toggle_power()
+		end
+	end)
+
+	if #connected_list > 0 then
+		controller:add_spacer(controller:next_name("spacer"), popup_width, settings.spacing.row_gap)
+		controller:add_section_header("bluetooth.connected.header", popup_width, {
+			title = "Connected (" .. tostring(#connected_list) .. ")",
+			color = colors.blue,
+		})
+		for i = 1, math.min(#connected_list, max_rows_per_section) do
+			add_device_row(connected_list[i], true)
+		end
+	end
+
+	if #paired_only > 0 then
+		controller:add_spacer(controller:next_name("spacer"), popup_width, settings.spacing.row_gap)
+		controller:add_section_header("bluetooth.paired.header", popup_width, {
+			title = "Paired (" .. tostring(#paired_only) .. ")",
+			color = colors.blue,
+		})
+		for i = 1, math.min(#paired_only, max_rows_per_section) do
+			add_device_row(paired_only[i], false)
+		end
+	elseif #connected_list == 0 then
+		controller:add_spacer(controller:next_name("spacer"), popup_width, settings.spacing.row_gap)
+		controller:add_item_row("bluetooth.empty", popup_width, {
+			icon = icons.bluetooth_devices.default,
+			icon_color = colors.subtext0,
+			label = "No paired devices",
+			label_color = colors.subtext0,
+			interactive = false,
+		})
+	end
+
+	controller:add_width_floor("bluetooth.width_floor", popup_width)
 end
 
 local function refresh_icon()
@@ -315,11 +344,9 @@ local function refresh_icon()
 	end)
 end
 
-local refresh_popup
-
 local function finish_popup_refresh()
 	popup_refresh_in_flight = false
-	if popup_refresh_pending and popup_is_open then
+	if popup_refresh_pending and controller.is_open then
 		popup_refresh_pending = false
 		refresh_popup()
 		return
@@ -339,58 +366,45 @@ refresh_popup = function()
 	end
 
 	popup_refresh_in_flight = true
+	render_loading()
 
-	set_loading_row(paired_rows[1])
-	hide_extra_rows(paired_rows, 2)
-
-	set_loading_row(connected_rows[1])
-	hide_extra_rows(connected_rows, 2)
-
-	exec_blueutil("blueutil --paired", function(result)
-		if generation ~= refresh_generation or not popup_is_open then
-			logger.debug("bluetooth", "refresh_paired_stale", { generation = generation, current = refresh_generation })
+	exec_blueutil("blueutil -p", function(power_state)
+		if generation ~= refresh_generation or not controller.is_open then
 			finish_popup_refresh()
 			return
 		end
 
-		local devices = parse_devices(result)
-		if #devices == 0 then
-			logger.debug("bluetooth", "paired_devices_empty", { generation = generation })
-		end
-		render_rows(paired_rows, devices)
-
-		exec_blueutil("blueutil --connected", function(connected_result)
-			if generation ~= refresh_generation or not popup_is_open then
+		local enabled = PARSE_NUMBER(power_state) or 1
+		exec_blueutil("blueutil --paired", function(paired_result)
+			if generation ~= refresh_generation or not controller.is_open then
 				logger.debug(
 					"bluetooth",
-					"refresh_connected_stale",
+					"refresh_paired_stale",
 					{ generation = generation, current = refresh_generation }
 				)
 				finish_popup_refresh()
 				return
 			end
-			local connected_devices = parse_devices(connected_result)
-			if #connected_devices == 0 then
-				logger.debug("bluetooth", "connected_devices_empty", { generation = generation })
-			end
-			render_rows(connected_rows, connected_devices)
-			finish_popup_refresh()
+
+			local paired_devices = parse_device_list(paired_result)
+			exec_blueutil("blueutil --connected", function(connected_result)
+				if generation ~= refresh_generation or not controller.is_open then
+					logger.debug(
+						"bluetooth",
+						"refresh_connected_stale",
+						{ generation = generation, current = refresh_generation }
+					)
+					finish_popup_refresh()
+					return
+				end
+
+				local connected_devices = parse_device_list(connected_result)
+				render_popup_state(enabled, paired_devices, connected_devices)
+				finish_popup_refresh()
+			end)
 		end)
 	end)
 end
-
-SETUP_POPUP_HOVER(bluetooth, function()
-	if popup_is_open then
-		return
-	end
-
-	popup_is_open = true
-	refresh_popup()
-end, function()
-	popup_is_open = false
-	refresh_generation = refresh_generation + 1
-	popup_refresh_pending = false
-end)
 
 local function apply_toggle(parsed)
 	if parsed == 0 then
@@ -403,13 +417,13 @@ local function apply_toggle(parsed)
 
 	DELAY(1, function()
 		Sbar.trigger("bluetooth_update")
-		if popup_is_open then
+		if controller.is_open then
 			refresh_popup()
 		end
 	end)
 end
 
-bluetooth:subscribe("mouse.clicked", function()
+toggle_power = function()
 	logger.debug("bluetooth", "toggle_requested", {})
 	exec_blueutil("blueutil -p", function(state)
 		local parsed = PARSE_NUMBER(state)
@@ -419,7 +433,7 @@ bluetooth:subscribe("mouse.clicked", function()
 		end
 		apply_toggle(parsed)
 	end)
-end)
+end
 
 bluetooth:subscribe({
 	"routine",

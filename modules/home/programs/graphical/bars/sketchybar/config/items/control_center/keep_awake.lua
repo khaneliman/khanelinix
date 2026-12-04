@@ -1,9 +1,17 @@
 #!/usr/bin/env lua
+
 local colors = require("helpers.colors")
 local icons = require("helpers.icons")
 local power_config = require("helpers.power_config")
 local settings = require("helpers.settings")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
+
+local popup_width = 304
+local current_states = {
+	awake = false,
+	clamshell = false,
+}
 
 local power_modes = Sbar.add("item", "power_modes", {
 	position = "right",
@@ -26,63 +34,59 @@ local power_modes = Sbar.add("item", "power_modes", {
 	},
 	popup = {
 		align = "right",
-		height = settings.dimensions.popup_height,
+		height = settings.spacing.none,
 	},
 })
 
-local popup_position = "popup." .. power_modes.name
+local update_item
 
-power_modes.summary = Sbar.add("item", "power_modes.summary", {
-	position = popup_position,
-	background = {
-		corner_radius = settings.dimensions.popup_corner_radius,
-		padding_left = settings.spacing.medium,
-		padding_right = settings.spacing.wide,
-	},
-	icon = {
-		string = icons.power,
-		padding_right = settings.spacing.medium,
-	},
-	label = {
-		padding_right = settings.spacing.none,
-		align = "left",
-	},
-	click_script = "sketchybar --set power_modes popup.drawing=off",
+local controller = popup.new(power_modes, {
+	on_right_click = function()
+		if update_item then
+			update_item()
+		end
+	end,
 })
 
-power_modes.awake = Sbar.add("item", "power_modes.awake", {
-	position = popup_position,
-	background = {
-		corner_radius = settings.dimensions.popup_corner_radius,
-		padding_left = settings.spacing.medium,
-		padding_right = settings.spacing.wide,
-	},
-	icon = {
-		string = icons.sleep,
-		padding_right = settings.spacing.medium,
-	},
-	label = {
-		padding_right = settings.spacing.none,
-		align = "left",
-	},
+power_modes.summary = controller:add_header("power_modes.summary", popup_width, {
+	icon = icons.moon,
+	icon_color = colors.blue,
+	title = "Power Modes",
+	summary = "All off",
+	icon_ratio = 0.60,
+	on_click = function()
+		if update_item then
+			update_item()
+		end
+	end,
+	on_right_click = function()
+		if update_item then
+			update_item()
+		end
+	end,
 })
 
-power_modes.clamshell = Sbar.add("item", "power_modes.clamshell", {
-	position = popup_position,
-	background = {
-		corner_radius = settings.dimensions.popup_corner_radius,
-		padding_left = settings.spacing.medium,
-		padding_right = settings.spacing.wide,
-	},
-	icon = {
-		string = icons.power,
-		padding_right = settings.spacing.medium,
-	},
-	label = {
-		padding_right = settings.spacing.none,
-		align = "left",
-	},
+controller:add_separator("power_modes.rule", popup_width)
+
+power_modes.awake = controller:add_kv_row("power_modes.awake", popup_width, {
+	icon = icons.moon,
+	key = "Keep Awake",
+	key_color = colors.text,
+	value = "Off",
+	value_color = colors.subtext0,
+	left_width = 180,
 })
+
+power_modes.clamshell = controller:add_kv_row("power_modes.clamshell", popup_width, {
+	icon = icons.power_sf,
+	key = "Clamshell",
+	key_color = colors.text,
+	value = "Off",
+	value_color = colors.subtext0,
+	left_width = 180,
+})
+
+controller:add_width_floor("power_modes.width_floor", popup_width)
 
 local function parse_snapshot(output)
 	local states = {
@@ -100,14 +104,76 @@ local function parse_snapshot(output)
 	return states
 end
 
-local function popup_label(title, subtitle, enabled)
-	local state_text = enabled and "On" or "Off"
-	return string.format("%s: %s  |  %s", title, state_text, subtitle)
+local function apply_states(states)
+	local active_count = 0
+	if states.awake then
+		active_count = active_count + 1
+	end
+	if states.clamshell then
+		active_count = active_count + 1
+	end
+
+	local icon_string = active_count > 0 and icons.power or icons.sleep
+	local icon_color = colors.overlay1
+	local summary_text = "All off"
+	local summary_color = colors.subtext0
+
+	if states.awake and states.clamshell then
+		icon_color = colors.peach
+		summary_text = "2 active"
+		summary_color = colors.peach
+	elseif states.clamshell then
+		icon_color = colors.green
+		summary_text = "Clamshell on"
+		summary_color = colors.green
+	elseif states.awake then
+		icon_color = colors.blue
+		summary_text = "Awake on"
+		summary_color = colors.blue
+	end
+
+	power_modes:set({
+		icon = {
+			string = icon_string,
+			color = icon_color,
+		},
+	})
+
+	power_modes.summary:set({
+		icon = {
+			string = (active_count > 0 and icons.power_sf or icons.moon) .. "  Power Modes",
+			color = active_count > 0 and icon_color or colors.text,
+		},
+		label = {
+			string = summary_text,
+			color = summary_color,
+		},
+	})
+
+	power_modes.awake:set({
+		icon = {
+			color = states.awake and colors.blue or colors.text,
+		},
+		label = {
+			string = states.awake and "On" or "Off",
+			color = states.awake and colors.blue or colors.subtext0,
+		},
+	})
+
+	power_modes.clamshell:set({
+		icon = {
+			color = states.clamshell and colors.green or colors.text,
+		},
+		label = {
+			string = states.clamshell and "On" or "Off",
+			color = states.clamshell and colors.green or colors.subtext0,
+		},
+	})
 end
 
 local refresh_in_flight = false
 
-local function update_item()
+update_item = function()
 	if IS_SYSTEM_SLEEPING or refresh_in_flight then
 		return
 	end
@@ -120,76 +186,19 @@ local function update_item()
 			return
 		end
 
-		local states = parse_snapshot(output)
-		local active_count = 0
-		if states.awake then
-			active_count = active_count + 1
-		end
-		if states.clamshell then
-			active_count = active_count + 1
-		end
-
-		local icon_string = active_count > 0 and icons.power or icons.sleep
-		local icon_color = colors.overlay1
-		local summary_text = "No power overrides active"
-		local summary_color = colors.text
-
-		if states.awake and states.clamshell then
-			icon_color = colors.peach
-			summary_text = "Keep Awake and Clamshell active"
-			summary_color = colors.peach
-		elseif states.clamshell then
-			icon_color = colors.green
-			summary_text = "Clamshell active"
-			summary_color = colors.green
-		elseif states.awake then
-			icon_color = colors.blue
-			summary_text = "Keep Awake active"
-			summary_color = colors.blue
-		end
-
-		logger.debug("keep_awake", "state_updated", { awake = states.awake, clamshell = states.clamshell })
-		power_modes:set({
-			icon = {
-				string = icon_string,
-				color = icon_color,
-			},
+		current_states = parse_snapshot(output)
+		logger.debug("keep_awake", "state_updated", {
+			awake = current_states.awake,
+			clamshell = current_states.clamshell,
 		})
-
-		power_modes.summary:set({
-			icon = {
-				color = icon_color,
-			},
-			label = {
-				string = summary_text,
-				color = summary_color,
-			},
-		})
-
-		power_modes.awake:set({
-			icon = {
-				color = states.awake and colors.blue or colors.overlay1,
-			},
-			label = {
-				string = popup_label("Keep Awake", "Prevent idle sleep while open", states.awake),
-				color = states.awake and colors.blue or colors.text,
-			},
-		})
-
-		power_modes.clamshell:set({
-			icon = {
-				color = states.clamshell and colors.green or colors.overlay1,
-			},
-			label = {
-				string = popup_label("Clamshell", "Allow closed-lid operation", states.clamshell),
-				color = states.clamshell and colors.green or colors.text,
-			},
-		})
+		apply_states(current_states)
 	end)
 end
 
 local function toggle_mode(mode)
 	logger.debug("keep_awake", "toggle_requested", { mode = mode })
+	current_states[mode] = not current_states[mode]
+	apply_states(current_states)
 	Sbar.exec(power_config.clamshell .. " " .. mode .. " toggle", function(_)
 		update_item()
 		DELAY(0.5, update_item)
@@ -202,15 +211,6 @@ power_modes:subscribe({
 	"system_woke_debounced",
 }, function(_)
 	update_item()
-end)
-
-power_modes:subscribe("mouse.clicked", function(info)
-	if info.BUTTON == "right" then
-		update_item()
-		return
-	end
-
-	POPUP_TOGGLE(power_modes.name)
 end)
 
 power_modes.awake:subscribe("mouse.clicked", function()

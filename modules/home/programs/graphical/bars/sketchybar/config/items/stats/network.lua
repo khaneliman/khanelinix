@@ -1,10 +1,13 @@
 #!/usr/bin/env lua
+
 local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local icons = require("helpers.icons")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
 require("helpers.utils")
 
+local popupWidth = 304
 local network = {}
 
 network.down = Sbar.add("item", "network.down", {
@@ -40,15 +43,12 @@ network.down = Sbar.add("item", "network.down", {
 	},
 	popup = {
 		align = "right",
-		height = settings.dimensions.popup_height,
+		height = settings.spacing.none,
 	},
 	position = "right",
 	width = settings.widths.network_stack,
 	y_offset = settings.offsets.network_down_y,
 })
-
-local headerText = " PROC              IN        OUT"
-local popupWidth = settings.widths.popup_network
 
 network.up = Sbar.add("item", "network.up", {
 	background = {
@@ -85,31 +85,6 @@ network.up = Sbar.add("item", "network.up", {
 	y_offset = settings.offsets.network_up_y,
 })
 
-network.header = Sbar.add("item", "network.details.header", {
-	position = "popup." .. network.down.name,
-	width = popupWidth,
-	background = {
-		padding_left = settings.spacing.popup,
-		padding_right = settings.spacing.popup,
-	},
-	icon = {
-		drawing = false,
-	},
-	label = {
-		string = headerText,
-		font = {
-			family = settings.nerd_font,
-			size = settings.font_sizes.popup_label,
-			style = "Bold",
-			features = settings.nerd_caps_font_features,
-		},
-		align = "left",
-		color = colors.blue,
-		width = "100%",
-	},
-})
-
-network.rows = {}
 local helper_command = "killall sketchy_network_load >/dev/null 2>&1; sketchy_network_load en0 network_update 10.0"
 local stop_helper_command = "killall sketchy_network_load >/dev/null 2>&1"
 local updateTopConnections
@@ -118,17 +93,74 @@ local recentOrder = {}
 local recentTtlSeconds = 20
 local updateTopConnectionsInFlight = false
 local isActive = true
-for i = 1, 5 do
-	network.rows[i] = Sbar.add("item", "network.details." .. i, {
-		position = "popup." .. network.down.name,
+local controller
+local row_texts = {}
+
+local function refreshPopupLoop()
+	if not controller or not controller.is_open then
+		return
+	end
+
+	updateTopConnections()
+	DELAY(2, refreshPopupLoop)
+end
+
+controller = popup.new(network.down, {
+	targets = { network.down, network.up },
+	on_open = function()
+		refreshPopupLoop()
+	end,
+	on_right_click = function()
+		if updateTopConnections then
+			updateTopConnections()
+		end
+	end,
+})
+
+local network_header = controller:add_header("network.header", popupWidth, {
+	icon = icons.stats.network_sf,
+	icon_color = colors.blue,
+	title = "Network",
+	summary = "Activity  ↗",
+	icon_ratio = 0.42,
+	on_click = function()
+		Sbar.exec("open -a 'Activity Monitor'", function() end)
+		controller:close()
+	end,
+	on_right_click = function()
+		if updateTopConnections then
+			updateTopConnections()
+		end
+	end,
+})
+
+controller:add_separator("network.rule", popupWidth)
+
+network.header = controller:add_row("network.details.header", popupWidth, {
+	icon = { drawing = false },
+	label = {
+		string = " PROC              IN        OUT",
+		font = {
+			family = settings.nerd_font,
+			size = settings.font_sizes.popup_label,
+			style = "Bold",
+			features = settings.nerd_caps_font_features,
+		},
+		align = "left",
+		color = colors.subtext0,
+		padding_left = settings.spacing.wide,
+		padding_right = settings.spacing.wide,
 		width = popupWidth,
-		background = {
-			padding_left = settings.spacing.popup,
-			padding_right = settings.spacing.popup,
-		},
-		icon = {
-			drawing = false,
-		},
+	},
+	background = {
+		height = settings.dimensions.github_popup_row_height,
+	},
+}, false)
+
+network.rows = {}
+for i = 1, 5 do
+	network.rows[i] = controller:add_row("network.details." .. i, popupWidth, {
+		icon = { drawing = false },
 		label = {
 			string = "",
 			font = {
@@ -139,12 +171,32 @@ for i = 1, 5 do
 			},
 			align = "left",
 			color = colors.text,
-			width = "100%",
+			padding_left = settings.spacing.wide,
+			padding_right = settings.spacing.wide,
+			width = popupWidth,
 		},
-	})
+		background = {
+			height = settings.dimensions.github_popup_row_height,
+		},
+	}, true)
+
+	network.rows[i]:subscribe("mouse.clicked", function()
+		local current = row_texts[i] or ""
+		if current == "" then
+			return
+		end
+		popup.copy_with_feedback(network.rows[i], STR_TRIM(current), function()
+			network.rows[i]:set({
+				label = {
+					string = row_texts[i] or current,
+					color = colors.text,
+				},
+			})
+		end)
+	end)
 end
 
-local popupVisible = false
+controller:add_width_floor("network.details.width_floor", popupWidth)
 
 local function start_helper()
 	Sbar.exec(helper_command)
@@ -211,86 +263,80 @@ updateTopConnections = function()
 	if updateTopConnectionsInFlight then
 		return
 	end
-
 	updateTopConnectionsInFlight = true
-	logger.debug("network", "top_connections_update_start", {})
 	Sbar.exec(
-		[=[
-		nettop -P -d -L 2 -J bytes_in,bytes_out -x -n 2>/dev/null | awk -F, '
-			$2 == "bytes_in" && $3 == "bytes_out" {
-				headerCount++
-				next
-			}
-			headerCount < 2 {
-				next
-			}
-			NF >= 4 {
-				proc = $1
-				sub(/\.[0-9]+$/, "", proc)
-				gsub(/^ +| +$/, "", proc)
-				inb = $2 + 0
-				outb = $3 + 0
-				total = inb + outb
-				if (proc != "" && total > 0) {
-					printf "%s,%s,%s,%s\n", total, proc, inb, outb
-				}
-			}
-		' | sort -t, -k1,1nr | head -n 5
-	]=],
-		function(result)
+		"nettop -P -L 1 -t wifi -t wired -k time,interface,state,rx_dupe,rx_ooo,re-tx,rtt_avg,rcvsize,tx_win,tc_class,tc_mgt,cc_algo,P,C,R,W,arch 2>/dev/null",
+		function(output)
 			updateTopConnectionsInFlight = false
-			local activeProcesses = {}
-			local visibleRows = {}
+			if IS_EMPTY(output) then
+				logger.warn("network", "nettop_empty", {})
+				return
+			end
 
-			for line in (result or ""):gmatch("[^\r\n]+") do
-				local _, proc, inb, outb = line:match("^([^,]+),([^,]+),([^,]+),([^,]+)$")
-				if proc ~= nil then
-					---@diagnostic disable-next-line: undefined-global
-					local shortProc = TRUNCATE_TEXT(proc, 16)
+			local processes = {}
+			for line in output:gmatch("[^\r\n]+") do
+				if not line:match("^time") then
+					local fields = STR_SPLIT(line, ",")
+					local proc = fields[1]
+					local inb = tonumber(fields[2]) or 0
+					local outb = tonumber(fields[3]) or 0
+					if proc and proc ~= "" and not proc:match("^bytes_in") then
+						local cleanProc = proc:gsub("%.%d+$", "")
+						if #cleanProc > 16 then
+							cleanProc = cleanProc:sub(1, 16)
+						end
 
-					touchRecentProcess(shortProc, inb, outb, true)
-					activeProcesses[shortProc] = true
-					table.insert(
-						visibleRows,
-						string.format("%-16s  %7s  %7s", shortProc, formatBytes(inb), formatBytes(outb))
-					)
+						if not processes[cleanProc] then
+							processes[cleanProc] = { inb = 0, outb = 0 }
+						end
+						processes[cleanProc].inb = processes[cleanProc].inb + inb
+						processes[cleanProc].outb = processes[cleanProc].outb + outb
+					end
 				end
 			end
 
-			if #visibleRows == 0 then
-				logger.debug("network", "top_connections_empty", {})
+			local activeProcs = {}
+			for proc, data in pairs(processes) do
+				if data.inb > 0 or data.outb > 0 then
+					table.insert(activeProcs, { proc = proc, inb = data.inb, outb = data.outb })
+				end
+			end
+
+			table.sort(activeProcs, function(a, b)
+				return (a.inb + a.outb) > (b.inb + b.outb)
+			end)
+
+			for _, item in ipairs(activeProcs) do
+				touchRecentProcess(item.proc, item.inb, item.outb, true)
 			end
 
 			for proc, entry in pairs(recentProcesses) do
-				if not activeProcesses[proc] then
-					entry.inb = 0
-					entry.outb = 0
+				if not processes[proc] or (processes[proc].inb == 0 and processes[proc].outb == 0) then
 					entry.isActive = false
 				end
 			end
 
 			expireRecentProcesses()
 
-			for _, proc in ipairs(recentOrder) do
-				if #visibleRows >= #network.rows then
-					break
-				end
-
-				if not activeProcesses[proc] then
-					local entry = recentProcesses[proc]
-					if entry ~= nil then
-						table.insert(
-							visibleRows,
-							string.format("%-16s  %7s  %7s", proc, formatBytes(entry.inb), formatBytes(entry.outb))
-						)
-					end
+			local visibleRows = {}
+			for i = 1, math.min(5, #recentOrder) do
+				local proc = recentOrder[i]
+				local entry = recentProcesses[proc]
+				if entry then
+					local formatted =
+						string.format("%-16s %5s %5s", proc, formatBytes(entry.inb), formatBytes(entry.outb))
+					table.insert(visibleRows, " " .. formatted)
 				end
 			end
 
+			logger.debug("network", "top_connections_updated", { active = #activeProcs, recent = #recentOrder })
+
 			for i, row in ipairs(network.rows) do
+				local text = visibleRows[i] or ""
+				row_texts[i] = text
 				row:set({
 					label = {
-						string = visibleRows[i] or "",
+						string = text,
 					},
 				})
 			end
@@ -327,48 +373,16 @@ network.down:subscribe("network_update", function(env)
 			string = env.download,
 		},
 	})
+	network_header:set({
+		label = {
+			string = "↓ " .. env.download .. " · ↑ " .. env.upload .. "  ↗",
+		},
+	})
 
-	if popupVisible then
+	if controller.is_open then
 		updateTopConnections()
 	end
 end)
-
-local function refreshPopupLoop()
-	if not popupVisible then
-		return
-	end
-
-	updateTopConnections()
-	DELAY(2, refreshPopupLoop)
-end
-
-local function showPopup()
-	if popupVisible then
-		return
-	end
-
-	popupVisible = true
-	network.down:set({ popup = { drawing = true } })
-	refreshPopupLoop()
-end
-
-local function hidePopup()
-	popupVisible = false
-	network.down:set({ popup = { drawing = false } })
-end
-
-network.down:subscribe("mouse.entered", showPopup)
-network.up:subscribe("mouse.entered", showPopup)
-
-network.down:subscribe({
-	"mouse.exited",
-	"mouse.exited.global",
-}, hidePopup)
-
-network.up:subscribe({
-	"mouse.exited",
-	"mouse.exited.global",
-}, hidePopup)
 
 function network.activate()
 	if isActive then
@@ -385,8 +399,7 @@ function network.deactivate()
 	end
 
 	isActive = false
-	popupVisible = false
-	network.down:set({ popup = { drawing = false } })
+	controller:close()
 	stop_helper()
 end
 

@@ -181,14 +181,43 @@ CLEAR_POPUP_ITEMS = function(item_name)
 	end
 end
 
+local function _popup_controller(item)
+	local popup = package.loaded["helpers.popup"]
+	if type(popup) == "table" and type(popup.controller_for) == "function" then
+		return popup.controller_for(item)
+	end
+	return nil
+end
+
 SETUP_POPUP_HOVER = function(item, additional_entered_logic, additional_exited_logic)
 	item:subscribe("mouse.entered", function()
+		local controller = _popup_controller(item)
+		if controller ~= nil then
+			controller:handle_target_enter(additional_entered_logic)
+			return
+		end
 		item:set({ popup = { drawing = true } })
 		if additional_entered_logic then
 			additional_entered_logic()
 		end
 	end)
-	item:subscribe({ "mouse.exited", "mouse.exited.global" }, function()
+	item:subscribe("mouse.exited", function()
+		local controller = _popup_controller(item)
+		if controller ~= nil then
+			controller:handle_target_exit(additional_exited_logic, false)
+			return
+		end
+		item:set({ popup = { drawing = false } })
+		if additional_exited_logic then
+			additional_exited_logic()
+		end
+	end)
+	item:subscribe("mouse.exited.global", function()
+		local controller = _popup_controller(item)
+		if controller ~= nil then
+			controller:handle_target_exit(additional_exited_logic, true)
+			return
+		end
 		item:set({ popup = { drawing = false } })
 		if additional_exited_logic then
 			additional_exited_logic()
@@ -198,6 +227,15 @@ end
 
 SETUP_STANDARD_CLICKS = function(item, update_trigger_name)
 	item:subscribe("mouse.clicked", function(env)
+		local controller = _popup_controller(item)
+		if controller ~= nil then
+			if env and env.BUTTON == "right" and update_trigger_name then
+				Sbar.trigger(update_trigger_name)
+			elseif not env or env.BUTTON == "left" then
+				controller:handle_target_click(env)
+			end
+			return
+		end
 		if env.BUTTON == "left" then
 			POPUP_TOGGLE(env.NAME)
 		elseif env.BUTTON == "right" and update_trigger_name then

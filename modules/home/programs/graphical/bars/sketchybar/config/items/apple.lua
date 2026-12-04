@@ -4,15 +4,14 @@ local icons = require("helpers.icons")
 local colors = require("helpers.colors")
 local settings = require("helpers.settings")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
 
-local popup_toggle = "sketchybar --set $NAME popup.drawing=toggle"
-
+local popup_width = 224
 local apple = {}
 
 apple.logo = Sbar.add("item", "apple.logo", {
 	padding_left = settings.offsets.apple_logo_left,
 	padding_right = settings.spacing.large,
-	click_script = popup_toggle,
 	icon = {
 		string = icons.apple,
 		font = {
@@ -26,73 +25,49 @@ apple.logo = Sbar.add("item", "apple.logo", {
 		drawing = false,
 	},
 	popup = {
+		align = "left",
 		height = settings.spacing.none,
 	},
 })
 
-local function add_apple_item(name, icon_string, label_string, click_cmd, is_sf_symbol)
-	local item = Sbar.add("item", "apple." .. name, {
-		position = "popup." .. apple.logo.name,
-		icon = {
-			string = icon_string,
-			align = "center",
-			width = settings.widths.popup_icon,
-			padding_left = settings.spacing.medium,
-			font = {
-				family = is_sf_symbol and settings.font or settings.nerd_font,
-				style = "Bold",
-				size = settings.font_sizes.control_icon,
-			},
-		},
-		label = {
-			string = label_string,
-			padding_right = settings.spacing.wide,
-		},
-		background = {
-			color = 0x00000000,
-			corner_radius = 6,
-			height = settings.dimensions.item_height,
-			drawing = true,
-		},
+local controller = popup.new(apple.logo, {
+	align = "left",
+	configure_anchor = false,
+})
+
+apple.header = controller:add_header("apple.header", popup_width, {
+	icon = icons.apple,
+	icon_color = colors.green,
+	title = "System",
+	summary = "macOS",
+	icon_ratio = 0.62,
+	interactive = false,
+})
+
+controller:add_separator("apple.header_rule", popup_width)
+
+local function add_apple_item(name, icon_string, label_string, click_cmd, is_sf_symbol, icon_color)
+	local item = controller:add_item_row("apple." .. name, popup_width, {
+		icon = icon_string,
+		icon_color = icon_color or colors.blue,
+		icon_font_family = is_sf_symbol and settings.font or settings.nerd_font,
+		icon_size = is_sf_symbol and settings.font_sizes.popup_row or settings.font_sizes.control_icon,
+		label = label_string,
 	})
-
-	item:subscribe("mouse.entered", function()
-		item:set({ background = { color = colors.surface0 } })
-	end)
-
-	item:subscribe("mouse.exited", function()
-		item:set({ background = { color = 0x00000000 } })
-	end)
 
 	item:subscribe("mouse.clicked", function(_)
 		logger.debug("apple", "menu_item_clicked", { item = "apple." .. name })
 		Sbar.exec(click_cmd)
-		apple.logo:set({ popup = { drawing = false } })
+		controller:close()
 	end)
 
 	return item
 end
 
-apple.prefs = add_apple_item("prefs", icons.preferences, "Preferences", "open -a 'System Preferences'", true)
-apple.activity = add_apple_item("activity", icons.activity, "Activity", "open -a 'Activity Monitor'", true)
+apple.prefs = add_apple_item("prefs", icons.preferences, "System Settings", "open -a 'System Settings'", true)
+apple.activity = add_apple_item("activity", icons.activity, "Activity Monitor", "open -a 'Activity Monitor'", true)
 
-apple.divider = Sbar.add("item", "apple.divider", {
-	position = "popup." .. apple.logo.name,
-	icon = {
-		drawing = false,
-	},
-	label = {
-		drawing = false,
-	},
-	background = {
-		color = colors.blue,
-		height = settings.dimensions.separator_height,
-		drawing = true,
-	},
-	padding_left = settings.spacing.regular,
-	padding_right = settings.spacing.regular,
-	width = settings.widths.apple_divider,
-})
+apple.divider = controller:add_separator("apple.divider", popup_width)
 
 apple.lock = add_apple_item(
 	"lock",
@@ -108,18 +83,24 @@ apple.logout = add_apple_item(
 	'osascript -e \'tell application "System Events" to keystroke "q" using {command down,shift down}\'',
 	false
 )
-apple.sleep = add_apple_item("sleep", icons.sleep, "Sleep", "osascript -e 'tell app \"System Events\" to sleep'", false)
+apple.sleep = add_apple_item("sleep", icons.moon, "Sleep", "osascript -e 'tell app \"System Events\" to sleep'", true)
 apple.reboot = add_apple_item(
 	"reboot",
-	icons.reboot,
-	"Reboot",
+	icons.restart_sf,
+	"Restart",
 	"osascript -e 'tell app \"loginwindow\" to «event aevtrrst»'",
-	false
+	true,
+	colors.yellow
 )
 apple.shutdown = add_apple_item(
 	"shutdown",
-	icons.power,
-	"Shutdown",
+	icons.power_sf,
+	"Shut Down",
 	"osascript -e 'tell app \"loginwindow\" to «event aevtrsdn»'",
-	false
+	true,
+	colors.red
 )
+
+controller:add_width_floor("apple.width_floor", popup_width)
+
+return apple

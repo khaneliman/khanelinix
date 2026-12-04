@@ -5,7 +5,22 @@ local bar = root .. "/modules/home/programs/graphical/bars/sketchybar/"
 package.path = bar .. "config/?.lua;" .. bar .. "config/?/init.lua;" .. package.path
 local noop = function() end
 package.loaded["helpers.logger"] = { debug = noop, warn = noop, info = noop }
-package.loaded["helpers.colors"] = { surface0 = 0xff292e42 }
+package.loaded["helpers.colors"] = {
+	surface0 = 0xff292e42,
+	surface1 = 0xff3b4261,
+	text = 0xffc0caf5,
+	subtext0 = 0xffa9b1d6,
+	blue = 0xff7aa2f7,
+	green = 0xff9ece6a,
+	yellow = 0xffe0af68,
+	peach = 0xffff9e64,
+	red = 0xfff7768e,
+	cyan = 0xff7dcfff,
+	white = 0xffc0caf5,
+	grey = 0xff565f89,
+	overlay0 = 0xff565f89,
+	overlay1 = 0xff737aa2,
+}
 IS_SYSTEM_SLEEPING = false
 IS_EMPTY = function(x)
 	return x == nil or x == ""
@@ -150,8 +165,20 @@ local utils_file = assert(io.open(bar .. "config/helpers/utils.lua"))
 local utils = utils_file:read("a")
 utils_file:close()
 assert(load(assert(utils:match("(STR_SPLIT = function.-)\n\nPRINT_TABLE"))))()
+
+local function assert_split_row_geometry(row)
+	assert(row ~= nil)
+	assert(type(row.options.icon.width) == "number" and type(row.options.label.width) == "number")
+	assert(row.options.icon.width + row.options.label.width == row.options.width)
+end
+
 objects = {}
+exec_commands = {}
 local wifi = dofile(bar .. "config/items/control_center/wifi.lua")
+assert_split_row_geometry(objects["wifi.header"])
+for _, key in ipairs({ "ssid", "hostname", "ip", "mask", "router" }) do
+	assert_split_row_geometry(objects["wifi." .. key])
+end
 for _, fields in ipairs({
 	{ "host", "", "SSID", "", "router" },
 	{ "", "IP", "", "mask", "" },
@@ -159,12 +186,29 @@ for _, fields in ipairs({
 	{ "host", "IP", "SSID", "mask", "router" },
 }) do
 	payload = table.concat(fields, "\n") .. "\n"
-	assert(hover)()
-	-- Creation order: wifi, ssid, hostname, ip, mask, router.
-	for field, index in ipairs({ 3, 4, 2, 5, 6 }) do
-		assert(objects[index].last.label == fields[field], "wifi field " .. field)
+	objects.wifi.events["mouse.entered"]()
+	local expected_by_key = {
+		hostname = fields[1],
+		ip = fields[2],
+		ssid = fields[3],
+		mask = fields[4],
+		router = fields[5],
+	}
+	for key, expected in pairs(expected_by_key) do
+		local rendered = objects["wifi." .. key].options.label.string
+		assert(rendered == (expected == "" and "—" or expected), "wifi field " .. key .. ": " .. tostring(rendered))
 	end
+	objects.wifi.events["mouse.exited"]()
 end
+delay_queue = {}
+objects["wifi.ip"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("pbcopy", 1, true))
+assert(objects["wifi.ip"].options.label.string:find("Copied", 1, true))
+for _, entry in ipairs(delay_queue) do
+	entry.fn()
+end
+delay_queue = nil
+assert(objects["wifi.ip"].options.label.string == "IP")
 
 local icons = require("helpers.icons")
 local settings = require("helpers.settings")
@@ -580,6 +624,7 @@ end
 delay_queue = {}
 triggered_events = {}
 objects = {}
+local saved_popup_on, saved_popup_off, saved_clear_popup, saved_delay = POPUP_ON, POPUP_OFF, CLEAR_POPUP_ITEMS, DELAY
 dofile(bar .. "config/helpers/utils.lua")
 local system_watcher = assert(objects["anonymous.1"])
 system_watcher.events.system_will_sleep()
@@ -619,17 +664,205 @@ assert(type(calendar.cal.last.icon) == "string" and calendar.cal.last.icon ~= ""
 assert(type(calendar.clock.last.icon) == "string" and calendar.clock.last.icon ~= "")
 
 package.loaded["helpers.utils"] = true
-dofile(bar .. "config/items/today/ical.lua")
-assert(objects.ical.options.width == nil and objects.ical.options.icon.width == nil)
+POPUP_ON, POPUP_OFF, CLEAR_POPUP_ITEMS, DELAY = saved_popup_on, saved_popup_off, saved_clear_popup, saved_delay
+local function drain_queued_delays()
+	local queued = delay_queue or {}
+	delay_queue = {}
+	for _, entry in ipairs(queued) do
+		entry.fn()
+	end
+end
 
+local custom_exec_responder = nil
+local orig_sbar_exec = Sbar.exec
+Sbar.exec = function(command, callback)
+	if custom_exec_responder ~= nil then
+		exec_commands[#exec_commands + 1] = command
+		if callback ~= nil then
+			callback(custom_exec_responder(command))
+		end
+		return
+	end
+	return orig_sbar_exec(command, callback)
+end
+
+-- 10. Upgraded Apple, Battery, Bluetooth, Brew, Weather, iCal, and Stats popups
+objects = {}
+exec_commands = {}
+package.loaded["helpers.popup"] = nil
+local apple = dofile(bar .. "config/items/apple.lua")
+assert(apple.logo.options.popup.align == "left")
+assert_split_row_geometry(apple.header)
+delay_queue = {}
+local apple_closed = popup_closed
+apple.logo.events["mouse.entered"]()
+apple.logo.events["mouse.exited"]()
+apple.prefs.events["mouse.entered"]()
+drain_queued_delays()
+assert(popup_closed == apple_closed, "moving onto apple popup item must keep popup open")
+apple.prefs.events["mouse.clicked"]({ BUTTON = "left" })
+assert(popup_closed == apple_closed + 1)
+assert(exec_commands[#exec_commands] == "open -a 'System Settings'")
+delay_queue = nil
+
+objects = {}
+exec_commands = {}
+custom_exec_responder = function()
+	return "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t42%; discharging; 1:15 remaining present: true\n"
+end
+local battery = dofile(bar .. "config/items/control_center/battery.lua")
+assert_split_row_geometry(objects["battery.header"])
+assert_split_row_geometry(objects["battery.status"])
+assert_split_row_geometry(objects["battery.remaining"])
+assert_split_row_geometry(objects["battery.source"])
+battery.events.routine()
+assert(objects["battery.header"].options.label.string == "42% · Batt  ↗")
+assert(objects["battery.status"].options.label.string == "Discharging")
+assert(objects["battery.remaining"].options.label.string == "1:15 left")
+assert(objects["battery.source"].options.label.string == "Battery")
+local batt_opened = popup_opened
+battery.events["mouse.entered"]()
+assert(popup_opened == batt_opened + 1, "battery popup must open below 50% as well")
+
+objects = {}
+exec_commands = {}
+custom_exec_responder = function(command)
+	if command == "blueutil -p" then
+		return "1\n"
+	elseif command == "blueutil --paired" then
+		return 'address: aa-bb-cc-dd-ee-ff, connected, paired, name: "AirPods Pro"\naddress: 11-22-33-44-55-66, not connected, paired, name: "Kinesis Advantage360"\n'
+	elseif command == "blueutil --connected" then
+		return 'address: aa-bb-cc-dd-ee-ff, connected, paired, name: "AirPods Pro"\n'
+	end
+	return ""
+end
+local bt = dofile(bar .. "config/items/control_center/bluetooth.lua")
+bt.events["mouse.entered"]()
+assert_split_row_geometry(objects["bluetooth.header"])
+assert_split_row_geometry(objects["bluetooth.power"])
+assert(objects["bluetooth.header"].options.label.string == "1 connected  ↗")
+assert(objects["bluetooth.power"].options.label.string == "On")
+local device_rows = collect_popup_items("bluetooth.device.")
+assert(#device_rows == 2)
+delay_queue = {}
+device_rows[1].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("blueutil --disconnect 'aa-bb-cc-dd-ee-ff'", 1, true))
+device_rows[2].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("blueutil --connect '11-22-33-44-55-66'", 1, true))
+delay_queue = nil
+
+objects = {}
+exec_commands = {}
+local brew_marker = "__SKETCHYBAR_DONE__\n"
+custom_exec_responder = function()
+	return brew_marker
+end
+local brew = dofile(bar .. "config/items/control_center/brew.lua")
+brew.events.routine()
+assert(objects["brew.header"].options.label.string == "Up to date")
+assert(objects["brew.empty"].options.label.string == "All packages up to date")
+custom_exec_responder = function()
+	return "neovim\nripgrep\n" .. brew_marker
+end
+brew.events.routine()
+assert_split_row_geometry(objects["brew.header"])
+assert(objects["brew.header"].options.label.string == "2 outdated")
+objects["brew.package.1"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("brew upgrade neovim", 1, true))
+objects["brew.package.2"].events["mouse.clicked"]({ BUTTON = "right" })
+assert(exec_commands[#exec_commands]:find("/opt/homebrew/bin/brew upgrade 'ripgrep'", 1, true))
+
+objects = {}
+exec_commands = {}
+assert(load(assert(utils:match("(STR_TRIM = function.-)\n\nPRINT_TABLE"))))()
+package.loaded["helpers.utils"] = true
+POPUP_ON, POPUP_OFF, CLEAR_POPUP_ITEMS, DELAY = saved_popup_on, saved_popup_off, saved_clear_popup, saved_delay
+local calendar_for_ical = dofile(bar .. "config/items/today/calendar.lua")
+local today_date = os.date("%Y-%m-%d")
+custom_exec_responder = function()
+	return today_date
+		.. "\n"
+		.. "Standup|%|"
+		.. today_date
+		.. " 09:00 AM - 09:30 AM|%|https://meet.google.com/abc-defg-hij|%|alice@example.com, bob@example.com\n"
+end
+local ical_mod = dofile(bar .. "config/items/today/ical.lua")
+assert(ical_mod.item.options.width == nil and ical_mod.item.options.icon.width == nil)
+ical_mod.set_popup_anchor(calendar_for_ical.clock)
+ical_mod.attach_popup_targets({ calendar_for_ical.cal, calendar_for_ical.clock })
+ical_mod.item.events.routine()
+assert(objects["clock.header." .. "2"] ~= nil or collect_popup_items("clock.header.")[1] ~= nil)
+local ical_header = collect_popup_items("clock.header.")[1]
+assert_split_row_geometry(ical_header)
+assert(ical_header.options.label.string == "1 today · 1 upcoming  ↗")
+local ical_event = collect_popup_items("clock.event.")[1]
+assert_split_row_geometry(ical_event)
+assert(ical_event.options.label.string:find(icons.calendar.video, 1, true))
+assert(ical_event.options.label.string:find(icons.calendar.attendees, 1, true))
+ical_event.events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("https://meet.google.com/abc-defg-hij", 1, true))
+
+objects = {}
+exec_commands = {}
+local real_setup_hover = SETUP_POPUP_HOVER
+assert(load(assert(utils:match("(local function _popup_controller.-)\n\nEXEC_IF_AWAKE"))))()
+local weather_tooltip = table.concat({
+	"<b>Light rain</b> 47°",
+	"Feels Like: 42°",
+	"Wind: 18 km/h",
+	"Humidity: 97%",
+	"Location: Neenah, Wisconsin, USA",
+	"<b>Today, " .. today_date .. "</b>",
+	"⬆️ 50° ⬇️ 41° 🌅 07:13 AM 🌇 04:15 PM",
+	"6am 🌧️ 41° Light drizzle, Overcast 98%",
+}, "\n")
+custom_exec_responder = function()
+	return { text = "🌧️ 47", tooltip = weather_tooltip }
+end
 dofile(bar .. "config/items/today/weather.lua")
 assert(objects["weather.icon"].options.width == settings.widths.weather_stack)
 assert(objects["weather.temp"].options.width == nil)
 assert(objects["weather.temp"].options.background.padding_right == -settings.widths.weather_stack)
+objects["weather.temp"].events.routine()
+objects["weather.icon"].events["mouse.entered"]()
+assert_split_row_geometry(objects["weather.header"])
+assert(objects["weather.header"].options.label.string == "Neenah  ↗")
+assert_split_row_geometry(objects["weather.meta"])
+assert(objects["weather.meta"].options.label.string:find("Feels 42°", 1, true))
+local weather_slot = collect_popup_items("weather.temp.slot.")[1]
+assert_split_row_geometry(weather_slot)
+SETUP_POPUP_HOVER = real_setup_hover
 
+objects = {}
+exec_commands = {}
+custom_exec_responder = function()
+	return "   42  45.0  2.0  BusyApp\n    1  12.0  1.0  WindowServer\n"
+end
+local cpu = dofile(bar .. "config/items/stats/cpu.lua")
+cpu.events.cpu_update({ total_load = "45" })
+cpu.events["mouse.entered"]()
+assert_split_row_geometry(objects["cpu.details.header"])
+assert(objects["cpu.details.header"].options.label.string == "45% · Activity  ↗")
+assert(objects["cpu.details.1"].options.label.string:find("BusyApp", 1, true))
+objects["cpu.details.1"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("42 BusyApp", 1, true))
+delay_queue = {}
+objects["cpu.details.1"].events["mouse.clicked"]({ BUTTON = "right" })
+assert(exec_commands[#exec_commands]:find("kill -TERM 42", 1, true))
+local before_protected = #exec_commands
+objects["cpu.details.2"].events["mouse.clicked"]({ BUTTON = "right" })
+assert(#exec_commands == before_protected, "protected WindowServer must not be killed")
+assert(objects["cpu.details.2"].options.label.string:find("Protected:", 1, true))
+delay_queue = nil
+
+objects = {}
 dofile(bar .. "config/items/stats/network.lua")
 assert(objects["network.down"].options.width == settings.widths.network_stack)
 assert(objects["network.up"].options.width == nil)
 assert(objects["network.up"].options.background.padding_right == -settings.widths.network_stack)
+assert_split_row_geometry(objects["network.header"])
+
+custom_exec_responder = nil
+Sbar.exec = orig_sbar_exec
 
 print("PASS Lua bracket, Wi-Fi field positions, GitHub popup UI/UX and cache invalidation")

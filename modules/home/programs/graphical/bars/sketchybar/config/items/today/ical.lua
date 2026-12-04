@@ -1,11 +1,21 @@
 #!/usr/bin/env lua
+
 local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local icons = require("helpers.icons")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
+
 local last_events = nil
-local item_index = 0
 local refresh_in_flight = false
+local event_limit = settings.calendar.event_limit
+local title_width = settings.calendar.title_width
+local char_width = settings.calendar.char_width
+local min_popup_width = 320
+local max_popup_width = 520
+local time_column_width = 96
+local separator = "|%|"
+local separator_arg = "/" .. separator .. "/"
 
 local ical = Sbar.add("item", "ical", {
 	icon = {
@@ -29,7 +39,7 @@ local ical = Sbar.add("item", "ical", {
 	},
 	popup = {
 		align = "right",
-		height = settings.dimensions.popup_height,
+		height = settings.spacing.none,
 	},
 	position = "right",
 	y_offset = settings.offsets.stack_bottom_y,
@@ -39,56 +49,19 @@ local ical = Sbar.add("item", "ical", {
 local calendar_popup = {
 	item = ical,
 }
-local popup_anchor = ical
-local hover_targets = {}
-local popup_targets = {}
-local event_limit = settings.calendar.event_limit
-local title_width = settings.calendar.title_width
-local char_width = settings.calendar.char_width
-local separator = "|%|"
-local separator_arg = "/" .. separator .. "/"
 
-local function popup_position()
-	return "popup." .. popup_anchor.name
-end
-
-local function popup_off_script()
-	return "sketchybar --set " .. popup_anchor.name .. " popup.drawing=off"
-end
-
-local function show_popup()
-	popup_anchor:set({ popup = { drawing = true } })
-end
-
-local function hide_popup()
-	popup_anchor:set({ popup = { drawing = false } })
-end
-
-local function setup_hover_target(target)
-	if target == nil or target.name == nil or hover_targets[target.name] then
-		return
-	end
-
-	hover_targets[target.name] = true
-
-	target:subscribe("mouse.entered", function()
-		show_popup()
-	end)
-	target:subscribe({ "mouse.exited", "mouse.exited.global" }, function()
-		hide_popup()
-	end)
-end
-
-local function add_popup_item(name, config)
-	local item = Sbar.add("item", name, config)
-	setup_hover_target(item)
-	return item
-end
-
-local function next_item_name(prefix)
-	item_index = item_index + 1
-	return "ical.popup." .. prefix .. "." .. tostring(item_index)
-end
+local render_loading
+local controller = popup.new(ical, {
+	targets = { ical },
+	on_open = function()
+		if last_events == nil and render_loading then
+			render_loading()
+		end
+	end,
+	on_right_click = function()
+		Sbar.trigger("ical_update")
+	end,
+})
 
 local function split_lines(value)
 	local lines = {}
@@ -247,39 +220,49 @@ local function date_label(value)
 	return weekday_label(parsed_year, parsed_month, parsed_day)
 end
 
-local function has_url(value)
-	return tostring(value or ""):match("^https?://") ~= nil
-end
-
 local function has_attendees(value)
 	local text = tostring(value or "")
 	return text:match("@") ~= nil or text:match(",") ~= nil
 end
 
-local function event_badge(event)
+local function is_video_detail(value)
+	local lower = tostring(value or ""):lower()
+	return lower:find("microsoft teams", 1, true) ~= nil
+		or lower:find("teams.microsoft", 1, true) ~= nil
+		or lower:find("zoom.us", 1, true) ~= nil
+		or lower:find("meet.google", 1, true) ~= nil
+		or lower:find("webex", 1, true) ~= nil
+end
+
+local function extract_event_metadata(event)
 	local badges = {}
+	local url = nil
 
 	for _, detail in ipairs(event.details) do
 		local text = STR_TRIM(detail)
-		local lower = text:lower()
+		local found_url = text:match("(https?://%S+)")
+		if found_url ~= nil and url == nil then
+			url = found_url
+		end
 
-		if has_url(text) then
-			table.insert(badges, "󰖟")
+		if is_video_detail(text) then
+			table.insert(badges, icons.calendar.video)
+		elseif found_url ~= nil then
+			table.insert(badges, icons.calendar.link)
 		elseif has_attendees(text) then
-			table.insert(badges, "󰀉")
-		elseif lower:find("microsoft teams", 1, true) then
-			table.insert(badges, "")
+			table.insert(badges, icons.calendar.attendees)
 		elseif text ~= "" then
-			table.insert(badges, "")
+			table.insert(badges, icons.calendar.location)
 		end
 	end
 
-	return table.concat(badges, " ")
+	return table.concat(badges, " "), url
 end
 
 local function event_label(event)
-	local badge = event_badge(event)
-	return badge == "" and event.title or badge .. "  " .. event.title
+	local badge, url = extract_event_metadata(event)
+	local text = badge == "" and event.title or badge .. "  " .. event.title
+	return text, url
 end
 
 local function text_length(value)
@@ -288,18 +271,25 @@ local function text_length(value)
 	return count
 end
 
+local function truncate_to_width(value, label_width)
+	local limit = math.floor((label_width - settings.spacing.popup_wide) / char_width)
+	return TRUNCATE_TEXT(value, math.min(title_width, math.max(12, limit)))
+end
+
 local function rendered_layout(groups)
 	local max_label_length = #"No events in next 7 days"
 	local rendered = 0
 
 	for _, group in ipairs(groups) do
 		if #group.events > 0 and rendered < event_limit then
-			max_label_length = math.max(max_label_length, text_length(date_label(group.date)))
+			max_label_length = math.max(max_label_length, text_length(date_label(group.date)) + 6)
 
 			for _, event in ipairs(group.events) do
 				if rendered < event_limit then
+					local label_text, url = event_label(event)
+					local suffix_len = url and 3 or 0
 					max_label_length =
-						math.max(max_label_length, math.min(text_length(event_label(event)), title_width))
+						math.max(max_label_length, math.min(text_length(label_text) + suffix_len, title_width))
 					rendered = rendered + 1
 				end
 			end
@@ -307,21 +297,13 @@ local function rendered_layout(groups)
 	end
 
 	local desired_label_width = math.ceil(max_label_length * char_width) + settings.spacing.popup_wide
-	local popup_width = math.min(
-		settings.widths.today_popup_max,
-		math.max(settings.widths.today_popup, settings.widths.today_popup_time + desired_label_width)
-	)
+	local popup_width = math.min(max_popup_width, math.max(min_popup_width, time_column_width + desired_label_width))
 
 	return {
 		popup_width = popup_width,
-		label_width = popup_width - settings.widths.today_popup_time,
-		time_width = settings.widths.today_popup_time,
+		label_width = popup_width - time_column_width,
+		time_width = time_column_width,
 	}
-end
-
-local function truncate_to_width(value, label_width)
-	local limit = math.floor((label_width - settings.spacing.popup_wide) / char_width)
-	return TRUNCATE_TEXT(value, math.min(title_width, math.max(12, limit)))
 end
 
 local function parse_events(output)
@@ -387,72 +369,83 @@ local function parse_events(output)
 	return groups
 end
 
-local function add_message_row(message, color, layout)
-	local row_layout = layout
-		or {
-			label_width = settings.widths.today_popup_label,
-			time_width = settings.widths.today_popup_time,
-		}
-	add_popup_item(next_item_name("message"), {
-		icon = {
-			string = icons.ical,
-			color = color or colors.yellow,
-			font = {
-				family = settings.font,
-				size = settings.font_sizes.popup_message,
-			},
-			width = row_layout.time_width,
-		},
-		label = {
-			string = truncate_to_width(message, row_layout.label_width),
-			width = row_layout.label_width,
-		},
-		position = popup_position(),
-		click_script = popup_off_script(),
+local function add_calendar_header(popup_width, summary_text)
+	controller:add_header(controller:next_name("header"), popup_width, {
+		icon = icons.ical,
+		icon_color = colors.blue,
+		title = "Calendar",
+		summary = summary_text,
+		icon_ratio = 0.45,
+		on_click = function()
+			Sbar.exec("open -a Calendar", function() end)
+			controller:close()
+		end,
+		on_right_click = function()
+			Sbar.trigger("ical_update")
+		end,
 	})
+	controller:add_separator(controller:next_name("header_rule"), popup_width)
 end
 
-local function add_width_floor(layout)
-	add_popup_item(next_item_name("width_floor"), {
-		icon = {
-			drawing = false,
-		},
-		label = {
-			drawing = false,
-		},
-		background = {
-			height = settings.spacing.hairline,
-		},
-		padding_left = settings.spacing.none,
-		padding_right = settings.spacing.none,
-		position = popup_position(),
-		width = (layout and layout.popup_width) or settings.widths.today_popup,
+render_loading = function()
+	local popup_width = min_popup_width
+	controller:clear()
+	add_calendar_header(popup_width, "Loading…  ↗")
+	controller:add_item_row(controller:next_name("loading"), popup_width, {
+		icon = icons.loading,
+		icon_color = colors.subtext0,
+		label = "Checking schedule…",
+		label_color = colors.subtext0,
+		interactive = false,
 	})
+	controller:add_width_floor(controller:next_name("width_floor"), popup_width)
 end
 
-local function add_day_spacer(layout)
-	add_popup_item(next_item_name("day_spacer"), {
-		icon = {
-			drawing = false,
-		},
-		label = {
-			drawing = false,
-		},
-		background = {
-			height = settings.spacing.medium,
-		},
-		padding_left = settings.spacing.none,
-		padding_right = settings.spacing.none,
-		position = popup_position(),
-		width = (layout and layout.popup_width) or settings.widths.today_popup,
+local function render_message(message, color, summary_text)
+	local popup_width = math.max(min_popup_width, settings.widths.today_popup)
+	controller:clear()
+	add_calendar_header(popup_width, summary_text or "0 upcoming  ↗")
+	controller:add_item_row(controller:next_name("message"), popup_width, {
+		icon = icons.checkmark,
+		icon_color = color or colors.green,
+		label = truncate_to_width(message, popup_width - 44),
+		label_color = colors.subtext0,
+		interactive = false,
 	})
+	controller:add_width_floor(controller:next_name("width_floor"), popup_width)
+end
+
+local function count_summary(groups)
+	local today = os.date("%Y-%m-%d")
+	local today_count = 0
+	local total_count = 0
+
+	for _, group in ipairs(groups) do
+		local n = #group.events
+		total_count = total_count + n
+		if group.date == today then
+			today_count = today_count + n
+		end
+	end
+
+	return today_count, total_count
 end
 
 local function render_groups(groups)
+	local today_count, total_count = count_summary(groups)
+	if total_count == 0 then
+		render_message("No events in next 7 days", colors.green, "All clear  ↗")
+		return 0, 0
+	end
+
+	local layout = rendered_layout(groups)
+	local summary = string.format("%d today · %d upcoming  ↗", today_count, total_count)
 	local rendered = 0
 	local omitted = 0
 	local has_rendered_group = false
-	local layout = rendered_layout(groups)
+
+	controller:clear()
+	add_calendar_header(layout.popup_width, summary)
 
 	for _, group in ipairs(groups) do
 		if #group.events > 0 then
@@ -460,25 +453,18 @@ local function render_groups(groups)
 				omitted = omitted + #group.events
 			else
 				if has_rendered_group then
-					add_day_spacer(layout)
+					controller:add_spacer(
+						controller:next_name("day_spacer"),
+						layout.popup_width,
+						settings.spacing.row_gap
+					)
 				end
 
-				add_popup_item(next_item_name("day"), {
-					icon = {
-						string = date_label(group.date),
-						color = colors.blue,
-						font = {
-							style = "Bold",
-							size = settings.font_sizes.popup_message,
-						},
-						width = layout.time_width,
-					},
-					label = {
-						string = "",
-						width = layout.label_width,
-					},
-					position = popup_position(),
-					click_script = popup_off_script(),
+				controller:add_section_header(controller:next_name("day"), layout.popup_width, {
+					icon = icons.ical,
+					title = date_label(group.date),
+					right_text = tostring(#group.events),
+					color = colors.blue,
 				})
 				has_rendered_group = true
 
@@ -486,26 +472,46 @@ local function render_groups(groups)
 					if rendered >= event_limit then
 						omitted = omitted + 1
 					else
-						local label = truncate_to_width(event_label(event), layout.label_width)
+						local raw_label, event_url = event_label(event)
+						local time_str = compact_datetime(event.datetime)
+						local suffix = event_url and "  ↗" or ""
+						local display_label = truncate_to_width(raw_label, layout.label_width - (#suffix * 7)) .. suffix
 
-						add_popup_item(next_item_name("event"), {
-							icon = {
-								string = compact_datetime(event.datetime),
-								color = colors.yellow,
-								font = {
-									style = "Bold",
-									size = settings.font_sizes.popup_message,
-									features = settings.numeric_font_features,
-								},
-								width = layout.time_width,
-							},
-							label = {
-								string = label,
-								width = layout.label_width,
-							},
-							position = popup_position(),
-							click_script = popup_off_script(),
+						local row = controller:add_kv_row(controller:next_name("event"), layout.popup_width, {
+							key = time_str,
+							key_color = colors.yellow,
+							key_style = "Bold",
+							key_size = settings.font_sizes.popup_message,
+							value = display_label,
+							value_color = colors.text,
+							value_align = "left",
+							value_style = "Medium",
+							value_size = settings.font_sizes.popup_row,
+							left_width = layout.time_width,
+							padding_left = settings.spacing.bar_left,
 						})
+
+						row:subscribe("mouse.clicked", function(env)
+							if env and env.BUTTON == "right" then
+								local copy_text = event_url or (time_str .. " - " .. event.title)
+								popup.copy_with_feedback(row, copy_text, function()
+									row:set({
+										label = {
+											string = display_label,
+											color = colors.text,
+										},
+									})
+								end)
+								return
+							end
+
+							if event_url ~= nil then
+								Sbar.exec("open " .. SHELL_QUOTE(event_url), function() end)
+							else
+								Sbar.exec("open -a Calendar", function() end)
+							end
+							controller:close()
+						end)
 
 						rendered = rendered + 1
 					end
@@ -514,49 +520,25 @@ local function render_groups(groups)
 		end
 	end
 
-	if rendered == 0 and omitted == 0 then
-		add_message_row("No events in next 7 days", colors.subtext0, layout)
-	elseif omitted > 0 then
-		add_popup_item(next_item_name("omitted"), {
-			icon = {
-				string = "",
-				width = layout.time_width,
-			},
-			label = {
-				string = "+ " .. tostring(omitted) .. " more",
-				color = colors.subtext0,
-				width = layout.label_width,
-			},
-			position = popup_position(),
-			click_script = popup_off_script(),
+	if omitted > 0 then
+		controller:add_kv_row(controller:next_name("omitted"), layout.popup_width, {
+			key = "",
+			value = "+" .. tostring(omitted) .. " more upcoming",
+			value_color = colors.subtext0,
+			value_align = "left",
+			value_size = settings.font_sizes.popup_message,
+			left_width = layout.time_width,
+			padding_left = settings.spacing.bar_left,
+			interactive = false,
 		})
 	end
 
-	add_width_floor(layout)
+	controller:add_width_floor(controller:next_name("width_floor"), layout.popup_width)
 	return rendered, omitted
 end
 
-local function setup_popup_target(target)
-	if target == nil or target.name == nil or popup_targets[target.name] then
-		return
-	end
-
-	popup_targets[target.name] = true
-	setup_hover_target(target)
-
-	target:subscribe("mouse.clicked", function(env)
-		if env.BUTTON == "left" then
-			POPUP_TOGGLE(popup_anchor.name)
-		elseif env.BUTTON == "right" then
-			Sbar.trigger("ical_update")
-		end
-	end)
-end
-
 function calendar_popup.attach_popup_targets(targets)
-	for _, target in ipairs(targets) do
-		setup_popup_target(target)
-	end
+	controller:attach_targets(targets)
 end
 
 function calendar_popup.set_popup_anchor(anchor)
@@ -564,20 +546,10 @@ function calendar_popup.set_popup_anchor(anchor)
 		return
 	end
 
-	if popup_anchor.name ~= anchor.name then
-		hide_popup()
-		CLEAR_POPUP_ITEMS(popup_anchor.name)
+	if controller.anchor.name ~= anchor.name then
 		last_events = nil
 	end
-
-	popup_anchor = anchor
-	setup_hover_target(popup_anchor)
-	popup_anchor:set({
-		popup = {
-			align = "right",
-			height = settings.dimensions.popup_height,
-		},
-	})
+	controller:set_anchor(anchor)
 end
 
 local function update_events()
@@ -591,7 +563,6 @@ local function update_events()
 	end
 
 	refresh_in_flight = true
-	item_index = 0
 
 	local command = "icalBuddy -sd -nrd -npn -df '%Y-%m-%d' -tf '%I:%M %p' -b '' -ps "
 		.. SHELL_QUOTE(separator_arg)
@@ -606,18 +577,15 @@ local function update_events()
 		end
 
 		last_events = events
-		CLEAR_POPUP_ITEMS(popup_anchor.name)
 
 		if IS_EMPTY(events) then
-			add_message_row("No events in next 7 days", colors.subtext0)
-			add_width_floor()
+			render_message("No events in next 7 days", colors.green, "All clear  ↗")
 			logger.warn("ical", "empty_events", {})
 			return
 		end
 
 		if events:match("^%s*error:") then
-			add_message_row(TRUNCATE_TEXT(STR_TRIM(events), title_width), colors.red)
-			add_width_floor()
+			render_message(TRUNCATE_TEXT(STR_TRIM(events), title_width), colors.red, "Error  ↗")
 			logger.warn("ical", "command_error", { message = STR_TRIM(events) })
 			return
 		end
@@ -629,7 +597,5 @@ local function update_events()
 end
 
 ical:subscribe({ "routine", "forced", "ical_update", "system_woke_debounced" }, update_events)
-
-setup_popup_target(ical)
 
 return calendar_popup
