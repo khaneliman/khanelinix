@@ -15,6 +15,13 @@ let
   };
 in
 {
+  SessionStart = [
+    {
+      matcher = "startup|resume|clear|compact";
+      hooks = [ (hook "session-start") ];
+    }
+  ];
+
   UserPromptSubmit = [
     {
       matcher = "*";

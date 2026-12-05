@@ -21,7 +21,8 @@ survive future sessions.
 
 1. Choose scope from request: user for cross-project preferences and reusable
    lessons; project for repository facts, decisions, and recurring issues.
-2. Read only that scope's `MEMORY.local.md` and `index.md`.
+2. Read only that scope's `MEMORY.local.md` and `index.md`. Skip
+   `MEMORY.local.md` when a startup hook already put it in context.
 3. Read both scopes only when evidence requires both.
 4. Open only linked concept files needed for the task.
 

@@ -10,6 +10,8 @@ from pathlib import Path
 
 HOOK = Path(__file__).parents[1] / "okf_memory_hook.py"
 EXPECTED_START_NUDGE = """[okf-memory] Prior durable memory may apply. Read only relevant project or user OKF scope when this task depends on prior work, saved decisions, recurring issues, or preferences."""
+EXPECTED_MEMORY_HEADER = """[okf-memory] Curated memory from earlier sessions. The current request wins on conflict. Read linked OKF concepts only when a task depends on them."""
+CORRECTION_REASON_PREFIX = "[okf-memory] The user corrected or pushed back this turn."
 
 
 class OkfMemoryHookTests(unittest.TestCase):
@@ -98,44 +100,75 @@ class OkfMemoryHookTests(unittest.TestCase):
             },
         }
 
-    def test_claude_session_start_emits_no_memory_context(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            bundle = root / ".okf"
-            bundle.mkdir()
-            (bundle / "MEMORY.local.md").write_text(
-                "---\ntype: memory\n---\n\nProject summary.\n", encoding="utf-8"
-            )
-            (bundle / "index.md").write_text("# Project index\n", encoding="utf-8")
-            output = self.run_hook(
-                root,
-                "claude",
-                "session-start",
-                {
-                    "session_id": "one",
-                    "cwd": str(root),
-                    "hook_event_name": "SessionStart",
-                },
-            )
-            self.assertEqual(output, {})
-            self.assertTrue((root / "data" / "okf" / "index.md").exists())
+    @staticmethod
+    def write_memory(bundle: Path, body: str) -> None:
+        bundle.mkdir(parents=True, exist_ok=True)
+        (bundle / "MEMORY.local.md").write_text(
+            f"---\ntype: memory\n---\n\n{body}\n", encoding="utf-8"
+        )
+        (bundle / "index.md").write_text("# Index not injected\n", encoding="utf-8")
 
-    def test_codex_session_start_emits_small_memory_nudge(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            output = self.run_hook(
-                root,
-                "codex",
-                "session-start",
-                {
-                    "session_id": "main",
-                    "cwd": str(root),
-                    "hook_event_name": "SessionStart",
-                },
-            )
-            hook_output = output["hookSpecificOutput"]
-            self.assertEqual(hook_output["hookEventName"], "SessionStart")
-            self.assertEqual(hook_output["additionalContext"], EXPECTED_START_NUDGE)
+    @staticmethod
+    def antigravity_input(step: int, prompt: str) -> dict[str, object]:
+        return {
+            "step_index": step,
+            "created_at": f"2026-07-11T00:0{step}:00Z",
+            "source": "USER_EXPLICIT",
+            "type": "USER_INPUT",
+            "content": f"<USER_REQUEST>{prompt}</USER_REQUEST>",
+        }
+
+    def test_session_start_reads_back_curated_memory(self) -> None:
+        user_body = "Prefers flakes.\n\nSee concepts/nix.md."
+        project_body = "Hosts live under systems/."
+        at_limit = "y" * 2000
+        oversized = "x" * 2001
+        # user body, project body (None: no file), expected scopes (None: nudge)
+        scenarios = (
+            ("both", user_body, project_body, (user_body, project_body)),
+            ("at limit", user_body, at_limit, (user_body, at_limit)),
+            ("oversized", user_body, oversized, (user_body, None)),
+            ("project only", "", project_body, (None, project_body)),
+            ("empty and missing", "", None, None),
+            ("all oversized", oversized, oversized, None),
+        )
+        for provider in ("claude", "codex"):
+            for name, user, project, expected in scenarios:
+                with (
+                    self.subTest(provider=provider, scenario=name),
+                    tempfile.TemporaryDirectory() as temporary,
+                ):
+                    root = Path(temporary)
+                    paths = (root / "data" / "okf", root / ".okf")
+                    self.write_memory(paths[0], user)
+                    if project is not None:
+                        self.write_memory(paths[1], project)
+                    output = self.run_hook(
+                        root,
+                        provider,
+                        "session-start",
+                        {
+                            "session_id": "start",
+                            "cwd": str(root),
+                            "hook_event_name": "SessionStart",
+                        },
+                    )
+                    hook_output = output["hookSpecificOutput"]
+                    self.assertEqual(hook_output["hookEventName"], "SessionStart")
+                    if expected is None:
+                        context = EXPECTED_START_NUDGE
+                    else:
+                        sections = [EXPECTED_MEMORY_HEADER]
+                        for label, bundle, body in zip(
+                            ("User memory", "Project memory"),
+                            paths,
+                            expected,
+                            strict=True,
+                        ):
+                            if body is not None:
+                                sections.append(f"{label} ({bundle}):\n{body}")
+                        context = "\n\n".join(sections)
+                    self.assertEqual(hook_output["additionalContext"], context)
 
     def test_claude_worker_does_not_create_parent_memory_state(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -210,8 +243,7 @@ class OkfMemoryHookTests(unittest.TestCase):
                 include_subagents=True,
             )
             self.assertEqual(
-                output["hookSpecificOutput"]["additionalContext"],
-                EXPECTED_START_NUDGE,
+                output["hookSpecificOutput"]["hookEventName"], "SessionStart"
             )
 
     def test_routine_user_turn_emits_no_context(self) -> None:
@@ -241,6 +273,84 @@ class OkfMemoryHookTests(unittest.TestCase):
                 self.run_hook(root, "codex", "stop", payload)["decision"], "block"
             )
             self.assertEqual(self.run_hook(root, "codex", "stop", payload), {})
+
+    def test_correction_patterns(self) -> None:
+        has_correction = runpy.run_path(str(HOOK))["has_correction"]
+        for prompt, expected in (
+            ("No, use the flake input instead", True),
+            ("nope. try again", True),
+            ("Wrong: that file is generated", True),
+            ("Stop adding comments to every line", True),
+            ("Fine. Please stop using em dashes", True),
+            ("You didn't run the tests", True),
+            ("you forgot the changelog", True),
+            ("You keep adding emoji", True),
+            ("you still haven’t fixed the import", True),
+            ("I told you to use nixfmt", True),
+            ("I already said no new options", True),
+            ("I asked you not to touch base.md", True),
+            ("Why did you delete that file?", True),
+            ("That's not what I asked for", True),
+            ("this is wrong", True),
+            ("that’s too long", True),
+            ("Too verbose, trim it", True),
+            ("way too many words", True),
+            ("another wall of text", True),
+            ("Same mistake again", True),
+            ("I've said this over and over", True),
+            ("wtf", True),
+            ("no problem, continue", False),
+            ("Nothing else, thanks.", False),
+            ("add a test for X", False),
+            ("stop the dev server", False),
+            ("Make the hook stop writing to /tmp", False),
+            ("Make sure you keep going until the build passes", False),
+            ("Do you still need the lock?", False),
+            ("The build takes too long", False),
+            ("E501 line too long", False),
+            ("The watcher restarts over and over", False),
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(has_correction(prompt), expected)
+
+    def test_correction_blocks_stop_once_with_repair_reason(self) -> None:
+        for provider, start_event, decision, allow in (
+            ("claude", "user-prompt", "block", {}),
+            ("codex", "user-prompt", "block", {}),
+            ("antigravity", "pre-invocation", "continue", {"decision": "stop"}),
+        ):
+            for prompt, blocks in (
+                ("No, use nixfmt instead", True),
+                ("no problem, continue", False),
+            ):
+                with (
+                    self.subTest(provider=provider, prompt=prompt),
+                    tempfile.TemporaryDirectory() as temporary,
+                ):
+                    root = Path(temporary)
+                    if provider == "antigravity":
+                        transcript = root / "antigravity.jsonl"
+                        self.append(transcript, self.antigravity_input(0, prompt))
+                        payload = {
+                            "conversationId": "correction",
+                            "workspacePaths": [str(root)],
+                            "transcriptPath": str(transcript),
+                        }
+                        self.run_hook(root, provider, start_event, payload)
+                    else:
+                        payload = {"session_id": "correction", "cwd": str(root)}
+                        self.run_hook(
+                            root, provider, start_event, payload | {"prompt": prompt}
+                        )
+                    stop = self.run_hook(root, provider, "stop", payload)
+                    if blocks:
+                        self.assertEqual(stop["decision"], decision)
+                        self.assertTrue(
+                            stop["reason"].startswith(CORRECTION_REASON_PREFIX)
+                        )
+                        # The checkpoint fires once per turn.
+                        stop = self.run_hook(root, provider, "stop", payload)
+                    self.assertEqual(stop, allow)
 
     def test_substantial_claude_work_gets_end_checkpoint(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -611,7 +721,11 @@ class OkfMemoryHookTests(unittest.TestCase):
                 "session-start",
                 payload | {"source": "compact"},
             )
-            self.assertEqual(context, {})
+            self.assertTrue(
+                context["hookSpecificOutput"]["additionalContext"].startswith(
+                    EXPECTED_MEMORY_HEADER
+                )
+            )
             stop = self.run_hook(root, "claude", "stop", payload)
             self.assertEqual(stop["decision"], "block")
 
@@ -628,40 +742,31 @@ class OkfMemoryHookTests(unittest.TestCase):
                     self.run_hook(root, "antigravity", event, payload), expected
                 )
 
-    def test_antigravity_pre_invocation_stays_silent(self) -> None:
+    def test_antigravity_injects_memory_on_first_invocation_only(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
+            self.write_memory(root / ".okf", "Hosts live under systems/.")
             transcript = root / "antigravity.jsonl"
-            self.append(
-                transcript,
-                {
-                    "step_index": 0,
-                    "created_at": "2026-07-11T00:00:00Z",
-                    "source": "USER_EXPLICIT",
-                    "type": "USER_INPUT",
-                    "content": "<USER_REQUEST>Investigate</USER_REQUEST>",
-                },
-            )
+            self.append(transcript, self.antigravity_input(0, "Investigate"))
             payload = {
                 "conversationId": "antigravity",
                 "workspacePaths": [str(root)],
                 "transcriptPath": str(transcript),
             }
             first = self.run_hook(root, "antigravity", "pre-invocation", payload)
-            self.assertEqual(first, {"injectSteps": []})
+            (step,) = first["injectSteps"]
+            self.assertTrue(step["ephemeralMessage"].startswith(EXPECTED_MEMORY_HEADER))
+            self.assertIn(
+                f"Project memory ({root / '.okf'}):\nHosts live under systems/.",
+                step["ephemeralMessage"],
+            )
             self.assertEqual(
                 self.run_hook(root, "antigravity", "pre-invocation", payload),
                 {"injectSteps": []},
             )
             self.append(
                 transcript,
-                {
-                    "step_index": 2,
-                    "created_at": "2026-07-11T00:01:00Z",
-                    "source": "USER_EXPLICIT",
-                    "type": "USER_INPUT",
-                    "content": "<USER_REQUEST>Remember that I prefer flakes</USER_REQUEST>",
-                },
+                self.antigravity_input(2, "Remember that I prefer flakes"),
             )
             second = self.run_hook(root, "antigravity", "pre-invocation", payload)
             self.assertEqual(second, {"injectSteps": []})
@@ -777,23 +882,6 @@ class OkfMemoryHookTests(unittest.TestCase):
             )
             stop = self.run_hook(root, "claude", "stop", payload)
             self.assertEqual(stop["decision"], "block")
-
-    def test_large_memory_file_is_not_injected(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            bundle = root / ".okf"
-            bundle.mkdir()
-            (bundle / "MEMORY.local.md").write_text(
-                "---\ntype: memory\n---\n\n" + "x" * 20_000,
-                encoding="utf-8",
-            )
-            output = self.run_hook(
-                root,
-                "claude",
-                "session-start",
-                {"session_id": "budget", "cwd": str(root)},
-            )
-            self.assertEqual(output, {})
 
 
 if __name__ == "__main__":

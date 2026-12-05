@@ -2,16 +2,26 @@
 
 ## Provider Behavior
 
-Main Codex sessions receive one small startup nudge to read only relevant user
-or project OKF scope. The hook never injects memory bodies. Codex subagents skip
-all OKF lifecycle processing before bundle reads or state writes; set
-`OKF_MEMORY_INCLUDE_SUBAGENTS=1` only for diagnostics.
+Main sessions start with curated memory. Claude Code and Codex inject it at
+session start, including resume, clear, and compaction. Antigravity injects it
+once, as an ephemeral message on the first invocation of a conversation. The
+block holds only each scope's `MEMORY.local.md` body with frontmatter stripped,
+labeled as user or project memory with its bundle path. The hook never injects
+`index.md` or concept files. It skips a missing or empty body, and skips rather
+than truncates a body over the 2000-character limit. When no scope has a body,
+the hook injects a one-line nudge to read relevant OKF scope instead.
 
-Claude Code and Antigravity inject no startup context. Routine user turns stay
-silent for every provider. Prior memory remains on-demand through scoped bundle
-reads. A Stop audit runs once per user turn after explicit durable-memory intent
-or substantial tool work. Background task notifications continue the current
-turn.
+Claude Code workers and Codex subagents skip all OKF lifecycle processing before
+bundle reads or state writes; set `OKF_MEMORY_INCLUDE_SUBAGENTS=1` only for
+diagnostics.
+
+Routine user turns stay silent for every provider, and linked concepts stay
+on-demand through scoped bundle reads. A Stop checkpoint runs at most once per
+user turn after explicit durable-memory intent, substantial tool work, or a user
+correction. After a correction, the checkpoint asks the agent to find the
+instruction, skill, or memory behind the mistake and repair its owner instead of
+running the usual memory check. Background task notifications continue the
+current turn and do not re-arm the checkpoint.
 
 Memory written during a running session is already visible to that agent. Read
 the relevant bundle explicitly when an immediate refresh matters.

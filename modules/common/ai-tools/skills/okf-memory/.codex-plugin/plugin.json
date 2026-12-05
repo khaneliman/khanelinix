@@ -1,6 +1,6 @@
 {
 	"name": "okf-memory",
-	"version": "0.1.6",
+	"version": "0.1.7",
 	"description": "Persist durable cross-provider project and user knowledge.",
 	"author": {
 		"name": "khaneliman"

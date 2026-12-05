@@ -29,6 +29,44 @@ MEMORY_INTENT = (
         re.IGNORECASE,
     ),
 )
+# A false positive costs one extra Stop block, so each pattern targets phrasing
+# aimed at the agent rather than words that also describe routine code work.
+CORRECTION = (
+    re.compile(r"^\s*(?:no|nope|wrong)[,.!:]", re.IGNORECASE),
+    re.compile(
+        r"(?:^|[.!?]\s+)(?:please\s+|just\s+)?"
+        r"stop\s+(?:doing|using|adding|making|writing)\b",
+        re.IGNORECASE | re.MULTILINE,
+    ),
+    re.compile(
+        r"\byou\s+(?:didn['’]?t|did\s+not|forgot|missed|ignored|broke"
+        r"|keep\s+(?:doing|using|adding|making|writing|ignoring|forgetting"
+        r"|breaking|missing|repeating)"
+        r"|still\s+(?:didn['’]?t|did\s+not|haven['’]?t|have\s+not"
+        r"|don['’]?t|do\s+not))\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bi\s+(?:told\s+you|already\s+said|asked\s+(?:you\s+)?(?:to|for|not))\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bwhy\s+(?:did|are|would)\s+you\b", re.IGNORECASE),
+    re.compile(r"\bnot\s+what\s+i\s+(?:asked|wanted|meant)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:that['’]?s|that\s+is|this\s+is)\s+(?:wrong|incorrect|too\s+long)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\btoo\s+(?:verbose|wordy)\b|\bway\s+too\s+many\s+words\b"
+        r"|\bwall\s+of\s+text\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bsame\s+mistake\b|\bwtf\b"
+        r"|\b(?:said|told\s+you|asked)\b[^.!?\n]{0,30}\bover\s+and\s+over\b",
+        re.IGNORECASE,
+    ),
+)
 DIRECT_MUTATIONS = {
     "apply_patch",
     "code_action",
@@ -43,10 +81,15 @@ DIRECT_MUTATIONS = {
 }
 SHELL_TOOLS = {"bash", "exec", "exec_command", "run_command", "shell"}
 TOOL_THRESHOLD = int(os.environ.get("OKF_MEMORY_TOOL_THRESHOLD", "12"))
+MEMORY_CHAR_LIMIT = 2000
+
+MEMORY_HEADER = """[okf-memory] Curated memory from earlier sessions. The current request wins on conflict. Read linked OKF concepts only when a task depends on them."""
 
 START_NUDGE = """[okf-memory] Prior durable memory may apply. Read only relevant project or user OKF scope when this task depends on prior work, saved decisions, recurring issues, or preferences."""
 
 CHECKPOINT = """[okf-memory] End-of-task memory check: did this task settle a decision, recurring pitfall, or preference that no skill, contributor document, or code comment already owns? If yes, invoke okf-memory and update the matching project or user OKF concept in place, replacing superseded text. If no, finish normally. This checkpoint runs once per user turn."""
+
+CORRECTION_CHECKPOINT = """[okf-memory] The user corrected or pushed back this turn. Before finishing, find the instruction, skill, or memory that caused or failed to prevent the mistake and repair its owner: workflow rules in the skill or shared instructions, facts and preferences in the matching OKF concept. Replace superseded text instead of adding a competing rule. If it was a one-off, finish normally. Report any change in one line."""
 
 
 def load_payload() -> dict[str, Any]:
@@ -67,6 +110,10 @@ def first_string(payload: dict[str, Any], *names: str) -> str:
 
 def has_memory_intent(prompt: str) -> bool:
     return any(pattern.search(prompt) for pattern in MEMORY_INTENT)
+
+
+def has_correction(prompt: str) -> bool:
+    return any(pattern.search(prompt) for pattern in CORRECTION)
 
 
 def project_root(payload: dict[str, Any]) -> Path:
@@ -140,6 +187,29 @@ def bundles(payload: dict[str, Any]) -> tuple[Path, Path]:
     user = user_bundle()
     ensure_user_bundle(user)
     return user, project_root(payload) / ".okf"
+
+
+def memory_body(bundle: Path) -> str:
+    try:
+        text = (bundle / "MEMORY.local.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    frontmatter = re.match(
+        r"---[ \t]*\r?\n(?:.*?\r?\n)?---[ \t]*(?:\r?\n|$)", text, re.DOTALL
+    )
+    body = (text[frontmatter.end() :] if frontmatter else text).strip()
+    # Skip rather than truncate: an oversized body already violates the curation
+    # limit that check-bundle.sh enforces, so no partial summary is trusted.
+    return body if len(body) <= MEMORY_CHAR_LIMIT else ""
+
+
+def startup_context(paths: tuple[Path, Path]) -> str:
+    sections = [MEMORY_HEADER]
+    for label, bundle in zip(("User memory", "Project memory"), paths, strict=True):
+        body = memory_body(bundle)
+        if body:
+            sections.append(f"{label} ({bundle}):\n{body}")
+    return "\n\n".join(sections) if len(sections) > 1 else START_NUDGE
 
 
 def bundle_digest(paths: tuple[Path, Path]) -> str:
@@ -378,6 +448,7 @@ def reset_turn(
 ) -> None:
     state.update(
         baseline=bundle_digest(memory_paths),
+        correction=has_correction(prompt),
         explicit_intent=has_memory_intent(prompt),
         stop_reminded=False,
         transcript=transcript_snapshot(payload),
@@ -586,19 +657,23 @@ def handle_start(provider: str, payload: dict[str, Any]) -> None:
             if not state or reason in ("startup", "clear"):
                 state.clear()
                 reset_turn(state, prompt, marker, payload, memory_paths)
-        if provider == "codex":
-            emit_context(
-                first_string(payload, "hook_event_name") or "SessionStart",
-                START_NUDGE,
-            )
-        else:
-            emit_no_context(provider)
+        emit_context(
+            first_string(payload, "hook_event_name") or "SessionStart",
+            startup_context(memory_paths),
+        )
         return
 
+    # Antigravity has no session-start event; an empty state marks the first
+    # invocation of a conversation.
     with locked_state(path) as state:
-        if not state or marker and marker != state.get("turn_marker"):
+        first_invocation = not state
+        if first_invocation or marker and marker != state.get("turn_marker"):
             reset_turn(state, prompt, marker, payload, memory_paths)
-    emit_no_context(provider)
+    if first_invocation:
+        context = startup_context(memory_paths)
+        print(json.dumps({"injectSteps": [{"ephemeralMessage": context}]}))
+    else:
+        emit_no_context(provider)
 
 
 def handle_user_prompt(provider: str, payload: dict[str, Any]) -> None:
@@ -630,8 +705,9 @@ def handle_stop(provider: str, payload: dict[str, Any]) -> None:
         tool_count, write_receipt = analyze_records(provider, records, memory_paths)
         current_digest = bundle_digest(memory_paths)
         persisted = write_receipt and current_digest != state.get("baseline")
+        correction = bool(state.get("correction"))
         needs_checkpoint = bool(
-            state.get("explicit_intent") or tool_count >= TOOL_THRESHOLD
+            correction or state.get("explicit_intent") or tool_count >= TOOL_THRESHOLD
         )
         should_block = bool(
             needs_checkpoint and not persisted and not state.get("stop_reminded")
@@ -643,10 +719,10 @@ def handle_stop(provider: str, payload: dict[str, Any]) -> None:
             state["transcript"] = current_transcript
     if not should_block:
         emit_allow(provider)
-    elif provider == "antigravity":
-        print(json.dumps({"decision": "continue", "reason": CHECKPOINT}))
-    else:
-        print(json.dumps({"decision": "block", "reason": CHECKPOINT}))
+        return
+    reason = CORRECTION_CHECKPOINT if correction else CHECKPOINT
+    decision = "continue" if provider == "antigravity" else "block"
+    print(json.dumps({"decision": decision, "reason": reason}))
 
 
 def main() -> None:
