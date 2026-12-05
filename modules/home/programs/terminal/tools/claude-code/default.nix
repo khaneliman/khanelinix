@@ -13,6 +13,19 @@ let
 
   cfg = config.khanelinix.programs.terminal.tools.claude-code;
   mcpModuleEnabled = config.khanelinix.programs.terminal.tools.mcp.enable or false;
+  # enableMcpIntegration ships every shared server in Home Manager's generated
+  # plugin and disables entries only through `disabledMcpjsonServers`, which
+  # Claude Code does not apply to plugin servers, so disabled servers still
+  # start and list their tools. Pass only enabled servers instead.
+  isMcpServerEnabled = server: lib.hm.mcp.resolveEnabled server != false;
+  enabledMcpServers = lib.mapAttrs (
+    name: server:
+    lib.hm.mcp.transformMcpServer {
+      inherit server;
+      exclude = [ "enabled" ];
+      extraTransforms = [ (lib.hm.mcp.wrapEnvFilesCommand { inherit pkgs name; }) ];
+    }
+  ) (lib.filterAttrs (_: isMcpServerEnabled) config.programs.mcp.servers);
   aiTools = import (lib.getFile "modules/common/ai-tools") {
     inherit lib pkgs;
     gatewayAvailable = config.khanelinix.services.cliproxyapi.enable or false;
@@ -214,7 +227,7 @@ in
       mutableSettings = true;
       configDir = "${config.xdg.configHome}/claude";
 
-      enableMcpIntegration = mkIf mcpModuleEnabled true;
+      mcpServers = mkIf mcpModuleEnabled enabledMcpServers;
 
       settings = {
         inherit hooks;
