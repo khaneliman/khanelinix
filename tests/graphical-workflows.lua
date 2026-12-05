@@ -1183,6 +1183,42 @@ for _, cmd in ipairs(exec_commands) do
 end
 assert(saw_awake_toggle, "clicking Keep Awake row must run clamshell awake toggle")
 
+delay_queue = {}
+keep_awake.events["mouse.exited.global"]()
+drain_queued_delays()
+local excl_closed = popup_closed
+battery.events["mouse.entered"]()
+battery.events["mouse.exited"]()
+bt.events["mouse.entered"]()
+assert(popup_closed == excl_closed + 1, "opening bluetooth must immediately close departing battery popup")
+drain_queued_delays()
+assert(popup_closed == excl_closed + 1, "expired battery grace timer must not close active bluetooth popup")
+
+bt.events["mouse.clicked"]({ BUTTON = "left" })
+keep_awake.events["mouse.entered"]()
+assert(popup_closed == excl_closed + 2, "opening keep_awake must close pinned bluetooth popup")
+
+custom_exec_responder = function(command)
+	if command == "gh api notifications" then
+		return {}
+	end
+	return ""
+end
+payload = {}
+local github_excl = dofile(bar .. "config/items/control_center/github.lua")
+github_excl.events["mouse.entered"]()
+assert(popup_closed == excl_closed + 3, "opening github must immediately close keep_awake popup")
+github_excl.events["mouse.exited"]()
+keep_awake.events["mouse.entered"]()
+assert(popup_closed == excl_closed + 4, "opening keep_awake must immediately close departing github popup")
+drain_queued_delays()
+assert(popup_closed == excl_closed + 4, "expired github grace timer must not double-close")
+github_excl.events["mouse.clicked"]({ BUTTON = "left" })
+assert(popup_closed == excl_closed + 5, "pinning github must close keep_awake popup")
+vol.icon.events["mouse.entered"]()
+assert(popup_closed == excl_closed + 6, "opening volume must close pinned github popup")
+delay_queue = nil
+
 custom_exec_responder = nil
 Sbar.exec = orig_sbar_exec
 

@@ -4,6 +4,7 @@ local icons = require("helpers.icons")
 local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
 
 local click_refresh_debounce_seconds = 2
 local hover_refresh_cooldown_seconds = 15
@@ -541,21 +542,22 @@ local function more_row_label(group, hidden_count)
 	return prefix .. truncate_text(short_repo_name(group.label), max_repo_chars)
 end
 
+local function close_popup()
+	popup.deactivate(github)
+	popup_hover_generation = popup_hover_generation + 1
+	popup_hovered = false
+	popup_pinned = false
+	POPUP_OFF(github.name)
+end
+
 local function schedule_popup_close()
 	popup_hover_generation = popup_hover_generation + 1
 	local generation = popup_hover_generation
 	DELAY(popup_close_grace_seconds, function()
 		if generation == popup_hover_generation and not popup_hovered and not popup_pinned then
-			POPUP_OFF(github.name)
+			close_popup()
 		end
 	end)
-end
-
-local function close_popup()
-	popup_hover_generation = popup_hover_generation + 1
-	popup_hovered = false
-	popup_pinned = false
-	POPUP_OFF(github.name)
 end
 
 local function attach_popup_hover(item, is_interactive)
@@ -1143,6 +1145,7 @@ local function refresh_github()
 end
 
 local function open_popup()
+	popup.activate(github, close_popup)
 	if (os.time() - last_fetch_time) >= hover_refresh_cooldown_seconds then
 		refresh_github()
 	end

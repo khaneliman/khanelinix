@@ -5,9 +5,11 @@ local app_icons = require("helpers.app_icons")
 local settings = require("helpers.settings")
 local spaces_utils = require("items.spaces.utils")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
 
 local spaces = {}
 local selected_spaces = {}
+local open_preview_space = nil
 
 for i = 1, 10, 1 do
 	local config = spaces_utils.get_space_item_config(tostring(i), false)
@@ -45,12 +47,25 @@ for i = 1, 10, 1 do
 	space:subscribe("mouse.clicked", function(env)
 		local sid = env.SID or tostring(i)
 		if env.BUTTON == "other" then
-			space_popup:set({
-				background = {
-					image = "space." .. tostring(sid),
-				},
-			})
-			space:set({ popup = { drawing = "toggle" } })
+			if open_preview_space == i then
+				open_preview_space = nil
+				popup.deactivate(space)
+				space:set({ popup = { drawing = false } })
+			else
+				popup.activate(space, function()
+					if open_preview_space == i then
+						open_preview_space = nil
+					end
+					space:set({ popup = { drawing = false } })
+				end)
+				space_popup:set({
+					background = {
+						image = "space." .. tostring(sid),
+					},
+				})
+				open_preview_space = i
+				space:set({ popup = { drawing = true } })
+			end
 		elseif env.BUTTON == "right" then
 			Sbar.exec("yabai -m query --spaces --space " .. tostring(sid), function(info)
 				if type(info) == "table" and type(info.windows) == "table" and #info.windows == 0 then
@@ -70,6 +85,10 @@ for i = 1, 10, 1 do
 	end)
 
 	space:subscribe("mouse.exited", function(_)
+		if open_preview_space == i then
+			open_preview_space = nil
+		end
+		popup.deactivate(space)
 		space:set({ popup = { drawing = false } })
 	end)
 end

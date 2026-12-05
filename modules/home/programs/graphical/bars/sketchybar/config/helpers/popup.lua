@@ -9,6 +9,34 @@ local controllers_by_target = setmetatable({}, { __mode = "k" })
 local copy_generations = setmetatable({}, { __mode = "k" })
 
 local default_grace_seconds = 0.2
+local active_popup_key = nil
+local active_popup_close = nil
+
+function popup.close_active(except_key)
+	if active_popup_key ~= nil and active_popup_key ~= except_key then
+		local close_fn = active_popup_close
+		active_popup_key = nil
+		active_popup_close = nil
+		if type(close_fn) == "function" then
+			close_fn()
+		end
+	end
+end
+
+function popup.activate(key, close_fn)
+	if active_popup_key ~= key then
+		popup.close_active(key)
+	end
+	active_popup_key = key
+	active_popup_close = close_fn
+end
+
+function popup.deactivate(key)
+	if active_popup_key == key then
+		active_popup_key = nil
+		active_popup_close = nil
+	end
+end
 
 local function popup_on(anchor)
 	if type(POPUP_ON) == "function" then
@@ -125,6 +153,9 @@ function popup.new(anchor, opts)
 	end
 
 	function controller:open(skip_on_open)
+		popup.activate(self, function()
+			self:close()
+		end)
 		self.hover_generation = self.hover_generation + 1
 		local was_open = self.is_open
 		self.is_open = true
@@ -135,6 +166,7 @@ function popup.new(anchor, opts)
 	end
 
 	function controller:close()
+		popup.deactivate(self)
 		self.hover_generation = self.hover_generation + 1
 		self.is_hovered = false
 		self.is_pinned = false

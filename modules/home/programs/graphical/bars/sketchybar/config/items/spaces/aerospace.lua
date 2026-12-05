@@ -4,8 +4,10 @@ local app_icons = require("helpers.app_icons")
 local settings = require("helpers.settings")
 local spaces_utils = require("items.spaces.utils")
 local logger = require("helpers.logger")
+local popup = require("helpers.popup")
 
 local spaces = {}
+local open_preview_space = nil
 
 local function focus_workspace(workspace)
 	logger.debug("spaces", "focus_request", { workspace = tostring(workspace) })
@@ -54,12 +56,25 @@ for i = 1, 8, 1 do
 	space:subscribe("mouse.clicked", function(env)
 		logger.debug("spaces", "space_clicked", { workspace = tostring(i), button = env.BUTTON })
 		if env.BUTTON == "other" then
-			space_popup:set({
-				background = {
-					image = "space." .. i,
-				},
-			})
-			space:set({ popup = { drawing = "toggle" } })
+			if open_preview_space == i then
+				open_preview_space = nil
+				popup.deactivate(space)
+				space:set({ popup = { drawing = false } })
+			else
+				popup.activate(space, function()
+					if open_preview_space == i then
+						open_preview_space = nil
+					end
+					space:set({ popup = { drawing = false } })
+				end)
+				space_popup:set({
+					background = {
+						image = "space." .. i,
+					},
+				})
+				open_preview_space = i
+				space:set({ popup = { drawing = true } })
+			end
 		elseif env.BUTTON == "left" then
 			focus_workspace(i)
 		elseif env.BUTTON == "right" then
@@ -70,6 +85,10 @@ for i = 1, 8, 1 do
 	end)
 
 	space:subscribe("mouse.exited", function(_)
+		if open_preview_space == i then
+			open_preview_space = nil
+		end
+		popup.deactivate(space)
 		space:set({ popup = { drawing = false } })
 	end)
 end
