@@ -1,0 +1,369 @@
+diff --git a/codexbar-popup.py b/codexbar-popup.py
+index 8ef1aff..75cfceb 100755
+--- a/codexbar-popup.py
++++ b/codexbar-popup.py
+@@ -496,9 +496,12 @@ def format_reset_label(window: dict, mode: str) -> str:
+     return f"Resets {body} {tz_suffix}".rstrip()
+ 
+ 
+-def fetch_fresh() -> list:
++def fetch_fresh(*, force: bool = False) -> list:
++    kwargs = {"check": False, "capture_output": True, "timeout": 30}
++    if force:
++        kwargs["env"] = {**os.environ, "CODEXBAR_FORCE_REFRESH": "1"}
+     try:
+-        result = subprocess.run([str(WRAPPER)], check=False, capture_output=True, timeout=30)
++        result = subprocess.run([str(WRAPPER)], **kwargs)
+     except (FileNotFoundError, subprocess.TimeoutExpired):
+         return load_cached(stale=True)
+     return load_cached(stale=result.returncode != 0)
+@@ -945,19 +948,25 @@ class CodexBarPopup(Gtk.Application):
+         save_config(enabled)
+         self.view = "usage"
+         self.render()
+-        self.refresh(background=True)
+-        # Nudge waybar so the bar reflects the new provider list without
+-        # waiting for the next interval. The signal is wired up in codexbar.jsonc.
+-        subprocess.Popen(["pkill", "-RTMIN+8", "waybar"])
++        # Nudge waybar after the forced refresh updates cached snapshots so
++        # the bar reflects the new provider list without racing the worker.
++        self.refresh(background=True, force=True, notify_waybar=True)
++
++    def refresh(self, *, background: bool, force: bool = False, notify_waybar: bool = False):
++        def run_refresh():
++            new_data = fetch_fresh(force=force)
++            if notify_waybar:
++                subprocess.Popen(["pkill", "-RTMIN+8", "waybar"])
++            return new_data
+ 
+-    def refresh(self, *, background: bool):
+         def worker():
+-            new_data = fetch_fresh()
++            new_data = run_refresh()
+             GLib.idle_add(self._apply_refresh, new_data)
++
+         if background:
+             Thread(target=worker, daemon=True).start()
+         else:
+-            self._apply_refresh(fetch_fresh())
++            self._apply_refresh(run_refresh())
+ 
+     def _apply_refresh(self, new_data: list) -> bool:
+         self.data = new_data
+@@ -996,7 +1005,8 @@ class CodexBarPopup(Gtk.Application):
+             self.tab_buttons[key] = pill
+         self.tabbar.append(Gtk.Box(hexpand=True))
+         self.tabbar.append(self._make_pill(
+-            "↻", ["codexbar-iconbtn"], lambda: self.refresh(background=True)))
++            "↻", ["codexbar-iconbtn"],
++            lambda: self.refresh(background=True, force=True, notify_waybar=True)))
+         self.tabbar.append(self._make_pill(
+             "✕", ["codexbar-iconbtn"], self.quit))
+ 
+diff --git a/codexbar.sh b/codexbar.sh
+index 5772cc8..d9a440d 100755
+--- a/codexbar.sh
++++ b/codexbar.sh
+@@ -117,10 +117,6 @@ setup_antigravity_ssl() {
+     return 0
+ }
+ 
+-if [[ " ${PROVIDERS[*]} " == *" antigravity "* ]]; then
+-    setup_antigravity_ssl
+-fi
+-
+ # Per-provider --source override. Codex uses its local CLI on Linux. Claude
+ # uses OAuth because its `auto` source falls back to macOS-only web access.
+ declare -A SOURCE_OVERRIDES=(
+@@ -229,126 +225,186 @@ CACHE_MAX_AGE_SECS="${CODEXBAR_CACHE_MAX_AGE:-3600}"
+ case "$CACHE_MAX_AGE_SECS" in
+     ''|*[!0-9]*) CACHE_MAX_AGE_SECS=3600 ;;
+ esac
+-CACHE_CAPTURED_AT="$(date -u +%FT%TZ)"
++MIN_REFRESH_SECS="${CODEXBAR_MIN_REFRESH_SECS:-0}"
++case "$MIN_REFRESH_SECS" in
++    ''|*[!0-9]*) MIN_REFRESH_SECS=0 ;;
++esac
++FORCE_REFRESH="${CODEXBAR_FORCE_REFRESH:-0}"
+ LAST_GOOD="$CACHE_DIR/last.json"
++LOCK_FILE="$CACHE_DIR/refresh.lock"
++REFRESH_META="$CACHE_DIR/last-refresh.json"
++LAST_MERGED="$CACHE_DIR/last-merged.json"
++
++write_atomic() {
++    local target="$1"
++    local tmp
++    tmp="$(mktemp "${target}.tmp.XXXXXX")"
++    cat > "$tmp"
++    mv -f "$tmp" "$target"
++}
+ 
+-tmpdir="$(mktemp -d)"
+-trap 'rm -rf "$tmpdir"' EXIT
+-
+-i=0
+-for p in "${PROVIDERS[@]}"; do
+-    (( i > 0 )) && sleep "$STAGGER_SECS"
+-    fetch_provider "$p" > "$tmpdir/$p.json"
+-    i=$((i + 1))
+-done
+-
+-append_merged_entry() {
+-    local entry="$1"
+-    [[ -z "$entry" ]] && return
+-    if (( first )); then
+-        merged+="$entry"
+-        first=0
+-    else
+-        merged+=",$entry"
++providers_json="$(printf '%s\n' "${PROVIDERS[@]}" | jq -R . | jq -s .)"
++
++tmpdir=""
++trap '[[ -n "$tmpdir" ]] && rm -rf "$tmpdir"' EXIT
++
++exec 9>"$LOCK_FILE"
++flock 9
++
++merged=""
++cache_hit=0
++if [[ "$FORCE_REFRESH" != "1" ]] \
++    && (( MIN_REFRESH_SECS > 0 )) \
++    && [[ -f "$REFRESH_META" && -f "$LAST_MERGED" ]]; then
++    now_epoch="$(date +%s)"
++    if jq -e \
++        --argjson now "$now_epoch" \
++        --argjson min_refresh "$MIN_REFRESH_SECS" \
++        --argjson requested "$providers_json" \
++        '(.fetchedAt | type == "number")
++         and (($now - .fetchedAt) >= 0)
++         and (($now - .fetchedAt) < $min_refresh)
++         and (.providers == $requested)' \
++        "$REFRESH_META" >/dev/null 2>&1; then
++        cached_merged="$(jq -c 'select(type == "array")' "$LAST_MERGED" 2>/dev/null || true)"
++        if [[ -n "$cached_merged" ]]; then
++            merged="$cached_merged"
++            cache_hit=1
++        fi
+     fi
+-}
++fi
+ 
+-merged="["
+-first=1
+-for p in "${PROVIDERS[@]}"; do
+-    body="$(cat "$tmpdir/$p.json")"
+-    # CLI returns a JSON array; unwrap and append elements.
+-    if [[ -z "$body" ]]; then
+-        continue
++if (( ! cache_hit )); then
++    if [[ " ${PROVIDERS[*]} " == *" antigravity "* ]]; then
++        setup_antigravity_ssl
+     fi
+-    if ! echo "$body" | jq -e 'type == "array"' >/dev/null 2>&1; then
+-        append_merged_entry "$(jq -cn \
+-            --arg provider "$p" \
+-            --arg message "invalid JSON from provider" \
+-            '{provider: $provider, error: {message: $message}}')"
+-        continue
++
++    tmpdir="$(mktemp -d)"
++
++    i=0
++    for p in "${PROVIDERS[@]}"; do
++        (( i > 0 )) && sleep "$STAGGER_SECS"
++        fetch_provider "$p" > "$tmpdir/$p.json"
++        i=$((i + 1))
++    done
++
++    append_merged_entry() {
++        local entry="$1"
++        [[ -z "$entry" ]] && return
++        if (( first )); then
++            merged+="$entry"
++            first=0
++        else
++            merged+=",$entry"
++        fi
++    }
++
++    merged="["
++    first=1
++    for p in "${PROVIDERS[@]}"; do
++        body="$(cat "$tmpdir/$p.json")"
++        # CLI returns a JSON array; unwrap and append elements.
++        if [[ -z "$body" ]]; then
++            continue
++        fi
++        if ! echo "$body" | jq -e 'type == "array"' >/dev/null 2>&1; then
++            append_merged_entry "$(jq -cn \
++                --arg provider "$p" \
++                --arg message "invalid JSON from provider" \
++                '{provider: $provider, error: {message: $message}}')"
++            continue
++        fi
++        inner="$(echo "$body" | jq -c '.[]')"
++        while IFS= read -r entry; do
++            append_merged_entry "$entry"
++        done <<< "$inner"
++    done
++    merged+="]"
++
++    CACHE_CAPTURED_AT="$(date -u +%FT%TZ)"
++
++    last_good_json=""
++    if [[ -f "$LAST_GOOD" ]]; then
++        last_good_json="$(jq -c --argjson max_age "$CACHE_MAX_AGE_SECS" '
++            def capture_time:
++                (.cachedAt // .usage.updatedAt // .updatedAt // empty)
++                | fromdateiso8601;
++            select(type == "array")
++            | if $max_age == 0 then .
++              else map(select((try capture_time catch 0) >= (now - $max_age)))
++              end
++        ' "$LAST_GOOD" 2>/dev/null || true)"
++        [[ -n "$last_good_json" ]] && printf '%s\n' "$last_good_json" | write_atomic "$LAST_GOOD"
++    fi
++
++    # Persist fresh successful provider snapshots without dropping older successful
++    # entries for providers that failed this refresh.
++    if [[ "$merged" != "[]" ]] && echo "$merged" | jq -e 'any(.error | not)' >/dev/null 2>&1; then
++        if [[ -n "$last_good_json" ]]; then
++            merged_for_cache="$(jq -c --argjson prev "$last_good_json" --arg captured_at "$CACHE_CAPTURED_AT" '
++                def cache_key: (.provider // "") + "\u0000" + (.account // "");
++                ([$prev[]? | select(.error | not)
++                  | {key: cache_key, value: .}] | from_entries) as $ok_prev
++                | ([.[]? | select(.error | not)
++                | {key: cache_key, value: (del(.stale) + {cachedAt: $captured_at})}] | from_entries) as $ok_fresh
++                | ($ok_prev + $ok_fresh) | [.[]]
++            ' <<< "$merged")"
++            [[ -n "$merged_for_cache" ]] && printf '%s\n' "$merged_for_cache" | write_atomic "$LAST_GOOD"
++        else
++            jq -c --arg captured_at "$CACHE_CAPTURED_AT" \
++                'map(select(.error | not) | del(.stale) + {cachedAt: $captured_at})' <<< "$merged" | write_atomic "$LAST_GOOD"
++        fi
++        last_good_json="$(jq -c 'select(type == "array")' "$LAST_GOOD" 2>/dev/null || true)"
+     fi
+-    inner="$(echo "$body" | jq -c '.[]')"
+-    while IFS= read -r entry; do
+-        append_merged_entry "$entry"
+-    done <<< "$inner"
+-done
+-merged+="]"
+-
+-last_good_json=""
+-if [[ -f "$LAST_GOOD" ]]; then
+-    last_good_json="$(jq -c --argjson max_age "$CACHE_MAX_AGE_SECS" '
+-        def capture_time:
+-            (.cachedAt // .usage.updatedAt // .updatedAt // empty)
+-            | fromdateiso8601;
+-        select(type == "array")
+-        | if $max_age == 0 then .
+-          else map(select((try capture_time catch 0) >= (now - $max_age)))
+-          end
+-    ' "$LAST_GOOD" 2>/dev/null || true)"
+-    [[ -n "$last_good_json" ]] && printf '%s\n' "$last_good_json" > "$LAST_GOOD"
+-fi
+ 
+-# Persist fresh successful provider snapshots without dropping older successful
+-# entries for providers that failed this refresh.
+-if [[ "$merged" != "[]" ]] && echo "$merged" | jq -e 'any(.error | not)' >/dev/null 2>&1; then
++    # Fill in errored or missing providers with the last successful snapshot for
++    # display (marks them stale). Missing happens when a provider returns empty
++    # output instead of a JSON array.
+     if [[ -n "$last_good_json" ]]; then
+-        merged_for_cache="$(jq -c --argjson prev "$last_good_json" --arg captured_at "$CACHE_CAPTURED_AT" '
++        merged="$(jq -c \
++            --argjson prev "$last_good_json" \
++            --argjson requested "$providers_json" '
+             def cache_key: (.provider // "") + "\u0000" + (.account // "");
+-            ([$prev[]? | select(.error | not)
+-              | {key: cache_key, value: .}] | from_entries) as $ok_prev
+-            | ([.[]? | select(.error | not)
+-            | {key: cache_key, value: (del(.stale) + {cachedAt: $captured_at})}] | from_entries) as $ok_fresh
+-            | ($ok_prev + $ok_fresh) | [.[]]
++            ([$prev[]? | select(.error | not) | {key: cache_key, value: .}] | from_entries) as $ok_prev
++            | ([$prev[]? | select(.error | not)] | group_by(.provider) | map({key: .[0].provider, value: .}) | from_entries) as $prev_by_provider
++            | (map(.provider) | unique) as $seen
++            | map(if .error and $ok_prev[cache_key]
++                  then $ok_prev[cache_key] + {stale: true}
++                  else . end) as $direct_current
++            | ($direct_current
++               | map(select(.error and ($ok_prev[cache_key] | not)) as $err
++                     | ($prev_by_provider[$err.provider] // [])
++                     | map(. + {stale: true}))
++               | add // []) as $provider_replacements
++            | ($direct_current | map(select((.error and ($prev_by_provider[.provider] // [] | length > 0)) | not))) as $current
++            | ($requested
++               | map(. as $pid | select(($seen | index($pid)) | not))
++               | map(($prev_by_provider[.] // []) | map(. + {stale: true}))
++               | add // []) as $missing
++            | $current + $provider_replacements + $missing
+         ' <<< "$merged")"
+-        [[ -n "$merged_for_cache" ]] && echo "$merged_for_cache" > "$LAST_GOOD"
+-    else
+-        echo "$merged" | jq -c --arg captured_at "$CACHE_CAPTURED_AT" \
+-            'map(select(.error | not) | del(.stale) + {cachedAt: $captured_at})' > "$LAST_GOOD"
+     fi
+-    last_good_json="$(jq -c 'select(type == "array")' "$LAST_GOOD" 2>/dev/null || true)"
+-fi
+ 
+-# Fill in errored or missing providers with the last successful snapshot for
+-# display (marks them stale). Missing happens when a provider returns empty
+-# output instead of a JSON array.
+-if [[ -n "$last_good_json" ]]; then
+-    providers_json="$(printf '%s\n' "${PROVIDERS[@]}" | jq -R . | jq -s .)"
+-    merged="$(jq -c \
+-        --argjson prev "$last_good_json" \
+-        --argjson requested "$providers_json" '
+-        def cache_key: (.provider // "") + "\u0000" + (.account // "");
+-        ([$prev[]? | select(.error | not) | {key: cache_key, value: .}] | from_entries) as $ok_prev
+-        | ([$prev[]? | select(.error | not)] | group_by(.provider) | map({key: .[0].provider, value: .}) | from_entries) as $prev_by_provider
+-        | (map(.provider) | unique) as $seen
+-        | map(if .error and $ok_prev[cache_key]
+-              then $ok_prev[cache_key] + {stale: true}
+-              else . end) as $direct_current
+-        | ($direct_current
+-           | map(select(.error and ($ok_prev[cache_key] | not)) as $err
+-                 | ($prev_by_provider[$err.provider] // [])
+-                 | map(. + {stale: true}))
+-           | add // []) as $provider_replacements
+-        | ($direct_current | map(select((.error and ($prev_by_provider[.provider] // [] | length > 0)) | not))) as $current
+-        | ($requested
+-           | map(. as $pid | select(($seen | index($pid)) | not))
+-           | map(($prev_by_provider[.] // []) | map(. + {stale: true}))
+-           | add // []) as $missing
+-        | $current + $provider_replacements + $missing
+-    ' <<< "$merged")"
+-fi
++    # Keep the popup on the same fresh/stale result as the tooltip.
++    if [[ -n "$last_good_json" ]]; then
++        jq -c --argjson current "$merged" '
++            map(. as $cached
++                | if any($current[]; .provider == $cached.provider
++                         and .account == $cached.account
++                         and (.error | not) and (.stale != true))
++                  then . else . + {stale: true} end)
++        ' <<< "$last_good_json" | write_atomic "$LAST_GOOD"
++    fi
+ 
+-# Keep the popup on the same fresh/stale result as the tooltip.
+-if [[ -n "$last_good_json" ]]; then
+-    jq -c --argjson current "$merged" '
+-        map(. as $cached
+-            | if any($current[]; .provider == $cached.provider
+-                     and .account == $cached.account
+-                     and (.error | not) and (.stale != true))
+-              then . else . + {stale: true} end)
+-    ' <<< "$last_good_json" > "$LAST_GOOD"
++    if [[ "$merged" != "[]" ]]; then
++        printf '%s\n' "$merged" | write_atomic "$LAST_MERGED"
++        jq -cn --argjson fetched_at "$(date +%s)" --argjson providers "$providers_json" \
++            '{fetchedAt: $fetched_at, providers: $providers}' | write_atomic "$REFRESH_META"
++    fi
+ fi
+ 
++exec 9>&-
++
+ if [[ "$merged" == "[]" ]]; then
+     printf '{"text":"","tooltip":"CodexBar: no provider data","class":"stale","percentage":0}\n'
+     exit 0

@@ -19,6 +19,7 @@
   pango,
   procps,
   python3,
+  util-linux,
   which,
   xdg-utils,
   ...
@@ -50,12 +51,14 @@ stdenvNoCC.mkDerivation {
   nativeCheckInputs = [
     jq
     python3
+    util-linux
   ];
 
   patches = [
     ./provider-sources.patch
     ./cache-max-age.patch
     ./quota-presentation.patch
+    ./refresh-dedup.patch
   ];
 
   postPatch = ''
@@ -82,6 +85,9 @@ stdenvNoCC.mkDerivation {
       ${lib.getExe bash}
 
     ${lib.getExe bash} ${./tests/presentation-integration.sh} \
+      ./codexbar.sh ${lib.getExe bash}
+
+    ${lib.getExe bash} ${./tests/refresh-dedup.sh} \
       ./codexbar.sh ${lib.getExe bash}
 
     PYTHONPATH="$PWD" ${lib.getExe python3} ${./tests/test_presentation.py}
@@ -114,8 +120,10 @@ stdenvNoCC.mkDerivation {
           coreutils
           jq
           python3
+          util-linux
         ]
       } \
+      --set-default CODEXBAR_MIN_REFRESH_SECS 240 \
       --set CODEXBAR_RESET_INVENTORY 1 \
       --set CODEXBAR_SECRET_TOOL ${lib.getExe' libsecret "secret-tool"}
 
