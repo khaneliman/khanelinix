@@ -118,39 +118,34 @@ in
         programs.firefox.globalExtensions = globalExtensions;
       })
 
-      # Only Linux needs a Windows identity for work sign-in. The extension
-      # copies this managed JSON into its preferences at every startup.
-      (lib.mkIf
-        (
-          pkgs.stdenv.hostPlatform.isLinux
-          && lib.any (package: (package.addonId or null) == userAgentSwitcherId) extensionPackages
-        )
-        {
-          programs.firefox.policies."3rdparty".Extensions.${userAgentSwitcherId}.json = builtins.toJSON {
-            "json-guid" = "khanelinix";
-            "json-forced" = true;
-            mode = "whitelist";
-            ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${firefoxVersion}) Gecko/20100101 Firefox/${firefoxVersion}";
-            # Each entry matches its host and subdomains; wildcards add nothing.
-            # Background requests are spoofed only when started by a listed
-            # page, so app origins are listed for their token refreshes.
-            whitelist = [
-              # Entra ID and Microsoft account sign-in
-              "microsoftonline.com"
-              "login.microsoft.com"
-              "login.windows.net"
-              "login.live.com"
-              "microsoftazuread-sso.com"
-              # Microsoft 365 web apps
-              "cloud.microsoft"
-              "office.com"
-              "office365.com"
-              "sharepoint.com"
-              "teams.microsoft.com"
-            ];
-          };
-        }
-      )
+      # Scope the Windows user-agent spoof to Microsoft work domains on every
+      # platform so it never leaks globally. The extension copies this managed
+      # JSON into its preferences at every startup.
+      (lib.mkIf (lib.any (package: (package.addonId or null) == userAgentSwitcherId) extensionPackages) {
+        programs.firefox.policies."3rdparty".Extensions.${userAgentSwitcherId}.json = builtins.toJSON {
+          "json-guid" = "khanelinix";
+          "json-forced" = true;
+          mode = "whitelist";
+          ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${firefoxVersion}) Gecko/20100101 Firefox/${firefoxVersion}";
+          # Each entry matches its host and subdomains; wildcards add nothing.
+          # Background requests are spoofed only when started by a listed
+          # page, so app origins are listed for their token refreshes.
+          whitelist = [
+            # Entra ID and Microsoft account sign-in
+            "microsoftonline.com"
+            "login.microsoft.com"
+            "login.windows.net"
+            "login.live.com"
+            "microsoftazuread-sso.com"
+            # Microsoft 365 web apps
+            "cloud.microsoft"
+            "office.com"
+            "office365.com"
+            "sharepoint.com"
+            "teams.microsoft.com"
+          ];
+        };
+      })
     ]
   );
 }
