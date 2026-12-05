@@ -1,8 +1,6 @@
 ---
 name: multi-provider-sdlc
 description: Resolve a task type to a model, worker, and effort with a structured routing script. Use for model selection, provider constraints, or route retries. Caller owns lifecycle and final judgment.
-metadata:
-  disable-model-selection: "true"
 ---
 
 Call `python3 <skill-root>/scripts/route-model.py` with JSON on stdin. Use

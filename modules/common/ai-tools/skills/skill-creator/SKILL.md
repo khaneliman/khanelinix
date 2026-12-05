@@ -2,8 +2,6 @@
 name: skill-creator
 description: Create or update portable agent skills and their supporting resources.
 license: Complete terms in LICENSE.txt
-metadata:
-  disable-model-selection: "true"
 ---
 
 # Skill Creator
