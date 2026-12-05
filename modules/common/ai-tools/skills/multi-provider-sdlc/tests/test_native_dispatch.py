@@ -108,7 +108,7 @@ class NativeDispatchTests(unittest.TestCase):
         )
         self.assertEqual(
             review["target"],
-            {"providerInstanceId": "work-google", "model": "gemini-4-carbon-high"},
+            {"providerInstanceId": "work-google", "model": "gemini-4-neon-high"},
         )
         self.assertIsNone(review["reasoning_effort"])
 
@@ -125,31 +125,24 @@ class NativeDispatchTests(unittest.TestCase):
                 "options": [{"id": "thought_level", "values": levels}],
             },
         ]
-        review_request = self.t3_request(
-            capabilities=catalog, subscription="google", task_type="plan or code review"
-        )
-        self.assertEqual(
-            resolver.resolve(review_request)["target"],
-            {
-                "providerInstanceId": "work-google",
-                "model": "gemini-4-carbon",
-                "options": {"thought_level": "high"},
-            },
-        )
-        request = self.t3_request(
-            capabilities=catalog, subscription="google", task_type="multimodal analysis"
-        )
-        self.assertEqual(
-            resolver.resolve(request)["target"],
-            {
-                "providerInstanceId": "work-google",
-                "model": "gemini-4-neon",
-                "options": {"thought_level": "high"},
-            },
-        )
+        requests = [
+            self.t3_request(capabilities=catalog, subscription="google", task_type=task)
+            for task in ("plan or code review", "multimodal analysis")
+        ]
+        for request in requests:
+            with self.subTest(task=request["task_type"]):
+                self.assertEqual(
+                    resolver.resolve(request)["target"],
+                    {
+                        "providerInstanceId": "work-google",
+                        "model": "gemini-4-neon",
+                        "options": {"thought_level": "high"},
+                    },
+                )
         levels.clear()
-        self.assertEqual(resolver.resolve(review_request)["status"], "blocked")
-        self.assertEqual(resolver.resolve(request)["status"], "blocked")
+        for request in requests:
+            with self.subTest(task=request["task_type"], levels="none"):
+                self.assertEqual(resolver.resolve(request)["status"], "blocked")
 
     def test_catalog_rejects_unavailable_and_wrong_provider_routes(self) -> None:
         catalog = self.catalog()

@@ -117,15 +117,29 @@ class RouteModelTests(unittest.TestCase):
                 task_type="plan or code review", gateway=True, subscription="google"
             )
         )
-        self.assertEqual(google_review["model_id"], "gemini-4-carbon")
+        self.assertEqual(google_review["model_id"], "gemini-4-neon")
         self.assertIsNone(google_review["reasoning_effort"])
         self.assertEqual(google_review["write_policy"], "read-only")
-        google_diagnosis = resolver.resolve(
-            self.request(
-                task_type="ambiguous diagnosis", gateway=True, subscription="google"
-            )
-        )
-        self.assertEqual(google_diagnosis["model_id"], "gemini-4-carbon")
+
+    def test_google_subscription_selects_neon_never_carbon(self) -> None:
+        registry, _ = self.capability.load_registry_context()
+        neon_seats = {
+            "difficult implementation",
+            "ambiguous diagnosis",
+            "plan or code review",
+            "routine code review",
+            "multimodal analysis",
+        }
+        for route in registry["task_routes"]:
+            with self.subTest(task=route["need"]):
+                result = resolver.resolve(
+                    self.request(
+                        task_type=route["need"], gateway=True, subscription="google"
+                    )
+                )
+                self.assertNotEqual(result.get("model_id"), "gemini-4-carbon")
+                if route["need"] in neon_seats:
+                    self.assertEqual(result["model_id"], "gemini-4-neon")
 
     def test_task_specific_routes_preserve_review_authority(self) -> None:
         cases = {

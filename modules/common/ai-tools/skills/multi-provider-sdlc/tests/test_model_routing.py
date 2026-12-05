@@ -90,53 +90,74 @@ class ModelRoutingTests(unittest.TestCase):
 
     def test_review_and_implementation_preferences_are_canonical(self) -> None:
         routes = {route["need"]: route for route in self.registry["task_routes"]}
-
-        self.assertEqual(
-            routes["plan or code review"]["preferred"],
-            ["opus-5-5", "gpt-6-2-astra", "gemini-4-carbon"],
-        )
-        self.assertEqual(
-            routes["plan or code review"]["fallbacks"],
-            [
-                "gpt-6-2-sol",
+        expected_routes = {
+            ("plan or code review", "preferred"): [
+                "opus-5-5",
+                "gpt-6-2-astra",
                 "gemini-4-neon",
+            ],
+            ("plan or code review", "fallbacks"): [
+                "gpt-6-2-sol",
                 "fable-5-2",
                 "google-opus-5-5",
             ],
-        )
+            ("implementation", "preferred"): ["gpt-6-2-sol"],
+            ("difficult implementation", "preferred"): ["gpt-6-2-sol", "opus-5-5"],
+            ("difficult implementation", "fallbacks"): [
+                "gpt-6-luna",
+                "haiku-5-5",
+                "gemini-4-neon",
+                "gemini-4-hydrogen",
+            ],
+            ("ambiguous diagnosis", "fallbacks"): ["opus-5-5", "gemini-4-neon"],
+            ("routine code review", "fallbacks"): ["opus-5-5", "gemini-4-neon"],
+            ("multimodal analysis", "preferred"): ["gemini-4-neon"],
+            ("multimodal analysis", "fallbacks"): [
+                "gemini-4-hydrogen",
+                "gpt-6-2-sol",
+                "opus-5-5",
+            ],
+        }
+
+        for (need, field), models in expected_routes.items():
+            with self.subTest(need=need, field=field):
+                self.assertEqual(routes[need][field], models)
         self.assertEqual(
             self.registry["semantic_roles"]["reviewer"]["gateway"]["claude"],
             "opus-5-5",
         )
         self.assertFalse(self.registry["models"]["fable-5-2"]["write"])
         self.assertFalse(self.registry["models"]["fable-5-2"]["workspace_write"])
+        self.assertEqual(self.registry["deliberation"]["google"], "gemini-4-neon")
         self.assertEqual(
-            routes["implementation"]["preferred"],
-            ["gpt-6-2-sol"],
-        )
-        self.assertEqual(
-            routes["difficult implementation"]["preferred"],
-            ["gpt-6-2-sol", "opus-5-5"],
-        )
-        self.assertEqual(
-            routes["difficult implementation"]["fallbacks"],
-            ["gpt-6-luna", "haiku-5-5", "gemini-4-carbon", "gemini-4-hydrogen"],
-        )
-        self.assertEqual(
-            routes["ambiguous diagnosis"]["fallbacks"],
-            ["opus-5-5", "gemini-4-carbon", "gemini-4-neon"],
-        )
-        self.assertEqual(
-            self.registry["deliberation"]["google"],
-            "gemini-4-carbon",
-        )
-        self.assertEqual(
-            self.registry["deliberation"]["google_fallback"],
-            "gemini-4-neon",
+            self.registry["deliberation"]["google_fallback"], "gemini-4-hydrogen"
         )
         self.assertTrue(self.registry["models"]["gemini-4-hydrogen"]["write"])
         self.assertTrue(self.registry["models"]["gpt-6-2-sol"]["workspace_write"])
         self.assertFalse(self.registry["models"]["gpt-6-2-astra"]["write"])
+
+    def test_explicit_only_models_hold_no_automatic_seat(self) -> None:
+        automatic = {
+            "task routes": {
+                model
+                for route in self.registry["task_routes"]
+                for model in [*route["preferred"], *route["fallbacks"]]
+            },
+            "deliberation": set(self.registry["deliberation"].values()),
+            "gateway defaults": set(self.registry["gateway_defaults"].values()),
+            "semantic roles": {
+                model
+                for role in self.registry["semantic_roles"].values()
+                for model in role["gateway"].values()
+            },
+        }
+
+        for model in ("gemini-4-carbon", "gemini-4-argon", "gemini-3-8-flash"):
+            with self.subTest(model=model):
+                for surface, models in automatic.items():
+                    self.assertNotIn(model, models, surface)
+                self.assertTrue(self.registry["models"][model]["publish_alias"])
+                self.assertIn(model, self.registry["cliproxy_alias_order"])
 
     def test_astra_gateway_default_effort_is_low(self) -> None:
         self.assertEqual(

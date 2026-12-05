@@ -22,41 +22,47 @@ by `route-model.py` and its JSON contract.
 <!-- END GENERATED SUBSCRIPTIONS -->
 
 Codex and Claude lead ordinary coding and narrow execution work, while Google AI
-Ultra supplies Gemini 4 Carbon alongside Opus and Astra for
-`plan or code review`, plus Google's diagnosis, deliberation, and multimodal
-seats and overflow capacity. Compare accepted work, rework, elapsed time, and
-actual subscription usage, not API prices alone.
+Ultra supplies Gemini 4 Neon alongside Opus and Astra for `plan or code review`,
+plus Google's diagnosis, deliberation, and multimodal seats and overflow
+capacity. Compare accepted work, rework, elapsed time, and actual subscription
+usage, not API prices alone.
 
-Within Google, Gemini 4 Carbon holds the co-preferred `plan or code review`
-seat, the `ambiguous diagnosis` fallback, the `difficult implementation`
-fallback ahead of Hydrogen, and the Google deliberation seat.
-[Neon](https://antigravity.google/blog/gemini-4-neon-in-google-antigravity)
-stays preferred for `multimodal analysis`, leads Google's `routine code review`
-fallback, and backs up Carbon on diagnosis, review, and deliberation. Gemini 4
-Hydrogen handles narrow lookup, discovery, validation, reproduction, and routine
-implementation fallbacks; Google positions it for work that needs no separate
-planning phase, so hand it a settled plan. Argon and Gemini 3.8 Flash are
-Enterprise-only upstream and remain available for explicit requests only. See
-the [November 2026 Hydrogen evidence](routing-evidence-2026-11.md).
+Within Google,
+[Gemini 4 Neon](https://antigravity.google/blog/gemini-4-neon-in-google-antigravity)
+holds the co-preferred `plan or code review` seat, the preferred
+`multimodal analysis` seat, the `ambiguous diagnosis` and `routine code review`
+fallbacks, the `difficult implementation` fallback ahead of Hydrogen, and the
+Google deliberation seat. Gemini 4 Hydrogen handles narrow lookup, discovery,
+validation, reproduction, and routine implementation fallbacks, and backs up
+Neon on multimodal analysis and deliberation; Google positions it for work that
+needs no separate planning phase, so hand it a settled plan. Gemini 4 Carbon has
+been on Google AI Ultra since its November 10, 2026 launch, but Neon ties or
+beats it on aggregate and coding indexes at about half the cost and time per
+task, and Carbon drains the shared Gemini quota faster. Carbon, Argon, and
+Gemini 3.8 Flash are for explicit requests only; Argon and 3.8 Flash are also
+Enterprise-only upstream. See the
+[November 2026 Hydrogen evidence](routing-evidence-2026-11.md) and the
+[December 2026 Neon and Carbon evidence](routing-evidence-2026-12.md).
 
 Antigravity's Orchestrator modes pair a planner model, which explores, writes
 the plan, and reviews progress, with a faster executor that searches, edits,
 builds, and tests. The CLI exposes them as Orchestrator (Neon)
-(`gemini-pro-orchestrator-neon`), Orchestrator (Carbon)
+(`gemini-pro-orchestrator-neon`), its default, Orchestrator (Carbon)
 (`gemini-pro-orchestrator`), and Orchestrator (Argon)
 (`gemini-pro-orchestrator-argon`). The executor defaults to Hydrogen and is set
-in Antigravity's Orchestrator settings. As of December 2, 2026,
-[Antigravity's model guide](https://antigravity.google/docs/models/) lists Neon,
-Carbon, and Claude Opus 5.5 as planners and no longer lists Argon, though the
-CLI still offers it. The guide recommends Orchestrator for most feature work,
-bug fixes, refactors, and multi-file debugging, and single-model Neon or Carbon
-only when every step needs maximum reasoning depth. It does not say how the
-planner and executor share the quota windows. These modes are for interactive
-Antigravity threads; delegated workers keep the single-model routes below, so
-the parent stays the planner and reviewer.
+in Antigravity's Orchestrator settings. As of December 4, 2026,
+[Antigravity's model guide](https://antigravity.google/docs/models/) lists Neon
+as the default planner, with Carbon and Claude Opus 5.5 as alternatives, and no
+longer lists Argon, though the CLI still offers it. The guide recommends
+Orchestrator for most feature work, bug fixes, refactors, and multi-file
+debugging, and single-model Neon or Carbon only when every step needs maximum
+reasoning depth. It does not say how the planner and executor share the quota
+windows. These modes are for interactive Antigravity threads; delegated workers
+keep the single-model routes below, so the parent stays the planner and
+reviewer.
 
 Use Luna for bounded discovery, reproduction, mechanical edits, and checks; Sol
-for routine implementation and review; Opus, Astra, or Carbon for serious review
+for routine implementation and review; Opus, Astra, or Neon for serious review
 and sustained judgment. Keep Fable as an evidence-driven escalation, not the
 first reviewer for every change. For architecture or high-risk review, use
 `plan or code review`; for an ordinary diff, use `routine code review`.
@@ -89,23 +95,23 @@ Every subscription requires a live route and current authentication.
 
 <!-- BEGIN GENERATED ROUTES -->
 
-| Need                                       | Preferred                                      | Fallback                                                          | Semantic role  | Write policy                      |
-| ------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------- | -------------- | --------------------------------- |
-| obvious lookup or mechanical one-file edit | `gpt-6-luna`                                   | `haiku-5-5`, `gemini-4-hydrogen`                                  | `mechanic`     | read-only unless edit is explicit |
-| repository discovery                       | `gpt-6-luna`                                   | `haiku-5-5`, `gpt-6-2-sol`, `gemini-4-hydrogen`                   | `fact-finder`  | read-only                         |
-| bounded reproduction                       | `gpt-6-luna`                                   | `haiku-5-5`, `gpt-6-2-sol`, `opus-5-5`, `gemini-4-hydrogen`       | `probe-runner` | build artifacts only              |
-| focused validation                         | `gpt-6-luna`                                   | `haiku-5-5`, `gemini-4-hydrogen`                                  | `checker`      | build artifacts only              |
-| noisy validation                           | `gpt-6-luna`                                   | `haiku-5-5`, `gemini-4-hydrogen`                                  | `test-runner`  | build artifacts only              |
-| implementation                             | `gpt-6-2-sol`                                  | `opus-5-5`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`        | `implementer`  | workspace write                   |
-| difficult implementation                   | `gpt-6-2-sol`, `opus-5-5`                      | `gpt-6-luna`, `haiku-5-5`, `gemini-4-carbon`, `gemini-4-hydrogen` | `implementer`  | workspace write                   |
-| ambiguous diagnosis                        | `gpt-6-2-sol`                                  | `opus-5-5`, `gemini-4-carbon`, `gemini-4-neon`                    | `debugger`     | read-only                         |
-| plan or code review                        | `opus-5-5`, `gpt-6-2-astra`, `gemini-4-carbon` | `gpt-6-2-sol`, `gemini-4-neon`, `fable-5-2`, `google-opus-5-5`    | `reviewer`     | read-only                         |
-| routine code review                        | `gpt-6-2-sol`                                  | `opus-5-5`, `gemini-4-neon`, `gemini-4-carbon`                    | `reviewer`     | read-only                         |
-| bounded Sonnet trial                       | `sonnet-5-5`                                   | `gpt-6-2-sol`, `opus-5-5`                                         | `implementer`  | workspace write                   |
-| multimodal analysis                        | `gemini-4-neon`                                | `gemini-4-carbon`, `gemini-4-hydrogen`, `gpt-6-2-sol`, `opus-5-5` | `fact-finder`  | read-only                         |
+| Need                                       | Preferred                                    | Fallback                                                        | Semantic role  | Write policy                      |
+| ------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------- | -------------- | --------------------------------- |
+| obvious lookup or mechanical one-file edit | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `mechanic`     | read-only unless edit is explicit |
+| repository discovery                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `gemini-4-hydrogen`                 | `fact-finder`  | read-only                         |
+| bounded reproduction                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `opus-5-5`, `gemini-4-hydrogen`     | `probe-runner` | build artifacts only              |
+| focused validation                         | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `checker`      | build artifacts only              |
+| noisy validation                           | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `test-runner`  | build artifacts only              |
+| implementation                             | `gpt-6-2-sol`                                | `opus-5-5`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`      | `implementer`  | workspace write                   |
+| difficult implementation                   | `gpt-6-2-sol`, `opus-5-5`                    | `gpt-6-luna`, `haiku-5-5`, `gemini-4-neon`, `gemini-4-hydrogen` | `implementer`  | workspace write                   |
+| ambiguous diagnosis                        | `gpt-6-2-sol`                                | `opus-5-5`, `gemini-4-neon`                                     | `debugger`     | read-only                         |
+| plan or code review                        | `opus-5-5`, `gpt-6-2-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                   | `reviewer`     | read-only                         |
+| routine code review                        | `gpt-6-2-sol`                                | `opus-5-5`, `gemini-4-neon`                                     | `reviewer`     | read-only                         |
+| bounded Sonnet trial                       | `sonnet-5-5`                                 | `gpt-6-2-sol`, `opus-5-5`                                       | `implementer`  | workspace write                   |
+| multimodal analysis                        | `gemini-4-neon`                              | `gemini-4-hydrogen`, `gpt-6-2-sol`, `opus-5-5`                  | `fact-finder`  | read-only                         |
 
 For explicit three-provider deliberation, use Anthropic `opus-5-5`, Google
-`gemini-4-carbon` with `gemini-4-neon` fallback, and OpenAI `gpt-6-2-astra`.
+`gemini-4-neon` with `gemini-4-hydrogen` fallback, and OpenAI `gpt-6-2-astra`.
 
 <!-- END GENERATED ROUTES -->
 
