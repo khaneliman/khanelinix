@@ -204,7 +204,7 @@ in
                 "privacy.trackingprotection.enabled" = true;
                 "privacy.trackingprotection.socialtracking.enabled" = true;
                 "device.sensors.enabled" = false;
-                # Bluetooth location tracking
+                # Disable navigator.sendBeacon() unload POST requests
                 "beacon.enabled" = false;
 
                 "browser.send_pings" = false;
