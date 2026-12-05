@@ -142,12 +142,15 @@ agents.
 - Read each result and reach your own conclusion; worker output is evidence, not
   a verdict. Use one reviewer for routine review, and keep review read-only and
   separate from fixing.
-- Delegate by role (`explorer`, `implementer`, `reviewer`, and so on). Role
-  profiles set model and effort; do not raise them to match yours. Escalate a
-  worker only for missing capability, repeated failure, or a risk its default
-  cannot cover, and say why. Use a named model only when the user asks or
-  `multi-provider-sdlc` routes to it. If a role fails, use a configured default
-  and say so.
+- Delegate by role (`explorer`, `implementer`, `reviewer`, and so on), and let
+  provider adapters or `multi-provider-sdlc` select concrete models and
+  fallbacks. Role profiles set model and effort; do not raise them to match
+  yours. Escalate a worker only for missing capability, repeated failure, or a
+  risk its default cannot cover, and say why. Use a named model only when the
+  user asks or `multi-provider-sdlc` routes to it. If a role fails, use a
+  configured default and say so.
+- Use `multi-provider-sdlc` when provider diversity, a named model, quota
+  fallback, or a route retry matters.
 - Use quota pace and reset estimates, when available, to size optional parallel
   work. They are advisory: honor requests for more workers within real provider
   limits.
