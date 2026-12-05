@@ -16,27 +16,7 @@ local function resolve_app_icon(window_name)
 	return glyph, is_app_font
 end
 
-local front_app = Sbar.add("item", "front_app", {
-	icon = {
-		drawing = false,
-		color = colors.blue,
-		padding_left = settings.spacing.tight,
-		padding_right = settings.spacing.compact,
-		font = "sketchybar-app-font:Regular:15.0",
-	},
-	background = {
-		padding_left = settings.spacing.none,
-	},
-	display = "active",
-	label = {
-		color = colors.text,
-		font = {
-			family = settings.font,
-			style = "Bold",
-			size = settings.font_sizes.front_app,
-		},
-	},
-})
+local front_app
 
 local function apply_front_app_name(window_name)
 	if type(window_name) ~= "string" or window_name == "" then
@@ -297,7 +277,31 @@ if wm_config.use_yabai then
 		logger.debug("front_app", "system_woke_debounced", {})
 		schedule_yabai_update(0)
 	end)
+end
 
+front_app = Sbar.add("item", "front_app", {
+	icon = {
+		drawing = false,
+		color = colors.blue,
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.compact,
+		font = "sketchybar-app-font:Regular:15.0",
+	},
+	background = {
+		padding_left = settings.spacing.none,
+	},
+	display = "active",
+	label = {
+		color = colors.text,
+		font = {
+			family = settings.font,
+			style = "Bold",
+			size = settings.font_sizes.front_app,
+		},
+	},
+})
+
+if schedule_yabai_update then
 	schedule_yabai_update(0)
 end
 

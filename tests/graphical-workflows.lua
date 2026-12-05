@@ -1073,6 +1073,15 @@ custom_exec_responder = function(command)
 	return ""
 end
 local front_mod = dofile(bar .. "config/items/front_app.lua")
+local yabai_index, front_app_index
+for index, obj in ipairs(objects) do
+	if obj.name == "yabai" then
+		yabai_index = index
+	elseif obj.name == "front_app" then
+		front_app_index = index
+	end
+end
+assert(yabai_index and front_app_index and yabai_index < front_app_index, "yabai indicator must sit left of front_app")
 assert(front_mod.front_app.options.icon.string == ":kitty:")
 assert(front_mod.front_app.options.label.string == "Kitty")
 front_mod.front_app.events.front_app_switched({ INFO = ".kitty-wrapped" })
