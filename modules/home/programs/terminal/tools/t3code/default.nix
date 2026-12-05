@@ -507,10 +507,6 @@ in
             }
             {
               provider = "antigravity";
-              model = "gemini-pro-orchestrator";
-            }
-            {
-              provider = "antigravity";
               model = "gemini-pro-orchestrator-neon";
             }
           ];
