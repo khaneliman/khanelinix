@@ -100,7 +100,7 @@ in
           # runningLightSpeed, toolPermission, and verbosity on every save, so
           # declaring them here only holds until the first write. The sandbox
           # flag already lives in the editor's config.json.
-          model = "Orchestrator (Carbon)";
+          model = "Orchestrator (Neon)";
           historySize = 5000;
           allowNonWorkspaceAccess = true;
           altScreenMode = "always";
