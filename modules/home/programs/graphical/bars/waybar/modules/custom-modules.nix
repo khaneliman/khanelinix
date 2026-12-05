@@ -30,53 +30,84 @@ let
   dmenuCommand =
     if enabledDmenuLaunchers == [ ] then "rofi -dmenu" else builtins.elemAt enabledDmenuLaunchers 0;
 
+  mkWaybarCachePrelude = name: ttlSecs: ''
+    CACHE_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/waybar"
+    CACHE_FILE="$CACHE_DIR/${name}.json"
+    LOCK_FILE="$CACHE_DIR/${name}.lock"
+    ${getExe' pkgs.coreutils "mkdir"} -p "$CACHE_DIR"
+
+    exec 9>"$LOCK_FILE"
+    ${getExe' pkgs.util-linux "flock"} 9
+
+    NOW="$(${getExe' pkgs.coreutils "date"} +%s)"
+    if [ -f "$CACHE_FILE" ]; then
+      MTIME="$(${getExe' pkgs.coreutils "stat"} -c %Y "$CACHE_FILE" 2>/dev/null || echo 0)"
+      if [ $((NOW - MTIME)) -ge 0 ] && [ $((NOW - MTIME)) -lt ${toString ttlSecs} ] && ${getExe pkgs.jq} -e . "$CACHE_FILE" >/dev/null 2>&1; then
+        ${getExe' pkgs.coreutils "cat"} "$CACHE_FILE"
+        exit 0
+      fi
+    fi
+  '';
+
+  writeWaybarCache = valueExpr: ''
+    TMP_FILE="$(${getExe' pkgs.coreutils "mktemp"} "$CACHE_FILE.tmp.XXXXXX")"
+    printf '%s\n' ${valueExpr} > "$TMP_FILE"
+    ${getExe' pkgs.coreutils "mv"} -f "$TMP_FILE" "$CACHE_FILE"
+    printf '%s\n' ${valueExpr}
+  '';
+
   githubHelper = pkgs.writeShellScriptBin "githubHelper" ''
+    ${mkWaybarCachePrelude "github-notifications" 120}
+
     ${lib.optionalString ((config.khanelinix.services.sops.enable or false) && hasGithubAccessToken) ''
       export GH_TOKEN="$(< ${config.sops.secrets."github/access-token".path})"
     ''}
 
     # Get notifications and format them for the tooltip
-    NOTIFICATIONS="$(${getExe pkgs.gh} api notifications)"
+    if ! NOTIFICATIONS="$(${getExe pkgs.gh} api notifications)" || ! echo "$NOTIFICATIONS" | ${getExe pkgs.jq} -e 'type == "array"' >/dev/null 2>&1; then
+      exit 1
+    fi
     COUNT=$(echo "$NOTIFICATIONS" | ${getExe pkgs.jq} 'length')
 
     if [ "$COUNT" -eq 0 ]; then
-      echo '{"text":"0","tooltip":"No notifications","class":""}'
-      exit 0
+      RESULT='{"text":"0","tooltip":"No notifications","class":""}'
+    else
+      # Format notifications into a tooltip with HTML
+      TOOLTIP=$(echo "$NOTIFICATIONS" | ${getExe pkgs.jq} -r '
+        def escape_html:
+          gsub("&";"&amp;") | gsub("<";"&lt;") | gsub(">";"&gt;") | gsub("\"";"&quot;");
+
+        def get_icon:
+          if .subject.type == "Issue" then ""
+          elif .subject.type == "Discussion" then "󰙯"
+          elif .subject.type == "PullRequest" then ""
+          elif .subject.type == "Commit" then ""
+          else ""
+          end;
+
+        def repo_name:
+          .repository.full_name // .repository.name // "Unknown";
+
+        def indent:
+          "  ";
+
+        def notification_line:
+          indent + "<span color=\"${config.khanelinix.theme.active.muted}\">" + (get_icon | escape_html) + "</span> " +
+          ((.subject.title // "Untitled") | escape_html);
+
+        sort_by(repo_name, (.subject.title // ""))
+        | group_by(repo_name)
+        | map(
+          "<span color=\"${config.khanelinix.theme.active.accent}\"><b>󰳏 " + ((.[0] | repo_name) | escape_html) + "</b></span>\n" +
+          (map(notification_line) | join("\n"))
+        )
+        | join("\n\n")
+      ' | sed 's/api.github.com\/repos/github.com/g' | sed 's/\/pulls\//\/pull\//g' | sed 's/\/commits\//\/commit\//g')
+
+      RESULT="{\"text\":\"$COUNT\",\"tooltip\":$(echo "$TOOLTIP" | ${getExe pkgs.jq} -R -s .),\"class\":\"has-notifications\"}"
     fi
 
-    # Format notifications into a tooltip with HTML
-    TOOLTIP=$(echo "$NOTIFICATIONS" | ${getExe pkgs.jq} -r '
-      def escape_html:
-        gsub("&";"&amp;") | gsub("<";"&lt;") | gsub(">";"&gt;") | gsub("\"";"&quot;");
-
-      def get_icon:
-        if .subject.type == "Issue" then ""
-        elif .subject.type == "Discussion" then "󰙯"
-        elif .subject.type == "PullRequest" then ""
-        elif .subject.type == "Commit" then ""
-        else ""
-        end;
-
-      def repo_name:
-        .repository.full_name // .repository.name // "Unknown";
-
-      def indent:
-        "  ";
-
-      def notification_line:
-        indent + "<span color=\"${config.khanelinix.theme.active.muted}\">" + (get_icon | escape_html) + "</span> " +
-        ((.subject.title // "Untitled") | escape_html);
-
-      sort_by(repo_name, (.subject.title // ""))
-      | group_by(repo_name)
-      | map(
-        "<span color=\"${config.khanelinix.theme.active.accent}\"><b>󰳏 " + ((.[0] | repo_name) | escape_html) + "</b></span>\n" +
-        (map(notification_line) | join("\n"))
-      )
-      | join("\n\n")
-    ' | sed 's/api.github.com\/repos/github.com/g' | sed 's/\/pulls\//\/pull\//g' | sed 's/\/commits\//\/commit\//g')
-
-    echo "{\"text\":\"$COUNT\",\"tooltip\":$(echo "$TOOLTIP" | jq -R -s .),\"class\":\"has-notifications\"}"
+    ${writeWaybarCache "\"$RESULT\""}
   '';
 
   githubMenuHelper = pkgs.writeShellScriptBin "waybar-github-menu" ''
@@ -143,6 +174,8 @@ let
   '';
 
   weatherHelper = pkgs.writeShellScriptBin "waybar-weather-helper" ''
+    ${mkWaybarCachePrelude "weather" 1800}
+
     ${lib.optionalString (config.khanelinix.services.sops.enable or false) ''
       LOCATION=$(${lib.getExe pkgs.jq} -ers '
       if length == 1 then .[0].wttr.location else null end
@@ -214,7 +247,10 @@ let
       }
     ')
 
-    echo "$WEATHER_JSON" | ${getExe pkgs.jq} -c --arg tooltip "$WEATHER_TOOLTIP" '.tooltip = $tooltip'
+    RESULT="$(echo "$WEATHER_JSON" | ${getExe pkgs.jq} -c --arg tooltip "$WEATHER_TOOLTIP" '.tooltip = $tooltip')"
+    if echo "$RESULT" | ${getExe pkgs.jq} -e . >/dev/null 2>&1; then
+      ${writeWaybarCache "\"$RESULT\""}
+    fi
   '';
 in
 {
@@ -227,7 +263,7 @@ in
     exec = codexbarWaybarCommand;
     return-type = "json";
     format = "{}";
-    interval = 30;
+    interval = 300;
     signal = 8;
     on-click = codexbarPopupCommand;
     on-click-right = "${getExe' pkgs.bash "bash"} -c '${getExe' pkgs.libnotify "notify-send"} -a CodexBar -t 8000 \"AI usage\" \"$(${codexbarWaybarCommand} | ${getExe pkgs.jq} -r .tooltip)\"'";
@@ -238,7 +274,7 @@ in
   "custom/github" = {
     format = " {text}";
     return-type = "json";
-    interval = 60;
+    interval = 180;
     exec = "${getExe githubHelper}";
     on-click = "${getExe' pkgs.coreutils "sleep"} 0.1 && ${getExe githubMenuHelper}";
   };
