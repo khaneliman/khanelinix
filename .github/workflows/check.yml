@@ -23,7 +23,7 @@ jobs:
         with:
           extra_nix_config: |
             system = ${{ matrix.system }}
-      - uses: cachix/cachix-action@v17
+      - uses: cachix/cachix-action@v18
         with:
           name: khanelinix
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
