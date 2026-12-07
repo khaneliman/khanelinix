@@ -81,6 +81,9 @@ let
     in
     route.native // lib.optionalAttrs gatewayEnabled gatewayModels;
 
+  # Every model gets an agent, including explicit-only ones no route selects,
+  # so a user-named model can dispatch locally. Trim description text to save
+  # context rather than dropping agents.
   gatewayAgentSpecs = lib.mapAttrs (name: model: {
     inherit name;
     alias = model.gateway_alias;

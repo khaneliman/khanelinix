@@ -56,7 +56,7 @@ let
     }:
     {
       inherit name;
-      description = "Explicit model route. Use only after user model/provider intent or a multi-provider-sdlc route. ${description}";
+      description = "Explicit model route only. ${description}";
       projection = "gateway";
       providers = [
         "claudeCode"
