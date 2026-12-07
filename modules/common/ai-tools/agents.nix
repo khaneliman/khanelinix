@@ -45,22 +45,6 @@ let
     "Write"
   ];
 
-  lunaDiscoveryAgent = role: {
-    tools = readOnlyTools;
-    model = modelRouting.modelsForRole role;
-    model_reasoning_effort = modelRouting.reasoningEffortForRole role;
-    sandbox_mode.codex = "read-only";
-    content = builtins.readFile (agentsBasePath + "/general/fact-finder.md");
-  };
-
-  implementationAgent = role: {
-    tools = writeTools;
-    model = modelRouting.modelsForRole role;
-    model_reasoning_effort = modelRouting.reasoningEffortForRole role;
-    sandbox_mode.codex = "workspace-write";
-    content = builtins.readFile (agentsBasePath + "/general/implementer.md");
-  };
-
   mkGatewayAgent =
     {
       alias,
@@ -113,13 +97,14 @@ let
       sandbox_mode.codex = "workspace-write";
       content = builtins.readFile (agentsBasePath + "/general/mechanic.md");
     };
-    "fact-finder" = lunaDiscoveryAgent "fact-finder" // {
-      name = "fact-finder";
-      description = "Read-only fact-finding specialist for scoped repo questions. Use for multi-file discovery, caller tracing, config lookup, pattern comparison, and bounded evidence gathering when main context should stay small.";
-    };
-    explorer = lunaDiscoveryAgent "explorer" // {
+    explorer = {
       name = "explorer";
-      description = "Read-heavy explorer for repository search, caller tracing, config lookup, and bounded evidence gathering.";
+      description = "Read-only explorer for scoped repository questions: multi-file discovery, caller tracing, config lookup, pattern comparison, and bounded evidence gathering.";
+      tools = readOnlyTools;
+      model = modelRouting.modelsForRole "explorer";
+      model_reasoning_effort = modelRouting.reasoningEffortForRole "explorer";
+      sandbox_mode.codex = "read-only";
+      content = builtins.readFile (agentsBasePath + "/general/explorer.md");
     };
     checker = {
       name = "checker";
@@ -192,13 +177,14 @@ let
       sandbox_mode.codex = "read-only";
       content = builtins.readFile (agentsBasePath + "/general/reviewer.md");
     };
-    implementer = implementationAgent "implementer" // {
+    implementer = {
       name = "implementer";
       description = "Bounded implementation specialist for one parent-scoped change or correction batch with focused validation.";
-    };
-    worker = implementationAgent "worker" // {
-      name = "worker";
-      description = "Execution worker for one bounded implementation or fix batch with focused validation.";
+      tools = writeTools;
+      model = modelRouting.modelsForRole "implementer";
+      model_reasoning_effort = modelRouting.reasoningEffortForRole "implementer";
+      sandbox_mode.codex = "workspace-write";
+      content = builtins.readFile (agentsBasePath + "/general/implementer.md");
     };
   };
 

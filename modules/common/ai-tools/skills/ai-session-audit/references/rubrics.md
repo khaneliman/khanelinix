@@ -3,7 +3,7 @@
 Give each read-only worker one digest chunk and one packet. Fill the
 placeholders; keep labels, output, and constraints unchanged so reports from
 different runs compare. Name the semantic role the task needs, such as
-`fact-finder`; do not name a model without user intent.
+`explorer`; do not name a model without user intent.
 
 ## Shared packet fields
 

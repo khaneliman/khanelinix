@@ -336,19 +336,6 @@
 			},
 			"reasoning_effort": { "codex": "medium" }
 		},
-		"fact-finder": {
-			"native": {
-				"claude": "haiku",
-				"copilot": "claude-haiku-4.5",
-				"opencode": "openai/gpt-6-luna",
-				"codex": "gpt-6-luna"
-			},
-			"gateway": {
-				"claude": "gpt-6-luna",
-				"opencode": "gpt-6-luna"
-			},
-			"reasoning_effort": { "codex": "medium" }
-		},
 		"explorer": {
 			"native": {
 				"claude": "haiku",
@@ -439,19 +426,6 @@
 				"opencode": "gpt-6-2-sol"
 			},
 			"reasoning_effort": { "codex": "medium" }
-		},
-		"worker": {
-			"native": {
-				"claude": "opus",
-				"copilot": "claude-opus-4.6",
-				"opencode": "openai/gpt-6.2-sol",
-				"codex": "gpt-6.2-sol"
-			},
-			"gateway": {
-				"claude": "gpt-6-2-sol",
-				"opencode": "gpt-6-2-sol"
-			},
-			"reasoning_effort": { "codex": "medium" }
 		}
 	},
 	"task_routes": [
@@ -466,7 +440,7 @@
 			"need": "repository discovery",
 			"preferred": ["gpt-6-luna"],
 			"fallbacks": ["haiku-5-5", "gpt-6-2-sol", "gemini-4-hydrogen"],
-			"semantic_role": "fact-finder",
+			"semantic_role": "explorer",
 			"write_policy": "read-only"
 		},
 		{
@@ -546,7 +520,7 @@
 			"need": "multimodal analysis",
 			"preferred": ["gemini-4-neon"],
 			"fallbacks": ["gemini-4-hydrogen", "gpt-6-2-sol", "opus-5-5"],
-			"semantic_role": "fact-finder",
+			"semantic_role": "explorer",
 			"write_policy": "read-only"
 		}
 	],

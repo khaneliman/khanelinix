@@ -31,8 +31,8 @@ Give every worker exactly these fields. Omit conversational context.
 Select semantic roles before concrete models:
 
 - Obvious mechanical edit or one focused known check: `mechanic` or `checker`.
-- Repository discovery or factual lookup: `explorer` or `fact-finder`.
-- Implementation: `implementer` or `worker`.
+- Repository discovery or factual lookup: `explorer`.
+- Implementation: `implementer`.
 - Reproduction or broad validation: `probe-runner` or `test-runner`.
 - Ambiguous diagnosis: `debugger`.
 - Plan or code review: read-only `reviewer`. Build review packets per the

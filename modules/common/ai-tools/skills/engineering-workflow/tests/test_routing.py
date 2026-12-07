@@ -256,7 +256,7 @@ class RepositoryWorkerLaneContract(unittest.TestCase):
         role_markers = {
             "checker.md": "focused validation",
             "debugger.md": "Diagnose supplied failure",
-            "fact-finder.md": "parent-stated question",
+            "explorer.md": "parent-stated question",
             "implementer.md": "parent-scoped change",
             "mechanic.md": "mechanical one-file edit",
             "model-worker.md": "model and provider pinned",
@@ -346,8 +346,8 @@ class DelegationContract(unittest.TestCase):
     def test_single_write_owner_per_batch(self) -> None:
         self.assertIn("one write owner per batch", self.text)
 
-    def test_semantic_fact_finder_is_named(self) -> None:
-        self.assertIn("fact-finder", self.text)
+    def test_semantic_explorer_is_named(self) -> None:
+        self.assertIn("`explorer`", self.text)
 
     def test_provider_routing_requires_concrete_route_need(self) -> None:
         self.assertRegex(self.text, r"multi-provider-sdlc.*provider diversity")

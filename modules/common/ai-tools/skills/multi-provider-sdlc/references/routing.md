@@ -98,7 +98,7 @@ Every subscription requires a live route and current authentication.
 | Need                                       | Preferred                                    | Fallback                                                        | Semantic role  | Write policy                      |
 | ------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------- | -------------- | --------------------------------- |
 | obvious lookup or mechanical one-file edit | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `mechanic`     | read-only unless edit is explicit |
-| repository discovery                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `gemini-4-hydrogen`                 | `fact-finder`  | read-only                         |
+| repository discovery                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `gemini-4-hydrogen`                 | `explorer`     | read-only                         |
 | bounded reproduction                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `opus-5-5`, `gemini-4-hydrogen`     | `probe-runner` | build artifacts only              |
 | focused validation                         | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `checker`      | build artifacts only              |
 | noisy validation                           | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `test-runner`  | build artifacts only              |
@@ -108,7 +108,7 @@ Every subscription requires a live route and current authentication.
 | plan or code review                        | `opus-5-5`, `gpt-6-2-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                   | `reviewer`     | read-only                         |
 | routine code review                        | `gpt-6-2-sol`                                | `opus-5-5`, `gemini-4-neon`                                     | `reviewer`     | read-only                         |
 | bounded Sonnet trial                       | `sonnet-5-5`                                 | `gpt-6-2-sol`, `opus-5-5`                                       | `implementer`  | workspace write                   |
-| multimodal analysis                        | `gemini-4-neon`                              | `gemini-4-hydrogen`, `gpt-6-2-sol`, `opus-5-5`                  | `fact-finder`  | read-only                         |
+| multimodal analysis                        | `gemini-4-neon`                              | `gemini-4-hydrogen`, `gpt-6-2-sol`, `opus-5-5`                  | `explorer`     | read-only                         |
 
 For explicit three-provider deliberation, use Anthropic `opus-5-5`, Google
 `gemini-4-neon` with `gemini-4-hydrogen` fallback, and OpenAI `gpt-6-2-astra`.
