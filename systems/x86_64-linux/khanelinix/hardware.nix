@@ -125,6 +125,12 @@ in
 
       yubikey = enabled;
     };
+
+    virtualisation.kvm = {
+      enable = true;
+      desktopEnable = true;
+      platform = "amd";
+    };
   };
 
   # Tune CPU with nix
