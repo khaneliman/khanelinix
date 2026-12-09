@@ -40,11 +40,22 @@ in
       overrideT3codeSource =
         package:
         let
+          # pnpm 12.9 rejects upstream's lockfile, which applies an `undici@^8`
+          # override to a direct `catalog:` dependency. Drop once nixpkgs
+          # pnpm_12 reaches the version in upstream's `packageManager`.
+          pnpm_12 = (pkgs.callPackage "${pkgs.path}/pkgs/development/tools/pnpm/generic-rust.nix" {
+            version = "12.26.0";
+            srcHash = "sha256-2tfLwn9otsByuIEozksOVV9f7jcPhIkVveMd6CfkQdc=";
+            cargoHash = "sha256-VIwECY9es+86zTHN6nI+E8AakBn+1aB1+U0jbcV2H88=";
+          }).overrideAttrs (old: {
+            # 12.26 links zstd-sys against the system library through pkg-config.
+            buildInputs = old.buildInputs ++ [ pkgs.zstd ];
+          });
           pnpm =
             if pkgs.stdenv.hostPlatform.isDarwin then
-              pkgs.pnpm_12.override { nodejs-slim = pkgs.nodejs-slim_24; }
+              pnpm_12.override { nodejs-slim = pkgs.nodejs-slim_24; }
             else
-              pkgs.pnpm_12;
+              pnpm_12;
           t3codeArgs = builtins.functionArgs (import "${pkgs.path}/pkgs/by-name/t3/t3code/unwrapped.nix");
           pnpmArg =
             lib.findFirst (name: t3codeArgs ? ${name})
@@ -70,11 +81,9 @@ in
             # Reject fuzzy matches so upstream context shifts cannot silently
             # place a hunk in a different function.
             patchFlags = (old.patchFlags or [ "-p1" ]) ++ [ "--fuzz=0" ];
-            postPatch = ''
-              substituteInPlace apps/web/vite.config.ts \
-                --replace-fail 'const host = explicitHost || "localhost";' \
-                               'const host = explicitHost || "127.0.0.1";'
-            '';
+            # nixpkgs rewrites an older vite.config.ts host line that upstream
+            # now defaults to 127.0.0.1; preBuild below seeds the SPDX data.
+            postPatch = "";
             pnpmDeps = pkgs.fetchPnpmDeps {
               inherit (old) pname pnpmWorkspaces;
               version = t3codeVersion;
@@ -89,7 +98,7 @@ in
                 pnpm config set fetch-retries 5
                 pnpm config set network-concurrency 8
               '';
-              hash = "sha256-18YqVbleJcvpeqKSaVd8wIFQbwoWxfB4aLjvRmWFjyQ=";
+              hash = "sha256-QiENwK+hDzO843NAd61/QI0McieEg/82MBmgXPJ5riM=";
             };
             # License generation otherwise downloads SPDX notices during the sandboxed build.
             preBuild = ''

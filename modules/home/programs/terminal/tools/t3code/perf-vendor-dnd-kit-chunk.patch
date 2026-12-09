@@ -1,0 +1,16 @@
+diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
+index 2756fd8..2b46939 100644
+--- a/apps/web/vite.config.ts
++++ b/apps/web/vite.config.ts
+@@ -547,6 +547,11 @@ export default defineConfig(({ command, mode }) => {
+             asset.originalFileNames.some((path) => /[/\\]pdfjs-dist[/\\]wasm[/\\]/.test(path))
+               ? `assets/pdfjs-${pdfjsPkg.version}/[name][extname]`
+               : "assets/[name]-[hash][extname]",
++          manualChunks(id) {
++            if (id.includes("node_modules") && id.includes("/@dnd-kit/")) {
++              return "vendor-dnd-kit";
++            }
++          },
+         },
+       },
+     },

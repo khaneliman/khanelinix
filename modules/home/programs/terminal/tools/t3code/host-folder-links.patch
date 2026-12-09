@@ -1,17 +1,17 @@
 diff --git a/apps/web/src/components/files/filePath.test.ts b/apps/web/src/components/files/filePath.test.ts
-index 00a3247dc6..cc6b201327 100644
+index ca30f7f5..9481aab9 100644
 --- a/apps/web/src/components/files/filePath.test.ts
 +++ b/apps/web/src/components/files/filePath.test.ts
-@@ -5,6 +5,7 @@ import {
-   fileBreadcrumbChildren,
-   fileBreadcrumbs,
-   isListableHostFolder,
-+  joinHostPath,
-   retainedBreadcrumbTrail,
- } from "./filePath";
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vite-plus/test";
  
-@@ -103,3 +104,23 @@ describe("retainedBreadcrumbTrail", () => {
-     expect(retainedBreadcrumbTrail(trail, path)).toBe(expected);
+-import { fileBreadcrumbChildren, fileBreadcrumbs } from "./filePath";
++import { fileBreadcrumbChildren, fileBreadcrumbs, joinHostPath } from "./filePath";
+ 
+ describe("fileBreadcrumbs", () => {
+   it("starts host paths outside the workspace at the filesystem root", () => {
+@@ -41,3 +41,23 @@ describe("fileBreadcrumbChildren", () => {
+     ]);
    });
  });
 +
@@ -35,7 +35,7 @@ index 00a3247dc6..cc6b201327 100644
 +  });
 +});
 diff --git a/apps/web/src/components/files/fileTreeDragMention.test.ts b/apps/web/src/components/files/fileTreeDragMention.test.ts
-index 2c459a4c3d..ace25a7190 100644
+index 30c8ccb9..2b3b1d3a 100644
 --- a/apps/web/src/components/files/fileTreeDragMention.test.ts
 +++ b/apps/web/src/components/files/fileTreeDragMention.test.ts
 @@ -1,6 +1,7 @@

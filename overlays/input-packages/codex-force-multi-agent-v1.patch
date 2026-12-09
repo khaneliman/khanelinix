@@ -1,23 +1,10 @@
-diff --git a/core/src/config/mod.rs b/core/src/config/mod.rs
---- a/core/src/config/mod.rs
-+++ b/core/src/config/mod.rs
-@@ -1556,7 +1556,9 @@ impl Config {
-             Some(MultiAgentVersion::V2)
-         } else if !self.agents_enabled {
-             Some(MultiAgentVersion::Disabled)
-+        } else if self.features.enabled(Feature::Collab) {
-+            Some(MultiAgentVersion::V1)
-         } else {
--            None
-+            Some(MultiAgentVersion::Disabled)
-         }
-     }
-diff --git a/core/src/config/config_tests.rs b/core/src/config/config_tests.rs
---- a/core/src/config/config_tests.rs
-+++ b/core/src/config/config_tests.rs
-@@ -10907,3 +10907,32 @@ async fn smart_approvals_alias_is_ignored() -> std::io::Result<()> {
+diff --git a/core/src/config/agent_config_tests.rs b/core/src/config/agent_config_tests.rs
+--- a/core/src/config/agent_config_tests.rs
++++ b/core/src/config/agent_config_tests.rs
+@@ -1412,3 +1412,28 @@ max_concurrent_threads_per_session = 1
+ 
+     Ok(())
  }
--
 +
 +#[tokio::test]
 +async fn multi_agent_v1_config_overrides_v2_model_metadata() -> std::io::Result<()> {
@@ -30,11 +17,7 @@ diff --git a/core/src/config/config_tests.rs b/core/src/config/config_tests.rs
 +"#,
 +    )?;
 +
-+    let config = ConfigBuilder::without_managed_config_for_tests()
-+        .codex_home(codex_home.path().to_path_buf())
-+        .fallback_cwd(Some(codex_home.path().to_path_buf()))
-+        .build()
-+        .await?;
++    let config = load_config_with_home_as_cwd(&codex_home).await?;
 +
 +    assert_eq!(
 +        config.multi_agent_version_from_features(),
@@ -47,5 +30,18 @@ diff --git a/core/src/config/config_tests.rs b/core/src/config/config_tests.rs
 +
 +    Ok(())
 +}
-+
- #[tokio::test]
+diff --git a/core/src/config/mod.rs b/core/src/config/mod.rs
+--- a/core/src/config/mod.rs
++++ b/core/src/config/mod.rs
+@@ -1871,8 +1871,10 @@ impl Config {
+             )
+         } else if !self.agents_enabled {
+             Some(MultiAgentVersion::Disabled)
++        } else if self.features.enabled(Feature::Collab) {
++            Some(MultiAgentVersion::V1)
+         } else {
+-            None
++            Some(MultiAgentVersion::Disabled)
+         }
+     }
+ 
