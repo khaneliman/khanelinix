@@ -35,7 +35,13 @@ class RecoveryTests(unittest.TestCase):
         for name in ("T3 Code (Alpha)", "T3 Code Alpha"):
             names = repair.keyring_names(name)
             self.assertEqual(names[0], name)
-            self.assertEqual(set(names), {"T3 Code (Alpha)", "T3 Code Alpha"})
+            self.assertTrue(
+                {"T3 Code (Alpha)", "T3 Code Alpha", "t3code"}.issubset(names)
+            )
+        names = repair.keyring_names(None, "t3code")
+        self.assertEqual(names[0], "t3code")
+        self.assertIn("T3 Code (Alpha)", names)
+        self.assertIn("T3 Code Alpha", names)
 
     def test_ambiguous_write_is_revocable_only_when_confirmed_absent(self):
         for installed in (True, False):

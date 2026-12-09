@@ -14,30 +14,56 @@ function findBearerProfile(catalog, environmentId) {
 	const targets = catalog.targets.filter(
 		(t) => t.environmentId === environmentId,
 	);
-	if (targets.length !== 1 || targets[0]._tag !== "BearerConnectionTarget") {
+	if (
+		targets.length === 0 ||
+		targets.some((t) => t._tag !== "BearerConnectionTarget") ||
+		new Set(targets.map((t) => t.connectionId)).size !== targets.length
+	) {
 		throw new Error(
 			"The remote environment must already have a saved bearer connection.",
 		);
 	}
-	const target = targets[0];
 	const profiles = catalog.profiles.filter(
-		(p) => p.connectionId === target.connectionId,
+		(p) => p.environmentId === environmentId,
 	);
+	if (profiles.some((p) => p._tag !== "BearerConnectionProfile")) {
+		throw new Error("The saved connection profile is inconsistent.");
+	}
+	const primaryProfiles = profiles.filter((p) => !p.learned);
+	if (primaryProfiles.length !== 1) {
+		throw new Error("The saved connection profile is inconsistent.");
+	}
+	const profile = primaryProfiles[0];
 	if (
-		profiles.length !== 1 ||
-		profiles[0]._tag !== "BearerConnectionProfile" ||
-		profiles[0].environmentId !== environmentId
+		targets.filter((t) => t.connectionId === profile.connectionId).length !==
+			1 ||
+		targets.some(
+			(t) =>
+				t.connectionId !== profile.connectionId &&
+				profiles.filter(
+					(p) => p.connectionId === t.connectionId && p.learned === true,
+				).length !== 1,
+		)
 	) {
 		throw new Error("The saved connection profile is inconsistent.");
 	}
 	if (catalog.disabledEnvironmentIds.includes(environmentId)) {
 		throw new Error("The saved environment is disabled.");
 	}
-	const url = new URL(profiles[0].httpBaseUrl);
-	if (url.protocol !== "https:" || url.username || url.password) {
-		throw new Error("Remote credential repair requires an HTTPS connection.");
+	const url = new URL(profile.httpBaseUrl);
+	const isLoopbackHttp =
+		url.protocol === "http:" &&
+		["127.0.0.1", "localhost", "[::1]", "::1"].includes(url.hostname);
+	if (
+		(url.protocol !== "https:" && !isLoopbackHttp) ||
+		url.username ||
+		url.password
+	) {
+		throw new Error(
+			"Remote credential repair requires an HTTPS or loopback HTTP connection.",
+		);
 	}
-	return profiles[0];
+	return profile;
 }
 
 function replaceBearerCredential(catalog, environmentId, token) {

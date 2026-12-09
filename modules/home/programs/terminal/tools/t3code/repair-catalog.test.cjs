@@ -106,6 +106,87 @@ test("unsupported, ambiguous, disabled and insecure connections fail closed", ()
 	const insecure = catalog();
 	insecure.profiles[0].httpBaseUrl = "http://mac.example/";
 	assert.throws(() => findBearerProfile(insecure, "mac"));
+	const duplicatePrimary = catalog();
+	duplicatePrimary.targets.push({
+		_tag: "BearerConnectionTarget",
+		environmentId: "mac",
+		connectionId: "bearer:mac:extra",
+	});
+	duplicatePrimary.profiles.push({
+		_tag: "BearerConnectionProfile",
+		environmentId: "mac",
+		connectionId: "bearer:mac:extra",
+		httpBaseUrl: "https://mac-extra.example/",
+	});
+	assert.throws(() => findBearerProfile(duplicatePrimary, "mac"));
+});
+
+test("loopback primary route with learned routes replaces only the primary credential", () => {
+	const loopbackCatalog = {
+		schemaVersion: 1,
+		targets: [
+			{
+				_tag: "BearerConnectionTarget",
+				environmentId: "local",
+				connectionId: "bearer:local:http://127.0.0.1:3773",
+			},
+			{
+				_tag: "BearerConnectionTarget",
+				environmentId: "local",
+				connectionId:
+					"learned:local:http://100.91.175.48:3773@bearer:local:http://127.0.0.1:3773",
+			},
+			{
+				_tag: "BearerConnectionTarget",
+				environmentId: "local",
+				connectionId:
+					"learned:local:https://local.example@bearer:local:http://127.0.0.1:3773",
+			},
+		],
+		profiles: [
+			{
+				_tag: "BearerConnectionProfile",
+				environmentId: "local",
+				connectionId: "bearer:local:http://127.0.0.1:3773",
+				httpBaseUrl: "http://127.0.0.1:3773/",
+			},
+			{
+				_tag: "BearerConnectionProfile",
+				environmentId: "local",
+				connectionId:
+					"learned:local:http://100.91.175.48:3773@bearer:local:http://127.0.0.1:3773",
+				httpBaseUrl: "http://100.91.175.48:3773/",
+				learned: true,
+			},
+			{
+				_tag: "BearerConnectionProfile",
+				environmentId: "local",
+				connectionId:
+					"learned:local:https://local.example@bearer:local:http://127.0.0.1:3773",
+				httpBaseUrl: "https://local.example/",
+				learned: true,
+			},
+		],
+		credentials: [
+			{
+				connectionId: "bearer:local:http://127.0.0.1:3773",
+				credential: { _tag: "BearerConnectionCredential", token: "expired" },
+			},
+		],
+		remoteDpopTokens: [],
+		disabledEnvironmentIds: [],
+	};
+	const profile = findBearerProfile(loopbackCatalog, "local");
+	assert.equal(profile.connectionId, "bearer:local:http://127.0.0.1:3773");
+	const repaired = replaceBearerCredential(loopbackCatalog, "local", "fresh");
+	assert.deepEqual(repaired.targets, loopbackCatalog.targets);
+	assert.deepEqual(repaired.profiles, loopbackCatalog.profiles);
+	assert.deepEqual(repaired.credentials, [
+		{
+			connectionId: "bearer:local:http://127.0.0.1:3773",
+			credential: { _tag: "BearerConnectionCredential", token: "fresh" },
+		},
+	]);
 });
 
 test("malformed or duplicate credentials cannot be written", () => {

@@ -58,9 +58,18 @@ def request(base_url, endpoint, *, token=None):
         return json.load(response)
 
 
-def keyring_names(product_name):
-    # Both identities have shipped under T3 0.0.45. Prefer the installed name.
-    return tuple(dict.fromkeys((product_name, "T3 Code (Alpha)", "T3 Code Alpha")))
+def keyring_names(product_name, package_name=None):
+    # Probe the installed desktop metadata names first, then historical identities.
+    candidates = (
+        product_name,
+        package_name,
+        "t3code",
+        "T3 Code Beta",
+        "T3 Code (Beta)",
+        "T3 Code (Alpha)",
+        "T3 Code Alpha",
+    )
+    return tuple(dict.fromkeys(name for name in candidates if name))
 
 
 def require_client_only(settings):
@@ -143,7 +152,7 @@ def main():
         raise RuntimeError("The lock does not identify the T3 desktop process.")
     desktop_root = Path(args[1])
     metadata = json.loads(desktop_root.joinpath("package.json").read_text())
-    if metadata.get("name") != "@t3tools/desktop":
+    if metadata.get("name") not in {"@t3tools/desktop", "t3code"}:
         raise RuntimeError(
             "The desktop process has an unexpected application identity."
         )
@@ -192,11 +201,11 @@ def main():
                 )
             )
 
-        product_name = metadata["productName"]
-        # T3 0.0.45 changed the keyring name by removing the stage parentheses.
-        # Probe both native identities, retaining the one that decrypts this catalog.
+        product_name = metadata.get("productName")
+        package_name = metadata.get("name")
+        # Probe installed metadata names and historical keyring identities.
         failures = []
-        for app_name in keyring_names(product_name):
+        for app_name in keyring_names(product_name, package_name):
             try:
                 saved = native(app_name, "inspect")
                 break

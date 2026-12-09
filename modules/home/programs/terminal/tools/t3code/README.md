@@ -72,8 +72,9 @@ ssh khanelinix t3-repair khanelimac
 The Linux desktop must have **Local environment** off and a separate running
 backend. Its logged-in user's Secret Service keyring must be available. The command uses no
 screen controls. A locked keyring still prevents repair; SSH access does not
-unlock it. The saved environment must be enabled and use an HTTPS bearer route.
-First-time pairing still uses the affected client's Add Environment flow.
+unlock it. The saved environment must be enabled and use an HTTPS or loopback
+HTTP bearer route (with optional learned routes). First-time pairing still uses
+the affected client's Add Environment flow.
 
 The command verifies the endpoint's environment identity and file-read grant,
 then replaces only that saved connection's credential using Electron's native
