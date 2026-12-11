@@ -10,7 +10,7 @@ let
   inherit (lib.khanelinix) suiteProfileIncludes;
 
   cfg = config.khanelinix.programs.graphical.launchers.vicinae;
-  raycastRev = "2a7b7ffb381ee92eca7a28b422965246c78c09a0";
+  raycastRev = "fcd7c9490d3e3c5877c063e2088b55ef293fbf91";
   businessIncludes = suiteProfileIncludes config config.khanelinix.suites.business;
   socialIncludes = suiteProfileIncludes config config.khanelinix.suites.social;
 
@@ -185,70 +185,70 @@ in
         [
           {
             name = "base64";
-            sha256 = "sha256-WR93MSReHXxWkqhpgvE8iaHcPr+dDs2sghK9g6gJot0=";
-            npmDepsHash = "sha256-g/RT+ZAAmtJtUCeexoOp07/wW7HiLKzMOXwRp9pqiLQ=";
+            sha256 = "sha256-+dbyJbgzae1YxEdM8SMSFqtaRItZmiFUtXY/10LvO40=";
+            npmDepsHash = "sha256-iSDRqJ2TBopwcxU7xWTtbItqTOTkkQ5pBj18/KdTe00=";
           }
           {
             name = "browser-bookmarks";
-            sha256 = "sha256-ATowV1EqMQ4kqEARGSkopX9r4xUBfM9RB3cfW2IXXO0=";
-            npmDepsHash = "sha256-6RXhV8nQ2cmmrmoWz4VjcqdebnoBxegXJc7hZCbJ1F4=";
+            sha256 = "sha256-NGQo8QGdnLrGmv6R98xTmVMHIHQPlG1OITx00OIRRF4=";
+            npmDepsHash = "sha256-8bUvTIw4azTIxx90iNrQXZB9NiV4+LCU3NB/7pJ8iL8=";
           }
           {
             name = "browser-history";
-            sha256 = "sha256-lpAuVXIgcIqd4aa2kK3S4eDhYA/Sxx9+mrjqr1xg1N8=";
-            npmDepsHash = "sha256-g1P+5RcyYRd+LbtxakSwVGD4s29N9Z0a6fj6GJ5CbPk=";
+            sha256 = "sha256-5NRTbumgIoOtsPjXkvE7Px5VXDEPe8bbArOnWoC9BiA=";
+            npmDepsHash = "sha256-80jpgHcGAirgk/+UOfVpFF0t54yVqIWoIc3rWSyUKEE=";
           }
           {
             name = "browser-tabs";
-            sha256 = "sha256-TArCdPprg4eXtx+8puY/Ipy4ivBsgHaPXFMEw4AY7MA=";
-            npmDepsHash = "sha256-anxLOeTqZB9Vd5/doJebLCzuKd2H9iQt886qQwTUlC8=";
+            sha256 = "sha256-Q8WNMJER4sBCLhEbn4YDCT4aBvWaOQzLq4ov/Nz+cp8=";
+            npmDepsHash = "sha256-fJDO/BCJfyVMgeE6nKMqp88VzW0dATG4Q/Oql5p5Q2E=";
           }
           {
             name = "calendar";
-            sha256 = "sha256-xr2v2GwXEE1QJpe4OljcHYveBSiw69splSsCyT9gJIY=";
-            npmDepsHash = "sha256-/yohICk4V0yEBH8wTdmmjSCJBsJPB0GjDfvxhptmpiI=";
+            sha256 = "sha256-/WWHDM6KtEbA9B/DumX6hvqfIvyLENmoy5e3o0hanZA=";
+            npmDepsHash = "sha256-FeVPsE9dl0YCNA0rQfHGsuzxZYz++AGZCCnWVxwq2pY=";
           }
           {
             name = "cheatsheets";
-            sha256 = "sha256-3ZRSFjRMHD6GP+mGkfJgdGPZ4Vp7j4d6ja5crXutaTI=";
-            npmDepsHash = "sha256-ZhPJQvhm4i5utXfW6r2q/b7+Rs6UPyTFnGohHuMpkP0=";
+            sha256 = "sha256-tRfJnkApYhVkHSVBv+8gpoLztFjy4cSNmHraX5L71Go=";
+            npmDepsHash = "sha256-t+wrIbqncJtVdZ7Xhm08+24q2RbmtTIq3h7W0VrbbBQ=";
           }
           # FIXME: hangs forever
           # "color-picker"
           {
             name = "conventional-commits";
-            sha256 = "sha256-Kfm/d+OeTjA4nQdKcbgyk3+eNGDrDowxO6eAGxTzjgU=";
-            npmDepsHash = "sha256-YFVVjAWQnWXWan0vj95t6u09rP8lgKUu1Pr97r6XrkY=";
+            sha256 = "sha256-RL7XkKGyBJSnFJdlipCvkFS3dftvL4Hhh0IucBQwJzE=";
+            npmDepsHash = "sha256-NuobOuIHjLMPCDFC7QSfd93EziVDPRzmHw4ubnZri6A=";
           }
           {
             name = "dad-jokes";
-            sha256 = "sha256-hh06bx3eGqbSQ0BacOhZ5yPFTY5AjQ6ui16dAtyG7KA=";
-            npmDepsHash = "sha256-vwEfu5O4aDgT9hmYI3jpeM/oUwtr8pwz517Dv9szasI=";
+            sha256 = "sha256-QCwvNnDeDDmYqwZdE7EhG5oNoUXTIIDjG7kJ88AtSgo=";
+            npmDepsHash = "sha256-M0KnAywjoPZ1aBj4rvDSaHqn1/bfgMBPcTaDxY7ZD+I=";
           }
           {
             name = "gif-search";
-            sha256 = "sha256-neenXhjjQ5Xayt/SPqq+Y3kPytWgOMZmKPfSn6BJN84=";
-            npmDepsHash = "sha256-kqEPCxqdmoM1OUmyZ6lPHE8trXiDQkRUpLWD8FcMRX4=";
+            sha256 = "sha256-OxvtxAN51J4F1qtfiQl7OerFoeEa3MgJQK9I+lbU7U4=";
+            npmDepsHash = "sha256-jDILjv/0Jo/nwJdVtLvYNz2NRf7dJPJ702W+wyzDDN0=";
           }
           {
             name = "tldr";
-            sha256 = "sha256-TieqiIZAdOVcScLK583zOwoCBuWx7Ms4mA5zTdfw65I=";
-            npmDepsHash = "sha256-OkBtsNOO2M/n4aCurRi230JmjreKsQgfVsKHHyzz7rU=";
+            sha256 = "sha256-l/AYLr/334zf9G0Ekuoqrdqg9+VYesW60TxgsZY7tpk=";
+            npmDepsHash = "sha256-1Ikrwg6uxlIgHCXATo/NfEVXdJe8X2PQCl1JBHKYE1Y=";
           }
           {
             name = "weather";
-            sha256 = "sha256-wfPOhyTbjJzQSkRgKjFcARACJEjJp+cDqhytUw3P5e8=";
-            npmDepsHash = "sha256-aT4yOJ+pmGjKhOYmDdjmOHfgvp6tr+tuRmi9OcspmrU=";
+            sha256 = "sha256-ORh+sNmkFnc9is6EDk26tCUx0ND8jeBIy7PkuRjUq1o=";
+            npmDepsHash = "sha256-CIErEgKvN2fCAYtr8rIsmyWTF9ez1k+ozyF7/HSAM9g=";
           }
           {
             name = "window-walker";
-            sha256 = "sha256-fh8QwQ1fyfPi9gy/GV0b7Sp6Gs5GvaBVPpzSXOhDTA4=";
-            npmDepsHash = "sha256-wtvECI9R7wN+mOnBpuRRa7CG5zPdckmOmKN2waJtE0I=";
+            sha256 = "sha256-j9SOoba2kBzFghUsheE3YIVeA7Uc14hY65wJeR2vc+4=";
+            npmDepsHash = "sha256-Q1fhravulb124cOIg/bmapcr3X+rjeUv9/QcVSJ/Jps=";
           }
           {
             name = "world-clock";
-            sha256 = "sha256-LJVeEYnu4n9igUPokiBFLYfNUchvZM7WxnFd2XdQXt4=";
-            npmDepsHash = "sha256-CAoevgaWukNJIgx4uSYUNFtSTFiQggQk7g6TVa/TaQs=";
+            sha256 = "sha256-7dwksSXGUMo2lxutBsooW0zBHDop0p3mM/Amevd4uEc=";
+            npmDepsHash = "sha256-npNuSN8qSvxhhonV6FCeSC17uRBN152pLBPTWy3FMBA=";
           }
           # FIXME: broken extension candidates (build/runtime issues in CI)
           # npm error path /build/bitwarden/node_modules/electron
@@ -275,60 +275,60 @@ in
         # }
         ++ lib.optional config.khanelinix.programs.terminal.emulators.warp.enable {
           name = "warp";
-          sha256 = "sha256-gsENleXt2ii0FTZBZO+7jBoRXvjnQfazEEcZ5FX/dNc=";
-          npmDepsHash = "sha256-OUab384shAv6ijWQiC0xsf3eV+3ahVTaO3sJ9uS0nvs=";
+          sha256 = "sha256-mNUEpYtQ4oZo+RoCq8G4cnM5bHCKnFE2y0j8+cY+5iA=";
+          npmDepsHash = "sha256-L1g9vI0NyfyZmbe/udGFRI4EJmM3f6dptXaYsv/s52I=";
         }
         ++ lib.optional config.khanelinix.suites.business.enable {
           name = "1password";
-          sha256 = "sha256-NpAJi443OsEQwGKb/Tpkobn6pmjzwwYvTJjgvfMv/D8=";
-          npmDepsHash = "sha256-WsFo+xxZXYzMkN3+1GBTfQMxHhiE8vVXqiCD+eC6AP0=";
+          sha256 = "sha256-GFcM/booiuBzv889ohW3mTYZc+omg3myc8WW9B4JV1s=";
+          npmDepsHash = "sha256-XHYgUJQivEr3C6dfHprqV0ogKVeXb9PFvDkck7B7NPs=";
         }
         ++ lib.optional (config.khanelinix.suites.business.enable && businessIncludes "maximal") {
           name = "slack";
-          sha256 = "sha256-+AKQm1V4AiNPAj3z2zGT00XHU/3PDOaROSEyE8YZJ1s=";
-          npmDepsHash = "sha256-/GPBrSgLqB2M1W2F7EwBBmt+CcbRSVLioht0SScPhvw=";
+          sha256 = "sha256-ymqwYUhKm1YduEhrqGqBkOzwXifs6nibwbUUYD1feLo=";
+          npmDepsHash = "sha256-QOXMCwC0Q/XRUPY28tvMrj40NZr9KXujXGCdjaOqGFM=";
         }
         ++ lib.optionals config.khanelinix.suites.development.enable [
           {
             name = "github";
-            sha256 = "sha256-mbzg0AHQMvJtLQQ3Tf9gqum1q0heCkG7fZi8xPur5Mw=";
-            npmDepsHash = "sha256-UUzJPT9MNGdUMBAQIy5caNekdfQkJe41eulOjGrS6JU=";
+            sha256 = "sha256-uS5vF6cNigbAKu3e3NcekVf0B/gYsEkVPOazVhCHaWw=";
+            npmDepsHash = "sha256-13UHfRDIONHOJwdAK/ifj/qsdd1VVBqP13RQnoTEOsU=";
           }
           {
             name = "gitlab";
-            sha256 = "sha256-gAU7eQIOHsuPcgAoXNxSQv12h7uIl2wbGz7Hm8RQtPE=";
-            npmDepsHash = "sha256-hDF6f8GmZSiln+BxI0WA9uvaZtx2pxUdYCqHWUurtxc=";
+            sha256 = "sha256-tAiUxu+T9BIA7YfOoBvF46AynGgt/KVV9M3UQcKXvKQ=";
+            npmDepsHash = "sha256-uJRtt1fbNmRfiVgWIlYHrtiJ8BIV4koAVAW1oUvBG2s=";
           }
         ]
         ++ lib.optional config.khanelinix.suites.development.dockerEnable {
           name = "docker";
-          sha256 = "sha256-nrNXZ7DRLKoMgRaJAhshOBoZqDMcqKR5HJ03T3UxZEY=";
-          npmDepsHash = "sha256-rBJGbVaeA0SRMrz17K/dqSG1NaAnfD0sgETjf1vOw64=";
+          sha256 = "sha256-i86tVpP0JiuTXu/jdDFnvCyRQJo+g6LkVYynLzB20wo=";
+          npmDepsHash = "sha256-Vo+XaoGIdM15YmcG95Kjy2Yf6qUvg0FyL8Xb6EXkqYY=";
         }
         ++ lib.optionals (config.khanelinix.suites.social.enable && socialIncludes "maximal") [
           {
             name = "telegram";
-            sha256 = "sha256-ifXYmDNsXY181jpOjkWGS4PmgEmHVNnAOZIMeiAVbKI=";
-            npmDepsHash = "sha256-nSszWpFktf+WoaYn9lUfKGqKOFospo9uWUX97Hm/EnU=";
+            sha256 = "sha256-mhEu2FQzdkE1a1oa++DoijZM5t6KOv49JpfDdRb8qec=";
+            npmDepsHash = "sha256-URkcjLmqb9MmqVKVJldbc/shBWtgKSOluw28wLpJisU=";
           }
           {
             name = "twitch";
-            sha256 = "sha256-iPPNuUGjzOr8goCQzXvzkfw09/LzB7gkCNycMX++DiA=";
-            npmDepsHash = "sha256-aFDkvrqPB6/zhX6wjao0UJWNIUv/1BJXPdI9rTBfEJ0=";
+            sha256 = "sha256-uuvNBfzwWGJg8pJeAT0xZh9j1MhSGXEoKlEeN5CbkdM=";
+            npmDepsHash = "sha256-Hlxbnk1q6prW4vWCViG2d+nZB2MRwxiI0oaKZNZw10Y=";
           }
         ]
         ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin (
           [
             {
               name = "brew";
-              sha256 = "sha256-P+Jeh6yYThK93660BB+BlBPA37xENopaw8dOFfxsEYU=";
-              npmDepsHash = "sha256-tb9VwHhWDRHc2Z03JBiuHJApu8KQ6qhgErN9FLlV8eA=";
+              sha256 = "sha256-X+vfP6bNf68ZBaq2nwgLJNRu6Eo3c28kKwJnpKirOwc=";
+              npmDepsHash = "sha256-YB8B6JRuNytd+zSlPd7y3QrQKp3gj+CXM+Qm/mXXa7Q=";
             }
           ]
           ++ lib.optional config.khanelinix.programs.graphical.wms.aerospace.enable {
             name = "aerospace";
-            sha256 = "sha256-I7JkXbVx8i3QBCkm/gFwIYgUAmmlsxQ1V4Ws61W1eOk=";
-            npmDepsHash = "sha256-uYL3lVIogQ94/79BdaL5uKUQWaIY8Lt5JectIGTQ2eA=";
+            sha256 = "sha256-SGge6J4/19lMkqhp+322r/z0FrPo9gPJWYdNZkVu/EI=";
+            npmDepsHash = "sha256-h1kWaY1wSx/mIjcNmN8qqEnbonFhKBC+hI9jpRzozy8=";
           }
         )
       );
