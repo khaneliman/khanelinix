@@ -79,6 +79,7 @@ in
         '';
 
         on_force_close = "quit";
+        show_release_notes = false;
         pane_frames = true;
 
         ui.pane_frames = {
