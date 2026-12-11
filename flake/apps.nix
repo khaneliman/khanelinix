@@ -463,7 +463,7 @@ _: {
                 pkgs.python3
               ];
               text = ''
-                ${pkgs.python3}/bin/python3 ${./apps/scripts/update_vicinae_extensions.py}
+                exec ${pkgs.python3}/bin/python3 ${./apps/scripts/update_vicinae_extensions.py} "$@"
               '';
             }
           );
