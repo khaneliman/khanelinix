@@ -1,0 +1,79 @@
+# Refresh Antigravity models once per new custom binaryPath; only managed runtime updates refresh upstream.
+diff --git a/apps/server/src/provider/Drivers/AntigravityDriver.test.ts b/apps/server/src/provider/Drivers/AntigravityDriver.test.ts
+index 486388c2d1..9441a216bd 100644
+--- a/apps/server/src/provider/Drivers/AntigravityDriver.test.ts
++++ b/apps/server/src/provider/Drivers/AntigravityDriver.test.ts
+@@ -27,6 +27,8 @@ import * as FileSystem from "effect/FileSystem";
+ import * as Layer from "effect/Layer";
+ import * as Path from "effect/Path";
+ import * as Redacted from "effect/Redacted";
++import * as Schedule from "effect/Schedule";
++import * as TestClock from "effect/testing/TestClock";
+ import * as Schema from "effect/Schema";
+ import * as Stream from "effect/Stream";
+ import * as SubscriptionRef from "effect/SubscriptionRef";
+@@ -929,6 +931,27 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
+       }),
+   );
+ 
++  it.effect.skipIf(windowsHost)(
++    "refreshes models once at startup for a new custom binaryPath",
++    () =>
++      Effect.gen(function* () {
++        const h = yield* makeHarness({ config: { binaryPath: "/custom/agy" } });
++        const marker = h.path.join(h.profileDirectory, "t3-models-binary-path");
++        const recorded = yield* TestClock.withLive(
++          h.fs
++            .readFileString(marker)
++            .pipe(Effect.retry({ times: 500, schedule: Schedule.spaced("10 millis") })),
++        );
++        expect(recorded).toBe("/custom/agy");
++        const snapshot = yield* h.instance.snapshot.getSnapshot;
++        expect(snapshot.models.map((model) => model.slug)).toEqual([
++          "gemini-test-low",
++          "gemini-test-high",
++        ]);
++        expect(h.acquisitions).toEqual([{ binaryPath: "/custom/agy", path: h.instancePath }]);
++      }),
++  );
++
+   for (const finished of [
+     { phase: "succeeded", message: null },
+     { phase: "failed", message: "The download failed its checksum check." },
+diff --git a/apps/server/src/provider/Drivers/AntigravityDriver.ts b/apps/server/src/provider/Drivers/AntigravityDriver.ts
+index d08dd8da6c..a03e83312b 100644
+--- a/apps/server/src/provider/Drivers/AntigravityDriver.ts
++++ b/apps/server/src/provider/Drivers/AntigravityDriver.ts
+@@ -1270,6 +1270,32 @@ export const AntigravityDriver: ProviderDriver<
+       ),
+     );
+ 
++    // Only a managed runtime update refreshes models, so refresh once for each new custom executable.
++    const customBinaryPath = settings.binaryPath.trim();
++    if (enabled && customBinaryPath !== "") {
++      const refreshedBinaryPath = path.join(profileDirectory, "t3-models-binary-path");
++      const previousBinaryPath = yield* fileSystem
++        .readFileString(refreshedBinaryPath)
++        .pipe(Effect.orElseSucceed(() => ""));
++      if (previousBinaryPath !== customBinaryPath) {
++        yield* Effect.forkIn(
++          refreshModels().pipe(
++            Effect.andThen(
++              writeFileStringAtomically({
++                filePath: refreshedBinaryPath,
++                contents: customBinaryPath,
++              }).pipe(
++                Effect.provideService(FileSystem.FileSystem, fileSystem),
++                Effect.provideService(Path.Path, path),
++              ),
++            ),
++            Effect.ignore({ log: true }),
++          ),
++          driverScope,
++        );
++      }
++    }
++
+     return {
+       instanceId,
+       driverKind: DRIVER,

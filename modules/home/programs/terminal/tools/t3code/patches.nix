@@ -7,4 +7,6 @@
   ./host-folder-links.patch
   # Local: tok/s of model time per run, for comparing providers and models.
   ./turn-output-rate.patch
+  # Local: the Nix-managed agy binaryPath skips the managed-runtime model refresh.
+  ./antigravity-binary-refresh.patch
 ]
