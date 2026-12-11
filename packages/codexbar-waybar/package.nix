@@ -37,12 +37,12 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "codexbar-waybar";
-  version = "0.4.0-unstable-2026-08-29";
+  version = "0.4.0-unstable-2026-11-07";
 
   src = fetchFromGitHub {
     owner = "Marouan-chak";
     repo = "codexbar-waybar";
-    rev = "bf9dd73ca87152a073ae542e19f523ecf6eae2dd";
+    rev = "fbc28ce319a15e50c3b9ce06550179add98434d3";
     hash = "sha256-fQHiMDhcxAGry9GW4Vg2edsmso2ZlwGjqVbq1j/Zsag=";
     fetchSubmodules = false;
   };
