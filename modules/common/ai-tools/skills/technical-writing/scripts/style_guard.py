@@ -52,6 +52,10 @@ SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])(?:[\"')\]]*)\s+")
 CONVENTIONAL_SUBJECT_RE = re.compile(
     r"^(?:feat|fix|refactor|docs|chore)\([^)]+\)!?: [a-z0-9]"
 )
+NIXPKGS_BUMP_SUBJECT_RE = re.compile(
+    r"^[a-z0-9][A-Za-z0-9._+-]*(?:/[A-Za-z0-9._+-]+)*: \S+ -> \S+$"
+)
+NIXPKGS_BUMP_LINK_RE = re.compile(r"^(?:Diff|Changelog):\s+https?://\S+$")
 EXEMPT_SUBJECT_RE = re.compile(r'^(?:fixup! |squash! |amend! |Merge |Revert ")')
 SCISSORS_RE = re.compile(
     r"^\s*# ------------------------ >8 ------------------------\s*$"
@@ -343,14 +347,20 @@ def commit_errors(text: str) -> list[str]:
         errors.append(
             f"line {violation['line']}: output policy {violation['policy_id']}"
         )
-    if len(subject) > COMMIT_SUBJECT_LIMIT:
-        errors.append(
-            f"subject has {len(subject)} characters; limit is {COMMIT_SUBJECT_LIMIT}"
-        )
-    if not CONVENTIONAL_SUBJECT_RE.match(subject):
-        errors.append("subject must use an approved scoped Conventional Commit form")
+    is_nixpkgs_bump = bool(NIXPKGS_BUMP_SUBJECT_RE.match(subject))
+    if not is_nixpkgs_bump:
+        if len(subject) > COMMIT_SUBJECT_LIMIT:
+            errors.append(
+                f"subject has {len(subject)} characters; limit is {COMMIT_SUBJECT_LIMIT}"
+            )
+        if not CONVENTIONAL_SUBJECT_RE.match(subject):
+            errors.append(
+                "subject must use an approved scoped Conventional Commit form"
+            )
     if subject.endswith("."):
         errors.append("subject must not end with a period")
+    if is_nixpkgs_bump and len(lines) == 1:
+        return errors
     if len(lines) < 3 or lines[1] != "" or not any(lines[2:]):
         errors.append("add a blank line and a commit body")
         return errors
@@ -362,7 +372,7 @@ def commit_errors(text: str) -> list[str]:
     body_lines = [
         (line_number, line)
         for line_number, line in enumerate(body[:trailer_start], start=3)
-        if line
+        if line and not (is_nixpkgs_bump and NIXPKGS_BUMP_LINK_RE.match(line))
     ]
     if len(body_lines) > COMMIT_BODY_CONTENT_LINES:
         errors.append(

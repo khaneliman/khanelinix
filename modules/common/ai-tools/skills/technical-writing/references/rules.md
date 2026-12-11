@@ -91,7 +91,9 @@ Repository contributor canon has priority. For this repository:
   session or duplicate the diff.
 
 Temporary fixup, squash, merge, and revert messages can keep Git-generated
-structure. Final history must satisfy contributor canon.
+structure. Package version bumps may use nixpkgs style
+(`<package>: <old> -> <new>`) with optional `Diff:` and `Changelog:` URLs. Final
+history must satisfy contributor canon.
 
 ## Review Sequence
 

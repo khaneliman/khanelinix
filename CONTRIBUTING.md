@@ -140,9 +140,13 @@ type(scope): description
 - `refactor(nix): tweak gc schedule`
 - `docs(ai-tools): add fixup/autosquash workflow to git skill`
 - `chore(flake): lock update`
+- `codeburn: 0.9.27 -> 0.9.28` (nixpkgs-style package bump)
 
 ### Guidelines:
 
+- Package version bumps may use nixpkgs style (`<package>: <old> -> <new>`) with
+  optional `Diff:` and `Changelog:` URLs; those subjects and link lines are
+  exempt from the 50- and 72-character limits
 - Use lowercase for the description
 - Keep the subject line at 50 characters or fewer
 - Use imperative mood ("add", "fix", "update", not "added", "fixed", "updated")

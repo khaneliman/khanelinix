@@ -261,6 +261,25 @@ class StyleGuardTests(unittest.TestCase):
             "subject must use an approved scoped Conventional Commit form", errors
         )
 
+    def test_nixpkgs_package_bump_subject_and_links_pass(self) -> None:
+        message = (
+            "colibri: 2.0.0-unstable-2026-10-06 -> 2.4.0-unstable-2026-12-06\n\n"
+            "Diff: https://github.com/JustVugg/colibri/compare/"
+            "bf2442915d6e3dd4cdfd2eb9c2a3d2aa44a25850...3f367b9bd0b426db1856948c0df94219e1b1a0b7\n\n"
+            "Changelog: https://github.com/JustVugg/colibri/blob/"
+            "3f367b9bd0b426db1856948c0df94219e1b1a0b7/CHANGELOG.md\n"
+        )
+        self.assertEqual(STYLE_GUARD.commit_errors(message), [])
+        self.assertEqual(STYLE_GUARD.commit_errors("codeburn: 0.9.27 -> 0.9.28\n"), [])
+
+    def test_nixpkgs_package_bump_still_enforces_style_and_prose_limits(self) -> None:
+        errors = STYLE_GUARD.commit_errors(
+            f"codeburn: 0.9.27 -> 0.9.28.\n\nNote: {'x' * 80} \N{EM DASH}\n"
+        )
+        self.assertIn("subject must not end with a period", errors)
+        self.assertTrue(any("output policy dash" in error for error in errors))
+        self.assertTrue(any("line 3" in error for error in errors))
+
     def test_score_detects_loss_and_preserves_tables(self) -> None:
         source = (
             "The service waits 30 seconds.\n\n"
