@@ -8,13 +8,13 @@
 
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "freecad-mcp";
-  version = "0.1.27";
+  version = "0.1.33";
 
   src = fetchFromGitHub {
     owner = "neka-nat";
     repo = "freecad-mcp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-BGxa7+wa9QwiR1R2fs//ksMVfhzqklr0sybPwHYgIYQ=";
+    hash = "sha256-WdQmclRIo+WxQqwe8oonG09Q6fFpVkm7Xy8WBgGGXCc=";
   };
 
   pyproject = true;
