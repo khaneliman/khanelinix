@@ -144,13 +144,67 @@ def target_changed(
         "--literal-pathspecs",
         "status",
         "--porcelain",
-        "--ignored=matching",
         "--untracked-files=all",
         "--",
         relative_target,
         env=env,
     ).stdout
     return bool(status)
+
+
+def commit_paths(
+    repo: Path,
+    *revs: str,
+    diff_filter: str | None = None,
+    env: dict[str, str] | None = None,
+) -> list[str]:
+    args = ["diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z"]
+    if diff_filter is not None:
+        args.append(f"--diff-filter={diff_filter}")
+    args.extend(revs)
+    paths = git(repo, *args, env=env).stdout.split("\0")
+    return [path for path in paths if path]
+
+
+def has_untracked_collision(
+    repo: Path, target: Path, before: str, committed: str
+) -> bool:
+    added = commit_paths(repo, before, committed, diff_filter="A")
+    if not added:
+        return False
+    deleted = set(commit_paths(repo, before, committed, diff_filter="D"))
+    for raw in added:
+        candidate = repo / raw
+        if candidate.is_symlink() or candidate.exists():
+            return True
+        current = candidate.parent
+        while current != target and target in current.parents:
+            rel = current.relative_to(repo).as_posix()
+            if rel not in deleted and (
+                current.is_symlink() or (current.exists() and not current.is_dir())
+            ):
+                return True
+            current = current.parent
+    return False
+
+
+def find_pre_commit_config(repo: Path) -> Path | None:
+    candidates = [repo / ".pre-commit-config.yaml"]
+    common_dir_result = git(
+        repo,
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+        check=False,
+    )
+    if common_dir_result.returncode == 0:
+        common_dir = Path(common_dir_result.stdout.strip())
+        if common_dir.name == ".git":
+            candidates.append(common_dir.parent / ".pre-commit-config.yaml")
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate.resolve()
+    return None
 
 
 def advance_checkout(
@@ -183,6 +237,8 @@ def advance_checkout(
             return "checked-out branch changed during the update"
         if target_changed(repo, target):
             return "package directory changed during the update"
+        if has_untracked_collision(repo, target, before, committed):
+            return "package directory has conflicting ignored files"
 
         # The two-tree merge carries forward unrelated index and worktree edits
         # and refuses to overwrite conflicting local or untracked files.
@@ -210,22 +266,9 @@ def commit_is_scoped_to(
     repo: Path, commit: str, target: Path, *, env: dict[str, str]
 ) -> bool:
     relative_target = str(target.relative_to(repo))
-    paths = git(
-        repo,
-        "diff-tree",
-        "--no-commit-id",
-        "--no-renames",
-        "--name-only",
-        "-r",
-        "-z",
-        commit,
-        env=env,
-    ).stdout.split("\0")
+    paths = commit_paths(repo, commit, env=env)
     prefix = f"{relative_target}/"
-    return all(
-        path == relative_target or path.startswith(prefix)
-        for path in filter(None, paths)
-    )
+    return all(path == relative_target or path.startswith(prefix) for path in paths)
 
 
 def source_revision_unchanged(
@@ -295,11 +338,19 @@ def update_package(repo: Path, package: str, log_dir: Path) -> UpdateResult:
         "GIT_CONFIG_KEY_0": "core.hooksPath",
         "GIT_CONFIG_VALUE_0": hooks,
     }
+    pre_commit_config = find_pre_commit_config(repo)
     log_path = log_dir / f"{package}.log"
     with tempfile.TemporaryDirectory(prefix="checkout-", dir=log_dir) as scratch:
         checkout = Path(scratch).resolve() / "tree"
         git(repo, "worktree", "add", "--detach", str(checkout), before, env=env)
         try:
+            checkout_config = checkout / ".pre-commit-config.yaml"
+            if (
+                pre_commit_config is not None
+                and not checkout_config.exists()
+                and not checkout_config.is_symlink()
+            ):
+                checkout_config.symlink_to(pre_commit_config)
             outcome = prepare_update(checkout, package, before, log_path, checkout_env)
         finally:
             git(repo, "worktree", "remove", "--force", str(checkout), env=env)

@@ -530,6 +530,130 @@ class UpdatePackagesTests(unittest.TestCase):
                 "staged\n", update_packages.git(repo, "show", ":marker.txt").stdout
             )
 
+    def test_worktree_links_ignored_pre_commit_config_for_hooks(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            repo = root / "repo"
+            repo.mkdir()
+            target = self.init_repository(repo)
+            (repo / ".gitignore").write_text(".pre-commit-config.yaml\n")
+            update_packages.git(repo, "add", ".gitignore")
+            update_packages.git(repo, "commit", "--quiet", "-m", "test: ignore config")
+
+            config_target = root / "store-pre-commit-config.json"
+            config_target.write_text('{"repos": []}\n')
+            (repo / ".pre-commit-config.yaml").symlink_to(config_target)
+
+            hook_log = root / "hooks.log"
+            for stage in ("pre-commit", "commit-msg"):
+                hook = repo / ".git" / "hooks" / stage
+                hook.write_text(
+                    "#!/bin/sh\n"
+                    'test -f .pre-commit-config.yaml || { echo "missing config" >&2; exit 1; }\n'
+                    f'printf "%s\\n" "{stage}" >> "{hook_log}"\n'
+                )
+                hook.chmod(0o755)
+            update_packages.git(repo, "config", "core.hooksPath", ".git/hooks")
+
+            original_run = update_packages.run
+
+            def simulate_nix_update(command, **kwargs):
+                if command[0] != "nix-update":
+                    return original_run(command, **kwargs)
+                checkout = kwargs["cwd"]
+                (checkout / target.relative_to(repo) / "package.nix").write_text(
+                    "version = new;\n"
+                )
+                update_packages.git(
+                    checkout,
+                    "commit",
+                    "-qm",
+                    "example: old -> new",
+                    "--",
+                    "packages/example",
+                    env=kwargs["env"],
+                )
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                tempfile.TemporaryDirectory() as log_dir,
+                patch.object(update_packages, "run", side_effect=simulate_nix_update),
+            ):
+                result = update_packages.update_package(repo, "example", Path(log_dir))
+
+            self.assertEqual("updated", result.status)
+            self.assertEqual("version = new;\n", (target / "package.nix").read_text())
+            self.assertIn("pre-commit", hook_log.read_text().splitlines())
+            self.assertIn("commit-msg", hook_log.read_text().splitlines())
+
+    def test_ignores_unrelated_gitignored_cache_but_blocks_collisions(self) -> None:
+        for collides in (False, True):
+            with self.subTest(collides=collides):
+                self.assert_ignored_cache_behavior(collides)
+
+    def assert_ignored_cache_behavior(self, collides: bool) -> None:
+        repo = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        target = self.init_repository(repo)
+        (repo / ".gitignore").write_text(".ruff_cache/\n")
+        update_packages.git(repo, "add", ".gitignore")
+        update_packages.git(repo, "commit", "--quiet", "-m", "test: ignore ruff cache")
+        cache_file = target / ".ruff_cache" / "state"
+        cache_file.parent.mkdir()
+        cache_file.write_text("cached\n")
+        before = update_packages.git(repo, "rev-parse", "HEAD").stdout
+        original_run = update_packages.run
+
+        def simulate_nix_update(command, **kwargs):
+            if command[0] != "nix-update":
+                return original_run(command, **kwargs)
+            checkout = kwargs["cwd"]
+            scratch_target = checkout / target.relative_to(repo)
+            (scratch_target / "package.nix").write_text("version = new;\n")
+            if collides:
+                added = scratch_target / ".ruff_cache" / "state"
+                added.parent.mkdir(exist_ok=True)
+                added.write_text("overwrite\n")
+                update_packages.git(
+                    checkout,
+                    "add",
+                    "-f",
+                    "packages/example/.ruff_cache/state",
+                    env=kwargs["env"],
+                )
+            update_packages.git(
+                checkout,
+                "add",
+                "packages/example/package.nix",
+                env=kwargs["env"],
+            )
+            update_packages.git(
+                checkout,
+                "commit",
+                "-qm",
+                "example: old -> new",
+                env=kwargs["env"],
+            )
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        with (
+            tempfile.TemporaryDirectory() as log_dir,
+            patch.object(update_packages, "run", side_effect=simulate_nix_update),
+        ):
+            result = update_packages.update_package(repo, "example", Path(log_dir))
+
+        self.assertEqual("cached\n", cache_file.read_text())
+        if collides:
+            self.assertEqual("failed", result.status)
+            self.assertIn("conflicting ignored files", result.detail)
+            self.assertEqual(
+                before,
+                update_packages.git(repo, "rev-parse", "HEAD").stdout,
+            )
+            self.assertEqual("version = old;\n", (target / "package.nix").read_text())
+        else:
+            self.assertEqual("updated", result.status)
+            self.assertEqual("version = new;\n", (target / "package.nix").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()
