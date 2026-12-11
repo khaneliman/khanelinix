@@ -90,13 +90,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "colibri";
-  version = "2.0.0-unstable-2026-10-06";
+  version = "2.4.0-unstable-2026-12-06";
 
   src = fetchFromGitHub {
     owner = "JustVugg";
     repo = "colibri";
-    rev = "bf2442915d6e3dd4cdfd2eb9c2a3d2aa44a25850";
-    hash = "sha256-VCrRKi0Dn7S+y/48ZlPaHckZpRx59urYQwbeSyfAJBM=";
+    rev = "3f367b9bd0b426db1856948c0df94219e1b1a0b7";
+    hash = "sha256-DJG9UouIycgVE+InYvqu7Iy8EdG6JTQH7Frel+wCrw4=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
@@ -104,6 +104,16 @@ stdenv.mkDerivation (finalAttrs: {
   # libgomp belongs to the runtime closure because the engine is an OpenMP
   # build.
   buildInputs = [ stdenv.cc.cc.lib ];
+
+  postPatch = lib.optionalString hipSupport ''
+    # Upstream 2.4.0 added cu_xb.cu to CUDA_OBJ under HIP=1, but
+    # backend_gpu_compat.h omits three pointer-attribute mappings (upstream HIP
+    # CI's gpu-compile target only compiles backend_cuda.o and cuda_chain.o).
+    substituteInPlace c/backend_gpu_compat.h \
+      --replace-fail \
+        '#define cudaHostUnregister       hipHostUnregister' \
+        $'#define cudaHostUnregister       hipHostUnregister\n#define cudaPointerAttributes    hipPointerAttribute_t\n#define cudaPointerGetAttributes hipPointerGetAttributes\n#define cudaMemoryTypeHost       hipMemoryTypeHost'
+  '';
 
   buildPhase = ''
         runHook preBuild
