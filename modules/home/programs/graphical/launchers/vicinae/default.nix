@@ -151,16 +151,34 @@ let
 
   # isWSL = osConfig.khanelinix.archetypes.wsl.enable or false;
 
+  extensionOverrides = {
+    # Upstream added a Windows-only Rust helper; `ray build` invokes
+    # `cargo xwin` in release mode on non-Windows hosts and hangs in Nix's
+    # builder PTY. Strip the Windows branch so macOS builds cleanly.
+    browser-tabs =
+      drv:
+      drv.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace src/utils/browser-utils.ts \
+            --replace-fail 'import * as windowsUtils from "./windows-utils";' "" \
+            --replace-fail 'const utils = process.platform === "win32" ? windowsUtils : appleScriptUtils;' 'const utils = appleScriptUtils;'
+          rm -rf src/utils/windows-utils.ts rust
+        '';
+      });
+  };
+
   mkRaycastExtension =
     {
       name,
       sha256,
       npmDepsHash,
     }:
-    config.lib.vicinae.mkRayCastExtension {
-      inherit name sha256 npmDepsHash;
-      rev = raycastRev;
-    };
+    (extensionOverrides.${name} or lib.id) (
+      config.lib.vicinae.mkRayCastExtension {
+        inherit name sha256 npmDepsHash;
+        rev = raycastRev;
+      }
+    );
 in
 {
   options.khanelinix.programs.graphical.launchers.vicinae = {
@@ -197,11 +215,6 @@ in
             name = "browser-history";
             sha256 = "sha256-5NRTbumgIoOtsPjXkvE7Px5VXDEPe8bbArOnWoC9BiA=";
             npmDepsHash = "sha256-80jpgHcGAirgk/+UOfVpFF0t54yVqIWoIc3rWSyUKEE=";
-          }
-          {
-            name = "browser-tabs";
-            sha256 = "sha256-Q8WNMJER4sBCLhEbn4YDCT4aBvWaOQzLq4ov/Nz+cp8=";
-            npmDepsHash = "sha256-fJDO/BCJfyVMgeE6nKMqp88VzW0dATG4Q/Oql5p5Q2E=";
           }
           {
             name = "calendar";
@@ -323,6 +336,11 @@ in
               name = "brew";
               sha256 = "sha256-X+vfP6bNf68ZBaq2nwgLJNRu6Eo3c28kKwJnpKirOwc=";
               npmDepsHash = "sha256-YB8B6JRuNytd+zSlPd7y3QrQKp3gj+CXM+Qm/mXXa7Q=";
+            }
+            {
+              name = "browser-tabs";
+              sha256 = "sha256-Q8WNMJER4sBCLhEbn4YDCT4aBvWaOQzLq4ov/Nz+cp8=";
+              npmDepsHash = "sha256-fJDO/BCJfyVMgeE6nKMqp88VzW0dATG4Q/Oql5p5Q2E=";
             }
           ]
           ++ lib.optional config.khanelinix.programs.graphical.wms.aerospace.enable {
