@@ -10,7 +10,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import textwrap
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -32,7 +31,6 @@ SKIP_PACKAGES = {
     "playwright-cli": "the CLI update requires matching Chromium revision pins",
 }
 
-NIX_UPDATE_SUBJECT = re.compile(r"^(?P<package>[^:]+): (?P<old>.+) -> (?P<new>.+)$")
 SOURCE_REVISION = re.compile(r'^\s*rev = "([0-9a-f]{40})";', re.MULTILINE)
 
 
@@ -255,13 +253,6 @@ def advance_checkout(
     return None
 
 
-def parse_nix_update_subject(subject: str) -> tuple[str, str] | None:
-    match = NIX_UPDATE_SUBJECT.fullmatch(subject)
-    if not match:
-        return None
-    return match.group("old"), match.group("new")
-
-
 def commit_is_scoped_to(
     repo: Path, commit: str, target: Path, *, env: dict[str, str]
 ) -> bool:
@@ -283,36 +274,6 @@ def source_revision_unchanged(
             return False
         revisions.append(match.group(1))
     return revisions[0] == revisions[1]
-
-
-def commit_message(package: str, original_subject: str) -> tuple[str, str]:
-    versions = parse_nix_update_subject(original_subject)
-    if versions:
-        old_version, new_version = versions
-        candidate = f"chore({package}): update to {new_version}"
-        subject = (
-            candidate if len(candidate) <= 50 else f"chore(package): update {package}"
-        )
-        if len(subject) > 50:
-            subject = "chore(packages): update local package"
-        body = textwrap.fill(
-            f"Update {package} from {old_version} to {new_version}.", width=72
-        )
-    else:
-        subject = f"chore({package}): update package"
-        if len(subject) > 50:
-            subject = "chore(packages): update local package"
-        body = f"Refresh {package} from its configured upstream."
-    return subject, body
-
-
-def nix_update_environment(env: dict[str, str]) -> dict[str, str]:
-    env = env.copy()
-    skipped_hooks = [item for item in env.get("SKIP", "").split(",") if item]
-    if "technical-writing-commit-message" not in skipped_hooks:
-        skipped_hooks.append("technical-writing-commit-message")
-    env["SKIP"] = ",".join(skipped_hooks)
-    return env
 
 
 def update_package(repo: Path, package: str, log_dir: Path) -> UpdateResult:
@@ -378,7 +339,7 @@ def prepare_update(
         command.extend(("--version", "unstable"))
     command.append(package)
 
-    result = run(command, cwd=repo, env=nix_update_environment(env))
+    result = run(command, cwd=repo, env=env)
     log_path.write_text(result.stdout + result.stderr)
 
     if result.returncode != 0:
@@ -418,38 +379,7 @@ def prepare_update(
             package, "current", "upstream revision is unchanged", log_path
         )
 
-    original_subject = git(
-        repo, "show", "-s", "--format=%s", after, env=env
-    ).stdout.strip()
-    subject, body = commit_message(package, original_subject)
-    amend = run(
-        ("git", "commit", "--amend", "--only", "--message", subject, "--message", body),
-        cwd=repo,
-        env=env,
-    )
-    if amend.returncode != 0:
-        log_path.write_text(
-            log_path.read_text()
-            + "\n--- commit amend ---\n"
-            + amend.stdout
-            + amend.stderr
-        )
-        return UpdateResult(
-            package,
-            "failed",
-            "commit message amend failed",
-            log_path,
-        )
-
-    committed, parents, tree = git(
-        repo, "show", "-s", "--format=%H%n%P%n%T", "HEAD", env=env
-    ).stdout.splitlines()
-    expected_tree = git(repo, "rev-parse", f"{after}^{{tree}}", env=env).stdout.strip()
-    if parents != before or tree != expected_tree:
-        return UpdateResult(
-            package, "failed", "amend changed the verified commit", log_path
-        )
-    return UpdateResult(package, "updated", committed, log_path)
+    return UpdateResult(package, "updated", after, log_path)
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:

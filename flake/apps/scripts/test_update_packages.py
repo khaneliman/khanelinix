@@ -39,35 +39,6 @@ class UpdatePackagesTests(unittest.TestCase):
         )
         return target
 
-    def test_parse_nix_update_subject(self) -> None:
-        self.assertEqual(
-            ("0.1.13", "0.1.19"),
-            update_packages.parse_nix_update_subject(
-                "playwright-cli: 0.1.13 -> 0.1.19"
-            ),
-        )
-
-    def test_reject_unexpected_subject(self) -> None:
-        self.assertIsNone(update_packages.parse_nix_update_subject("not an update"))
-
-    def test_commit_message_uses_repository_format(self) -> None:
-        subject, body = update_packages.commit_message(
-            "playwright-cli", "playwright-cli: 0.1.13 -> 0.1.19"
-        )
-        self.assertEqual("chore(playwright-cli): update to 0.1.19", subject)
-        self.assertLessEqual(len(subject), 50)
-        self.assertIn("0.1.13", body)
-        self.assertIn("0.1.19", body)
-        self.assertNotIn("nix-update", body)
-
-    def test_long_package_name_keeps_subject_bounded(self) -> None:
-        subject, body = update_packages.commit_message(
-            "codex-browser-use-linux-chromium",
-            "codex-browser-use-linux-chromium: 0.1.0-unstable-2026-06-24 -> 0-unstable-2026-06-24",
-        )
-        self.assertLessEqual(len(subject), 50)
-        self.assertTrue(all(len(line) <= 72 for line in body.splitlines()))
-
     def test_coupled_packages_are_explicitly_skipped(self) -> None:
         for package in (
             "bevy-brp-mcp",
@@ -217,7 +188,7 @@ class UpdatePackagesTests(unittest.TestCase):
             self.assertEqual("updated", result.status)
             self.assertNotEqual(before, head)
             self.assertEqual(
-                "chore(example): update to new\n",
+                "example: old -> new\n",
                 update_packages.git(repo, "show", "-s", "--format=%s").stdout,
             )
             self.assertEqual(
@@ -367,73 +338,6 @@ class UpdatePackagesTests(unittest.TestCase):
         self.assertEqual("version = local;\n", package_file.read_text())
         self.assertEqual("", update_packages.git(repo, "diff", "--cached").stdout)
 
-    def test_amend_failure_discards_package_commit(self) -> None:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            repo = Path(temp_dir)
-            target = self.init_repository(repo)
-            marker = repo / "marker.txt"
-            marker.write_text("staged\n")
-            update_packages.git(repo, "add", "marker.txt")
-            marker.write_text("unstaged\n")
-            before = subprocess.run(
-                ("git", "rev-parse", "HEAD"),
-                cwd=repo,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout.strip()
-            original_run = update_packages.run
-
-            def simulate_amend_failure(command, **kwargs):
-                if command[0] == "nix-update":
-                    checkout = kwargs["cwd"]
-                    (checkout / target.relative_to(repo) / "package.nix").write_text(
-                        "version = new;\n"
-                    )
-                    update_packages.git(
-                        checkout,
-                        "commit",
-                        "-qm",
-                        "example: old -> new",
-                        "--",
-                        "packages/example",
-                        env=kwargs["env"],
-                    )
-                    return subprocess.CompletedProcess(command, 0, "", "")
-                if command[:3] == ("git", "commit", "--amend"):
-                    checkout = kwargs["cwd"]
-                    (checkout / "marker.txt").write_text("hook overwrite\n")
-                    update_packages.git(
-                        checkout, "add", "marker.txt", env=kwargs["env"]
-                    )
-                    return subprocess.CompletedProcess(command, 1, "", "hook failed")
-                return original_run(command, **kwargs)
-
-            with (
-                tempfile.TemporaryDirectory() as log_dir,
-                patch.object(
-                    update_packages, "run", side_effect=simulate_amend_failure
-                ),
-            ):
-                result = update_packages.update_package(repo, "example", Path(log_dir))
-
-            self.assertEqual("failed", result.status)
-            self.assertEqual(
-                before,
-                subprocess.run(
-                    ("git", "rev-parse", "HEAD"),
-                    cwd=repo,
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                ).stdout.strip(),
-            )
-            self.assertEqual("version = old;\n", (target / "package.nix").read_text())
-            self.assertEqual("unstaged\n", marker.read_text())
-            self.assertEqual(
-                "staged\n", update_packages.git(repo, "show", ":marker.txt").stdout
-            )
-
     def test_branch_update_with_unchanged_revision_is_current(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             repo = Path(temp_dir)
@@ -568,7 +472,7 @@ class UpdatePackagesTests(unittest.TestCase):
                     checkout,
                     "commit",
                     "-qm",
-                    "example: old -> new",
+                    "example: 1.0 -> 1.1\n\nDiff: https://example.invalid/compare/v1.0...v1.1",
                     "--",
                     "packages/example",
                     env=kwargs["env"],
@@ -583,6 +487,10 @@ class UpdatePackagesTests(unittest.TestCase):
 
             self.assertEqual("updated", result.status)
             self.assertEqual("version = new;\n", (target / "package.nix").read_text())
+            self.assertEqual(
+                "example: 1.0 -> 1.1\n\nDiff: https://example.invalid/compare/v1.0...v1.1",
+                update_packages.git(repo, "show", "-s", "--format=%B").stdout.strip(),
+            )
             self.assertIn("pre-commit", hook_log.read_text().splitlines())
             self.assertIn("commit-msg", hook_log.read_text().splitlines())
 
