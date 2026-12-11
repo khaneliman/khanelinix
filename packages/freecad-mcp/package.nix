@@ -2,6 +2,7 @@
   lib,
   fetchFromGitHub,
   python3Packages,
+  writableTmpDirAsHomeHook,
   ...
 }:
 
@@ -31,7 +32,11 @@ python3Packages.buildPythonApplication (finalAttrs: {
         'args=[str(Path(__file__))], env={"PYTHONPATH": os.pathsep.join(sys.path)})'
   '';
 
-  nativeCheckInputs = [ python3Packages.pytestCheckHook ];
+  # Headless subprocess tests write scripts under $HOME/.cache/freecad-mcp.
+  nativeCheckInputs = [
+    python3Packages.pytestCheckHook
+    writableTmpDirAsHomeHook
+  ];
   pythonImportsCheck = [ "freecad_mcp.server" ];
   # RPC tests bind loopback sockets inside the Darwin build sandbox.
   __darwinAllowLocalNetworking = true;
