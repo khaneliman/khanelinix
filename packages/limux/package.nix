@@ -14,11 +14,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "limux";
-  version = "0.1.32";
+  version = "0.1.38";
 
   src = fetchurl {
     url = "https://github.com/am-will/limux/releases/download/v${finalAttrs.version}/limux-${finalAttrs.version}-linux-x86_64.tar.gz";
-    hash = "sha256-SKf1onb98Tjgoo4avBrQ+0ryHobyUrWHkuT7wf6IdzY=";
+    hash = "sha256-KuFdF6nCXrqObO2B5Fhbhql/I8H+0ugC/1Z8NmnAmW4=";
   };
 
   nativeBuildInputs = [
