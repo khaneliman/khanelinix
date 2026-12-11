@@ -93,7 +93,7 @@ class ModelRoutingTests(unittest.TestCase):
         expected_routes = {
             ("plan or code review", "preferred"): [
                 "opus-5-5",
-                "gpt-6-2-astra",
+                "gpt-6-3-astra",
                 "gemini-4-neon",
             ],
             ("plan or code review", "fallbacks"): [
@@ -134,6 +134,7 @@ class ModelRoutingTests(unittest.TestCase):
         )
         self.assertTrue(self.registry["models"]["gemini-4-hydrogen"]["write"])
         self.assertTrue(self.registry["models"]["gpt-6-2-sol"]["workspace_write"])
+        self.assertFalse(self.registry["models"]["gpt-6-3-astra"]["write"])
         self.assertFalse(self.registry["models"]["gpt-6-2-astra"]["write"])
 
     def test_explicit_only_models_hold_no_automatic_seat(self) -> None:
@@ -152,7 +153,13 @@ class ModelRoutingTests(unittest.TestCase):
             },
         }
 
-        for model in ("gemini-4-carbon", "gemini-4-argon", "gemini-3-8-flash"):
+        for model in (
+            "gpt-6-2-astra",
+            "gpt-6-astra",
+            "gemini-4-carbon",
+            "gemini-4-argon",
+            "gemini-3-8-flash",
+        ):
             with self.subTest(model=model):
                 for surface, models in automatic.items():
                     self.assertNotIn(model, models, surface)
@@ -160,6 +167,10 @@ class ModelRoutingTests(unittest.TestCase):
                 self.assertIn(model, self.registry["cliproxy_alias_order"])
 
     def test_astra_gateway_default_effort_is_low(self) -> None:
+        self.assertEqual(
+            self.registry["models"]["gpt-6-3-astra"]["reasoning_effort"],
+            "low",
+        )
         self.assertEqual(
             self.registry["models"]["gpt-6-2-astra"]["reasoning_effort"],
             "low",

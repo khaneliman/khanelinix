@@ -15,7 +15,7 @@ by `route-model.py` and its JSON contract.
 
 | Subscription         | Model agents                                                                                                                                                            |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OpenAI (Codex)       | `gpt-6-luna`, `gpt-5-6-terra`, `gpt-6-2-sol`, `gpt-6-2-astra`, `gpt-6-1-sol`, `gpt-6-astra`                                                                             |
+| OpenAI (Codex)       | `gpt-6-luna`, `gpt-5-6-terra`, `gpt-6-3-astra`, `gpt-6-2-sol`, `gpt-6-2-astra`, `gpt-6-1-sol`, `gpt-6-astra`                                                            |
 | Anthropic            | `opus-5-5`, `fable-5-2`, `sonnet-5-5`, `haiku-5-5`                                                                                                                      |
 | Google (Antigravity) | `gpt-oss-120b`, `google-opus-5-5`, `google-sonnet-5-5`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-argon`, `gemini-4-hydrogen`, `gemini-3-8-flash`, `gemini-3-1-pro` |
 
@@ -63,9 +63,12 @@ reviewer.
 
 Use Luna for bounded discovery, reproduction, mechanical edits, and checks; Sol
 for routine implementation and review; Opus, Astra, or Neon for serious review
-and sustained judgment. Keep Fable as an evidence-driven escalation, not the
-first reviewer for every change. For architecture or high-risk review, use
-`plan or code review`; for an ordinary diff, use `routine code review`.
+and sustained judgment. See the
+[December 11, 2026 GPT-6.3 Astra evidence](routing-evidence-2026-12-11.md) for
+the GPT-6.3 Astra promotion and comparison against GPT-6.2 Sol. Keep Fable as an
+evidence-driven escalation, not the first reviewer for every change. For
+architecture or high-risk review, use `plan or code review`; for an ordinary
+diff, use `routine code review`.
 
 Haiku 5.5 is the alternative to Luna for the same narrow packets. It runs on the
 Anthropic subscription, so it stays available when a `429` opens the shared
@@ -105,13 +108,13 @@ Every subscription requires a live route and current authentication.
 | implementation                             | `gpt-6-2-sol`                                | `opus-5-5`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`      | `implementer`  | workspace write                   |
 | difficult implementation                   | `gpt-6-2-sol`, `opus-5-5`                    | `gpt-6-luna`, `haiku-5-5`, `gemini-4-neon`, `gemini-4-hydrogen` | `implementer`  | workspace write                   |
 | ambiguous diagnosis                        | `gpt-6-2-sol`                                | `opus-5-5`, `gemini-4-neon`                                     | `debugger`     | read-only                         |
-| plan or code review                        | `opus-5-5`, `gpt-6-2-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                   | `reviewer`     | read-only                         |
+| plan or code review                        | `opus-5-5`, `gpt-6-3-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                   | `reviewer`     | read-only                         |
 | routine code review                        | `gpt-6-2-sol`                                | `opus-5-5`, `gemini-4-neon`                                     | `reviewer`     | read-only                         |
 | bounded Sonnet trial                       | `sonnet-5-5`                                 | `gpt-6-2-sol`, `opus-5-5`                                       | `implementer`  | workspace write                   |
 | multimodal analysis                        | `gemini-4-neon`                              | `gemini-4-hydrogen`, `gpt-6-2-sol`, `opus-5-5`                  | `explorer`     | read-only                         |
 
 For explicit three-provider deliberation, use Anthropic `opus-5-5`, Google
-`gemini-4-neon` with `gemini-4-hydrogen` fallback, and OpenAI `gpt-6-2-astra`.
+`gemini-4-neon` with `gemini-4-hydrogen` fallback, and OpenAI `gpt-6-3-astra`.
 
 <!-- END GENERATED ROUTES -->
 

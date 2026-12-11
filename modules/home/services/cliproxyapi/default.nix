@@ -92,6 +92,7 @@ let
           (
             provider == "codex"
             && builtins.elem model [
+              "gpt-6.3-astra"
               "gpt-6.2-astra"
               "gpt-6-astra"
             ]

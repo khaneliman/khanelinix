@@ -110,7 +110,7 @@ class RouteModelTests(unittest.TestCase):
                 task_type="plan or code review", gateway=True, subscription="openai"
             )
         )
-        self.assertEqual(result["model_id"], "gpt-6-2-astra")
+        self.assertEqual(result["model_id"], "gpt-6-3-astra")
         self.assertEqual(result["reasoning_effort"], "low")
         google_review = resolver.resolve(
             self.request(

@@ -452,14 +452,14 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertTrue(plan["selectionRequired"])
         self.assertEqual(
             [candidate["model"] for candidate in plan["preferredCandidates"]],
-            ["opus-5-5", "gpt-6-2-astra", "gemini-4-neon"],
+            ["opus-5-5", "gpt-6-3-astra", "gemini-4-neon"],
         )
         self.assertEqual(plan["candidates"][0]["modelFamily"], "anthropic-claude")
         self.assertEqual(
             [candidate["model"] for candidate in plan["candidates"]],
             [
                 "opus-5-5",
-                "gpt-6-2-astra",
+                "gpt-6-3-astra",
                 "gemini-4-neon",
                 "gpt-6-2-sol",
                 "fable-5-2",
@@ -713,7 +713,7 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertTrue(plan["selectionRequired"])
         self.assertEqual(
             [candidate["model"] for candidate in plan["preferredCandidates"]],
-            ["gpt-6-2-astra", "gemini-4-neon"],
+            ["gpt-6-3-astra", "gemini-4-neon"],
         )
         self.assertEqual(
             plan["blocked"], [{"model": "opus-5-5", "reason": "route:opus-5-5"}]
@@ -721,7 +721,7 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertEqual(state["providers"]["anthropic"], "available")
         self.assertEqual(state["pools"]["anthropic"]["general"], "unknown")
 
-        self.complete("gpt-6-2-astra", "route-unavailable", 2)
+        self.complete("gpt-6-3-astra", "route-unavailable", 2)
         narrowed = capability.plan_route(
             self.state, self.task_id, "plan or code review"
         )
@@ -738,7 +738,7 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertTrue(plan["selectionRequired"])
         self.assertEqual(
             [candidate["model"] for candidate in plan["preferredCandidates"]],
-            ["gpt-6-2-astra", "gemini-4-neon"],
+            ["gpt-6-3-astra", "gemini-4-neon"],
         )
         self.assertEqual(
             {blocked["model"] for blocked in plan["blocked"]},
@@ -761,7 +761,7 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertTrue(plan["selectionRequired"])
         self.assertEqual(
             [candidate["model"] for candidate in plan["preferredCandidates"]],
-            ["gpt-6-2-astra", "gemini-4-neon"],
+            ["gpt-6-3-astra", "gemini-4-neon"],
         )
         self.assertEqual(
             {blocked["reason"] for blocked in plan["blocked"]},

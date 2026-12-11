@@ -121,8 +121,8 @@ in
               github-copilot = 8;
             };
             modelConcurrency = {
-              "openai/gpt-6.2-astra" = 1;
-              "cliproxyapi/claude-gpt-6.2-astra" = 1;
+              "openai/gpt-6.3-astra" = 1;
+              "cliproxyapi/claude-gpt-6.3-astra" = 1;
               "openai/gpt-6.2-sol" = 2;
               "github-copilot/gpt-5-mini" = 12;
             };

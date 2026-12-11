@@ -7,6 +7,7 @@
 			"model_agents": [
 				"gpt-6-luna",
 				"gpt-5-6-terra",
+				"gpt-6-3-astra",
 				"gpt-6-2-sol",
 				"gpt-6-2-astra",
 				"gpt-6-1-sol",
@@ -59,6 +60,20 @@
 			"reasoning_effort": "medium",
 			"write": true,
 			"workspace_write": true,
+			"publish_alias": true
+		},
+		"gpt-6-3-astra": {
+			"subscription": "openai",
+			"model_family": "openai-gpt",
+			"quota_pool": "general",
+			"upstream_provider": "codex",
+			"upstream_model": "gpt-6.3-astra",
+			"gateway_alias": "claude-gpt-6.3-astra",
+			"display_name": "OpenAI · GPT 6.3 Astra",
+			"description": "OpenAI GPT 6.3 Astra gateway worker for difficult read-only review, orchestration, and high-confidence reasoning.",
+			"reasoning_effort": "low",
+			"write": false,
+			"workspace_write": false,
 			"publish_alias": true
 		},
 		"gpt-6-2-sol": {
@@ -301,6 +316,7 @@
 		}
 	},
 	"cliproxy_alias_order": [
+		"gpt-6-3-astra",
 		"gpt-6-2-sol",
 		"gpt-6-2-astra",
 		"gpt-6-1-sol",
@@ -319,7 +335,7 @@
 	],
 	"gateway_defaults": {
 		"claude": "opus-5-5",
-		"codex": "gpt-6-2-astra",
+		"codex": "gpt-6-3-astra",
 		"gemini": "gemini-4-neon"
 	},
 	"semantic_roles": {
@@ -405,12 +421,12 @@
 			"native": {
 				"claude": "opus",
 				"copilot": "claude-opus-4.6",
-				"opencode": "openai/gpt-6.2-astra",
-				"codex": "gpt-6.2-astra"
+				"opencode": "openai/gpt-6.3-astra",
+				"codex": "gpt-6.3-astra"
 			},
 			"gateway": {
 				"claude": "opus-5-5",
-				"opencode": "gpt-6-2-astra"
+				"opencode": "gpt-6-3-astra"
 			},
 			"reasoning_effort": { "codex": "high" }
 		},
@@ -497,7 +513,7 @@
 		},
 		{
 			"need": "plan or code review",
-			"preferred": ["opus-5-5", "gpt-6-2-astra", "gemini-4-neon"],
+			"preferred": ["opus-5-5", "gpt-6-3-astra", "gemini-4-neon"],
 			"fallbacks": ["gpt-6-2-sol", "fable-5-2", "google-opus-5-5"],
 			"semantic_role": "reviewer",
 			"write_policy": "read-only"
@@ -528,7 +544,7 @@
 		"anthropic": "opus-5-5",
 		"google": "gemini-4-neon",
 		"google_fallback": "gemini-4-hydrogen",
-		"openai": "gpt-6-2-astra"
+		"openai": "gpt-6-3-astra"
 	},
 	"quota_pools": {
 		"openai": ["general"],
