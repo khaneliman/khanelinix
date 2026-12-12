@@ -112,7 +112,8 @@ writeShellApplication {
 
       case "$1" in
         awake)
-          args=(-d -i -m)
+          # No -d: the system stays up, the display may sleep.
+          args=(-i -m)
           ;;
         clamshell)
           args=(-i -m -s)
@@ -268,7 +269,7 @@ writeShellApplication {
 
       case "$mode" in
         awake)
-          /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$caffeinateBin" -d -i -m
+          /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$caffeinateBin" -i -m
           ;;
         clamshell)
           /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$0" guard
