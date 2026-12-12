@@ -1,5 +1,4 @@
 #!/usr/bin/env lua
-local colors = require("helpers.colors")
 local app_icons = require("helpers.app_icons")
 local settings = require("helpers.settings")
 local spaces_utils = require("items.spaces.utils")
@@ -15,7 +14,7 @@ local function focus_workspace(workspace)
 end
 
 for i = 1, 8, 1 do
-	local config = spaces_utils.get_space_item_config(tostring(i), false)
+	local config = spaces_utils.get_space_item_config(i)
 	config.position = "left"
 
 	local space = Sbar.add("item", config)
@@ -43,14 +42,8 @@ for i = 1, 8, 1 do
 			return
 		end
 		local is_focused = focused_num == i
-		local color = is_focused and colors.white or colors.surface1
 		logger.debug("spaces", "workspace_focus_changed", { workspace = i, focused = tostring(is_focused) })
-
-		space:set({
-			icon = { highlight = is_focused },
-			label = { highlight = is_focused },
-			background = { border_color = color },
-		})
+		spaces_utils.set_selected(space, i, is_focused)
 	end)
 
 	space:subscribe("mouse.clicked", function(env)
@@ -93,21 +86,7 @@ for i = 1, 8, 1 do
 	end)
 end
 
-local window_tracker = Sbar.add("item", {
-	padding_left = settings.spacing.medium,
-	padding_right = settings.spacing.row_gap,
-	icon = {
-		string = "",
-		color = colors.overlay1,
-		font = {
-			family = settings.nerd_font,
-			style = "Regular",
-			size = settings.font_sizes.chevron_icon,
-		},
-	},
-	label = { drawing = false },
-	associated_display = "active",
-})
+local window_tracker = Sbar.add("item", spaces_utils.chevron_config())
 
 local pending_update = false
 local update_timer_active = false
@@ -178,13 +157,7 @@ Sbar.exec("aerospace list-workspaces --focused", function(focused_workspace)
 	local focused_num = tonumber(focused_workspace)
 	if focused_num then
 		for i, space in pairs(spaces) do
-			local is_focused = focused_num == i
-			local color = is_focused and colors.white or colors.surface1
-			space:set({
-				icon = { highlight = is_focused },
-				label = { highlight = is_focused },
-				background = { border_color = color },
-			})
+			spaces_utils.set_selected(space, i, focused_num == i)
 		end
 	else
 		logger.warn("spaces", "focused_parse_failed", { payload = tostring(focused_workspace) })

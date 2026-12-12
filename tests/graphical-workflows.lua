@@ -1013,7 +1013,7 @@ local theme_colors = {}
 for k, v in pairs(orig_colors_mod) do
 	theme_colors[k] = v
 end
-local palette = { 0xff7aa2f7, 0xff7dcfff, 0xff9ece6a, 0xffe0af68 }
+local palette = { 0xff7aa2f7, theme_colors.red, 0xff9ece6a, 0xffe0af68 }
 theme_colors.getWorkspaceColor = function(index)
 	local n = tonumber(index) or 1
 	return palette[((math.max(1, math.floor(n)) - 1) % #palette) + 1]
@@ -1023,9 +1023,13 @@ theme_colors.getRandomCatColor = function()
 end
 package.loaded["helpers.colors"] = theme_colors
 local spaces_utils = dofile(bar .. "config/items/spaces/utils.lua")
-local space_cfg = spaces_utils.get_space_item_config("2", false)
+local space_cfg = spaces_utils.get_space_item_config(2)
 assert(space_cfg.icon.highlight_color == palette[2])
 assert(space_cfg.label.highlight_color == palette[2], "space icon and label must share deterministic color")
+assert(
+	space_cfg.background.color == theme_colors.surface0 and space_cfg.background.border_color == theme_colors.surface1
+)
+assert(space_cfg.background.border_width == settings_for_bracket.dimensions.bar_border_width)
 
 objects = {}
 exec_commands = {}
@@ -1073,16 +1077,30 @@ space_creator.events.windows_on_spaces()
 space_creator.events.system_woke_debounced()
 assert(#triggered_events == before_space_triggers + 2)
 local space2 = assert(spaces_by_id[2])
+space2.events.space_change({ SELECTED = "true" })
 space_creator.events.space_windows_change({ INFO = { space = 2, apps = { Kitty = 1 } } })
 assert(space2.options.label.string == ":kitty:")
+assert(space2.options.background.color == theme_colors.surface0)
+assert(space2.options.background.border_color == palette[2], "window updates must preserve focus")
 local space3 = assert(spaces_by_id[3])
 local before_destroy = #exec_commands
+local focus_width = space2.options.background.border_width
 space2.events["mouse.clicked"]({ BUTTON = "right", SID = "2" })
 for _, cmd in ipairs(exec_commands) do
 	assert(not cmd:find("space --destroy 2", 1, true), "non-empty space must not be destroyed")
 end
 assert(#delay_queue == 1)
+assert(space2.options.background.border_color == theme_colors.red)
+assert(space2.options.background.border_width > focus_width, "red spaces need a non-color warning")
+space2.events.space_change({ SELECTED = "false" })
 delay_queue[1].fn()
+assert(space2.options.background.border_width == focus_width)
+assert(space2.options.background.border_color == theme_colors.surface1, "blocked close must restore the idle border")
+assert(space2.options.background.color == theme_colors.surface0)
+space2.events.space_change({ SELECTED = true })
+space_creator.events.space_windows_change({ INFO = { space = 2, apps = {} } })
+assert(not space2.options.label.drawing and space2.options.background.color == theme_colors.surface0)
+assert(space2.options.background.border_color == palette[2], "empty spaces can still be selected")
 delay_queue = nil
 space3.events["mouse.clicked"]({ BUTTON = "right", SID = "3" })
 assert(exec_commands[#exec_commands] == "yabai -m space --destroy 3")
@@ -1122,6 +1140,8 @@ assert(front_mod.front_app.options.label.string == "Firefox Developer Edition")
 front_mod.front_app.events.front_app_switched({ INFO = "vesktop" })
 assert(front_mod.front_app.options.label.string == "Vesktop")
 assert(front_mod.front_app.options.icon.string ~= ":default:")
+front_mod.front_app.events.front_app_switched({ INFO = ("界"):rep(40) })
+assert(front_mod.front_app.options.label.string == ("界"):rep(25) .. "…")
 assert(front_mod.yabai.options.popup.align == "left")
 assert_split_row_geometry(objects["yabai.header"])
 assert_split_row_geometry(objects["yabai.bsp"])

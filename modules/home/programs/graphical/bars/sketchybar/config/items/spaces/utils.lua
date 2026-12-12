@@ -27,8 +27,38 @@ local function build_icon_line(apps, app_icons, logger)
 	return table.concat(icon_parts, " ")
 end
 
+local function chevron_config()
+	return {
+		padding_left = settings.spacing.medium,
+		padding_right = settings.spacing.row_gap,
+		icon = {
+			string = "",
+			color = colors.overlay1,
+			font = {
+				family = settings.nerd_font,
+				style = "Regular",
+				size = settings.font_sizes.chevron_icon,
+			},
+		},
+		label = { drawing = false },
+		associated_display = "active",
+	}
+end
+
 return {
 	build_icon_line = build_icon_line,
+	chevron_config = chevron_config,
+	set_selected = function(space, index, selected)
+		local focused = selected == true or selected == "true"
+		space:set({
+			icon = { highlight = focused },
+			label = { highlight = focused },
+			background = {
+				border_color = focused and colors.getWorkspaceColor(index) or colors.surface1,
+				border_width = settings.dimensions.bar_border_width,
+			},
+		})
+	end,
 	apply_space_windows = function(space, apps, app_icons, logger, precomputed_line)
 		if space == nil then
 			return ""
@@ -52,22 +82,20 @@ return {
 
 		return icon_line
 	end,
-	get_space_item_config = function(icon_string, is_basic)
-		local accent = (type(colors.getWorkspaceColor) == "function" and colors.getWorkspaceColor(icon_string))
-			or (type(colors.getRandomCatColor) == "function" and colors.getRandomCatColor())
-			or colors.blue
-		local config = {
+	get_space_item_config = function(index, glyph)
+		local accent = colors.getWorkspaceColor(index)
+		return {
 			icon = {
-				string = icon_string,
+				string = glyph or tostring(index),
 				padding_left = settings.spacing.medium,
 				padding_right = settings.spacing.medium,
 				color = colors.subtext0,
 				highlight_color = accent,
 				font = {
-					family = settings.font,
-					style = "Bold",
+					family = glyph and settings.nerd_font or settings.font,
+					style = "Semibold",
 					size = settings.font_sizes.default_label,
-					features = settings.numeric_font_features,
+					features = glyph and settings.nerd_font_features or settings.numeric_font_features,
 				},
 			},
 			padding_left = settings.spacing.tight,
@@ -88,25 +116,16 @@ return {
 				drawing = true,
 				color = colors.surface0,
 				border_color = colors.surface1,
-				border_width = settings.dimensions.popup_border_width,
-				corner_radius = settings.dimensions.space_corner_radius,
+				border_width = settings.dimensions.bar_border_width,
 			},
 			popup = {
-				background = {
-					border_width = settings.spacing.compact,
-				},
+				background = { border_width = settings.spacing.compact },
 			},
 		}
-
-		if is_basic then
-			config.label.padding_left = nil
-			config.label.padding_right = settings.spacing.popup_wide
-			config.label.highlight_color = colors.text
-			config.label.drawing = false
-			config.background = nil
-			config.popup = nil
-		end
-
-		return config
+	end,
+	add_creator = function()
+		local config = chevron_config()
+		config.updates = true
+		return Sbar.add("item", "spaces.creator", config)
 	end,
 }

@@ -48,7 +48,7 @@ local function apply_front_app_name(window_name)
 			},
 		},
 		label = {
-			string = window_name,
+			string = TRUNCATE_TEXT(window_name, 26),
 		},
 	})
 end
@@ -291,14 +291,6 @@ front_app = Sbar.add("item", "front_app", {
 		padding_left = settings.spacing.none,
 	},
 	display = "active",
-	label = {
-		color = colors.text,
-		font = {
-			family = settings.font,
-			style = "Bold",
-			size = settings.font_sizes.front_app,
-		},
-	},
 })
 
 if schedule_yabai_update then

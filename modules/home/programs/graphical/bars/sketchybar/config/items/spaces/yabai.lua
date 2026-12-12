@@ -12,7 +12,7 @@ local selected_spaces = {}
 local open_preview_space = nil
 
 for i = 1, 10, 1 do
-	local config = spaces_utils.get_space_item_config(tostring(i), false)
+	local config = spaces_utils.get_space_item_config(i)
 	config.associated_space = i
 
 	local space = Sbar.add("space", config)
@@ -34,14 +34,8 @@ for i = 1, 10, 1 do
 
 	-- Event handlers
 	space:subscribe("space_change", function(env)
-		local is_selected = env.SELECTED == "true" or env.SELECTED == true
-		selected_spaces[i] = is_selected
-		local color = is_selected and colors.white or colors.surface1
-		space:set({
-			icon = { highlight = env.SELECTED },
-			label = { highlight = env.SELECTED },
-			background = { border_color = color },
-		})
+		selected_spaces[i] = env.SELECTED
+		spaces_utils.set_selected(space, i, env.SELECTED)
 	end)
 
 	space:subscribe("mouse.clicked", function(env)
@@ -73,10 +67,15 @@ for i = 1, 10, 1 do
 					return
 				end
 				logger.info("spaces", "space_destroy_blocked_non_empty", { space = tostring(sid) })
-				space:set({ background = { border_color = colors.red } })
+				-- Red can already be the focused workspace's accent.
+				space:set({
+					background = {
+						border_color = colors.red,
+						border_width = settings.dimensions.bar_border_width + settings.spacing.tight,
+					},
+				})
 				DELAY(0.6, function()
-					local border = selected_spaces[i] and colors.white or colors.surface1
-					space:set({ background = { border_color = border } })
+					spaces_utils.set_selected(space, i, selected_spaces[i])
 				end)
 			end)
 		else
@@ -93,22 +92,7 @@ for i = 1, 10, 1 do
 	end)
 end
 
-local space_creator = Sbar.add("item", {
-	updates = true,
-	padding_left = settings.spacing.medium,
-	padding_right = settings.spacing.row_gap,
-	icon = {
-		string = "",
-		color = colors.overlay1,
-		font = {
-			family = settings.nerd_font,
-			style = "Regular",
-			size = settings.font_sizes.chevron_icon,
-		},
-	},
-	label = { drawing = false },
-	associated_display = "active",
-})
+local space_creator = spaces_utils.add_creator()
 
 Sbar.add("event", "windows_on_spaces")
 

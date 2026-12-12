@@ -40,8 +40,6 @@ local dimensions = {
 	separator_height = 1,
 	slider_corner_radius = 3,
 	slider_height = 6,
-	space_corner_radius = 8,
-	space_label_height = 26,
 	space_popup_image_scale = 0.2,
 }
 
@@ -52,7 +50,6 @@ local font_sizes = {
 	control_icon = 14.0,
 	control_nerd_icon = 19.0,
 	control_battery_icon = 16.0,
-	front_app = 13.0,
 	nix_label = 9.0,
 	popup_label = 11.0,
 	popup_message = 12.0,
