@@ -62,7 +62,7 @@ system services, or persistence unless asked. The bridge timer registers with
 `persistent=True`, so it survives opening a blend file; verify the intended file
 and owner after each open.
 
-One Blender session exclusively owns its endpoint and edited file. Parallel
+One Blender session exclusively owns its endpoint and edited file. Parallel live
 modeling needs distinct Blender PIDs, ports, named MCP client servers, and
 source paths, with one writer per endpoint and source file. Start each add-on
 and set its client on the same host and port, then verify each route before

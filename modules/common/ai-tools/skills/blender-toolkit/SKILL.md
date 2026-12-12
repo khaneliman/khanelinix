@@ -1,6 +1,6 @@
 ---
 name: blender-toolkit
-description: Author, inspect, rig, render, export, or review Blender game assets with editable source files and re-import checks. Use for .blend modeling, topology or normals repair, glTF export validation, or image-based asset review.
+description: Author, inspect, rig, render, export, or review Blender game assets with editable source files and re-import checks. Coordinate parallel Blender modeling across agents. Use for .blend modeling, topology or normals repair, glTF export validation, or image-based asset review.
 ---
 
 # Blender Toolkit
@@ -31,7 +31,16 @@ task.
    otherwise headless Blender is valid when the task permits it and its checks
    can run. Read [automation](references/automation.md) before scripted or live
    control, and [live sessions](references/live-sessions.md) before launching
-   Blender for MCP, reusing an occupied endpoint, or running parallel sessions.
+   Blender for MCP, reusing an occupied endpoint, or running parallel live
+   sessions.
+
+## Split independent modeling work
+
+When assets or parts can be built independently, read
+[parallel modeling](references/parallel-modeling.md) before dispatch. Run
+independent workers concurrently when delegation is available and authorized.
+Prefer isolated background jobs and one assembly owner. Keep tightly coupled
+edits with one writer; separate collections do not isolate a live session.
 
 ## Choose a modeling route deliberately
 
