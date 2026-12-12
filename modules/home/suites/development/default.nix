@@ -62,7 +62,18 @@ let
   exoLogDir = "${config.home.homeDirectory}/Library/Logs/exo";
   hostName = osConfig.networking.hostName or "";
   containerBackend = osConfig.khanelinix.suites.development.containerBackend or "none";
+  colimaEnabled = pkgs.stdenv.hostPlatform.isDarwin && containerBackend == "colima";
   exoEnabled = config.services.exo.enable or false;
+  # Launch agents that stay loaded but run only when asked. Either upstream key
+  # launches the agent at login.
+  onDemandAgent = {
+    KeepAlive = lib.mkForce false;
+    RunAtLoad = lib.mkForce false;
+  };
+  onDemandAliases = name: agent: {
+    "${name}-start" = "launchctl start ${config.launchd.agents.${agent}.config.Label}";
+    "${name}-stop" = "launchctl stop ${config.launchd.agents.${agent}.config.Label}";
+  };
   # TODO: Re-enable Linux exo workers when upstream supports AMD GPU acceleration.
   exoDisableWorker = pkgs.stdenv.hostPlatform.isLinux;
   isWSL = osConfig.khanelinix.archetypes.wsl.enable or false;
@@ -239,10 +250,8 @@ in
         hmtf = ''f(){ nix build -L --option allow-import-from-derivation false --reference-lock-file flake.lock "./tests#test-$1"; }; f'';
         hmts = ''f(){ nix build -L --option allow-import-from-derivation false --reference-lock-file flake.lock "./tests#test-$1" && nix path-info -rSh ./result; }; f'';
       }
-      // lib.optionalAttrs (exoEnabled && pkgs.stdenv.hostPlatform.isDarwin) {
-        exo-start = "launchctl start ${config.launchd.agents.exo.config.Label}";
-        exo-stop = "launchctl stop ${config.launchd.agents.exo.config.Label}";
-      };
+      // lib.optionalAttrs (exoEnabled && pkgs.stdenv.hostPlatform.isDarwin) (onDemandAliases "exo" "exo")
+      // lib.optionalAttrs colimaEnabled (onDemandAliases "colima" "colima-default");
     };
 
     programs = {
@@ -341,7 +350,7 @@ in
       ];
     };
 
-    services.colima = lib.mkIf (pkgs.stdenv.hostPlatform.isDarwin && containerBackend == "colima") {
+    services.colima = lib.mkIf colimaEnabled {
       enable = true;
       profiles.default = {
         isActive = true;
@@ -362,13 +371,19 @@ in
       };
     };
 
-    launchd.agents.exo.config = lib.mkIf exoEnabled {
-      StandardOutPath = "${exoLogDir}/exo.out.log";
-      StandardErrorPath = "${exoLogDir}/exo.err.log";
-      # An idle node polls for peers at about 8% of a core, so start it on
-      # demand with `exo-start`. Either upstream key launches it at login.
-      KeepAlive = lib.mkForce false;
-      RunAtLoad = lib.mkForce false;
+    launchd.agents = {
+      # An idle node polls for peers at about 8% of a core, so start it with
+      # `exo-start`.
+      exo = lib.mkIf exoEnabled {
+        config = {
+          StandardOutPath = "${exoLogDir}/exo.out.log";
+          StandardErrorPath = "${exoLogDir}/exo.err.log";
+        }
+        // onDemandAgent;
+      };
+      # The VM holds memory and rewrites its disk with no containers running,
+      # so start it with `colima-start`.
+      colima-default = lib.mkIf colimaEnabled { config = onDemandAgent; };
     };
 
     # NOTE: Recommended Darwin MLX downloads for LM Studio/exo on 64 GB Apple Silicon:
