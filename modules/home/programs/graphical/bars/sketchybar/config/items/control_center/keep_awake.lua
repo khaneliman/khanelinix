@@ -20,17 +20,19 @@ local power_modes = Sbar.add("item", "power_modes", {
 	updates = true,
 	update_freq = 300,
 	icon = {
-		string = icons.sleep,
+		string = icons.moon,
+		padding_left = settings.spacing.default,
+		padding_right = settings.spacing.default,
 		font = {
-			family = settings.nerd_font,
-			style = "Regular",
-			size = 16.0,
+			family = settings.font,
+			style = "Semibold",
+			size = settings.font_sizes.control_icon,
 		},
 	},
 	background = {
 		drawing = false,
 		padding_left = settings.spacing.tight,
-		padding_right = settings.spacing.row_gap,
+		padding_right = settings.spacing.tight,
 	},
 	label = {
 		drawing = false,
@@ -121,7 +123,7 @@ local function apply_states(states)
 		active_count = active_count + 1
 	end
 
-	local icon_string = active_count > 0 and icons.power or icons.sleep
+	local icon_string = active_count > 0 and icons.power_sf or icons.moon
 	local icon_color = colors.overlay1
 	local summary_text = "All off"
 	local summary_color = colors.subtext0

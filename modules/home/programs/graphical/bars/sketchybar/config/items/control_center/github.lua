@@ -1026,20 +1026,21 @@ github = Sbar.add("item", "github", {
 		color = colors.blue,
 		font = {
 			family = settings.font,
-			style = "Bold",
+			style = "Semibold",
 			size = settings.font_sizes.control_icon,
 		},
-		padding_left = settings.spacing.compact,
+		padding_left = settings.spacing.default,
 		padding_right = settings.spacing.tight,
 	},
 	background = {
-		padding_left = settings.spacing.none,
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.tight,
 	},
 	label = {
 		string = icons.loading,
 		align = "left",
 		padding_left = settings.spacing.tight,
-		padding_right = settings.spacing.compact,
+		padding_right = settings.spacing.default,
 		highlight_color = colors.blue,
 		font = {
 			family = settings.font,

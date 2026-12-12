@@ -162,12 +162,24 @@ SETUP_POPUP_HOVER = function(_, fn)
 end
 
 -- Bracket membership remains dense with or without optional control center items.
+local settings_for_bracket = require("helpers.settings")
 for _, awake_enabled in ipairs({ false, true }) do
 	for _, ts_enabled in ipairs({ false, true }) do
-		for _, name in ipairs({ "battery", "wifi", "tailscale", "bluetooth", "brew", "github", "keep_awake" }) do
+		local edge_updates = {}
+		local function mk_edge_item(name)
+			return {
+				name = name,
+				set = function(_, val)
+					edge_updates[name] = val
+				end,
+			}
+		end
+		for _, name in ipairs({ "wifi", "tailscale", "bluetooth", "brew", "github" }) do
 			package.loaded["items.control_center." .. name] = { name = name }
 		end
-		package.loaded["items.control_center.volume"] = { icon = { name = "volume" } }
+		package.loaded["items.control_center.battery"] = mk_edge_item("battery")
+		package.loaded["items.control_center.keep_awake"] = mk_edge_item("keep_awake")
+		package.loaded["items.control_center.volume"] = { icon = mk_edge_item("volume") }
 		package.loaded["helpers.power_config"] = { use_closed_lid_awake = awake_enabled }
 		package.loaded["helpers.tailscale_config"] = { enabled = ts_enabled, cli = "/mock/tailscale" }
 		dofile(bar .. "config/items/control_center/init.lua")
@@ -177,6 +189,12 @@ for _, awake_enabled in ipairs({ false, true }) do
 					.. "battery,wifi,"
 					.. (ts_enabled and "tailscale," or "")
 					.. "bluetooth,brew,github,volume"
+		)
+		local expected_right_owner = awake_enabled and "keep_awake" or "battery"
+		assert(edge_updates[expected_right_owner].background.padding_right == settings_for_bracket.spacing.row_gap)
+		assert(
+			edge_updates.volume.background.padding_left
+				== settings_for_bracket.spacing.row_gap + settings_for_bracket.spacing.default
 		)
 	end
 end
@@ -786,6 +804,8 @@ custom_exec_responder = function()
 	return brew_marker
 end
 local brew = dofile(bar .. "config/items/control_center/brew.lua")
+assert(brew.options.label.padding_left == settings.spacing.tight)
+assert(brew.options.label.padding_right == settings.spacing.default)
 brew.events.routine()
 assert(objects["brew.header"].options.label.string == "Up to date")
 assert(objects["brew.empty"].options.label.string == "All packages up to date")
@@ -1174,7 +1194,9 @@ custom_exec_responder = function(command)
 end
 local keep_awake = dofile(bar .. "config/items/control_center/keep_awake.lua")
 assert(keep_awake.options.updates == true)
-assert(keep_awake.options.icon.string == icons.power)
+assert(keep_awake.options.icon.string == icons.power_sf)
+assert(keep_awake.options.icon.font.family == settings.font)
+assert(keep_awake.options.icon.font.size == settings.font_sizes.control_icon)
 assert(objects["power_modes.summary"].options.label.string == "Awake on")
 assert(objects["power_modes.awake"].options.label.string == "On")
 keep_awake_snapshot = "awake=on\nclamshell=on\n"
@@ -1352,6 +1374,48 @@ delay_queue = nil
 
 objects["tailscale.header"].events["mouse.clicked"]({ BUTTON = "left" })
 assert(exec_commands[#exec_commands] == "open -a Tailscale")
+
+-- Standardized control center icon sizing, vertical alignment, and horizontal spacing.
+for _, sf_item in ipairs({ wifi, github, brew, ts_item, keep_awake }) do
+	assert(sf_item.options.icon.font.family == settings.font)
+	assert(sf_item.options.icon.font.style == "Semibold")
+	assert(sf_item.options.icon.font.size == settings.font_sizes.control_icon)
+	assert(sf_item.options.icon.padding_left == settings.spacing.default)
+	assert(sf_item.options.background.padding_left == settings.spacing.tight)
+	assert(sf_item.options.background.padding_right == settings.spacing.tight)
+end
+for _, icon_only_item in ipairs({ wifi, bt, ts_item, keep_awake }) do
+	assert(icon_only_item.options.icon.padding_right == settings.spacing.default)
+end
+assert(github.options.icon.padding_right == settings.spacing.tight)
+assert(github.options.label.padding_left == settings.spacing.tight)
+assert(github.options.label.padding_right == settings.spacing.default)
+assert(brew.options.icon.padding_right == settings.spacing.tight)
+assert(vol.icon.options.icon.font.size == settings.font_sizes.control_icon)
+assert(vol.icon.options.label.font.size == settings.font_sizes.control_icon)
+assert(vol.icon.options.label.width == settings.widths.volume_label)
+assert(vol.icon.options.label.padding_right == settings.spacing.default)
+assert(vol.icon.options.background.padding_left == settings.spacing.tight)
+assert(vol.icon.options.background.padding_right == settings.spacing.tight)
+
+assert(bt.options.icon.font.family == settings.nerd_font)
+assert(bt.options.icon.font.size == settings.font_sizes.control_nerd_icon)
+assert(bt.options.icon.y_offset == -1)
+assert(bt.options.background.padding_left == settings.spacing.tight)
+assert(bt.options.background.padding_right == settings.spacing.tight)
+
+assert(battery.options.icon.font.family == settings.nerd_font)
+assert(battery.options.icon.font.size == settings.font_sizes.control_battery_icon)
+assert(battery.options.icon.y_offset == -1)
+assert(battery.options.icon.padding_right == settings.spacing.tight)
+assert(battery.options.label.padding_left == settings.spacing.tight)
+assert(battery.options.label.padding_right == settings.spacing.default)
+custom_exec_responder = function()
+	return "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t85%; charged; 0:00 remaining present: true\n"
+end
+battery.events.routine()
+assert(battery.options.label.drawing == false)
+assert(battery.options.icon.padding_right == settings.spacing.default)
 
 custom_exec_responder = nil
 Sbar.exec = orig_sbar_exec

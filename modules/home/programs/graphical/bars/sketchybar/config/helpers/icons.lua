@@ -100,9 +100,9 @@ return {
 	wifi_ip = "􀤆",
 	wifi_router = "􁓣",
 	tailscale = {
-		connected = "󰦝",
-		disconnected = "󰦞",
-		warning = "󰻢",
+		connected = "􀞚", -- lock.shield.fill
+		disconnected = "􀞢", -- shield.slash.fill
+		warning = "􀞠", -- exclamationmark.shield.fill
 	},
 	git = {
 		issue = "􀍷",

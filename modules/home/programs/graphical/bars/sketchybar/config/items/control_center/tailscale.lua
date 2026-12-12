@@ -31,10 +31,12 @@ local tailscale = Sbar.add("item", "tailscale", {
 		drawing = true,
 		string = icons.tailscale.disconnected,
 		color = colors.red,
+		padding_left = settings.spacing.default,
+		padding_right = settings.spacing.default,
 		font = {
-			family = settings.nerd_font,
-			style = "Bold",
-			size = settings.font_sizes.control_nerd_icon,
+			family = settings.font,
+			style = "Semibold",
+			size = settings.font_sizes.control_icon,
 		},
 	},
 	label = {

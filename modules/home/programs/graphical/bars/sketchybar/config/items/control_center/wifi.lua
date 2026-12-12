@@ -23,9 +23,11 @@ local wifi = Sbar.add("item", "wifi", {
 	align = "right",
 	icon = {
 		string = icons.wifi,
+		padding_left = settings.spacing.default,
+		padding_right = settings.spacing.default,
 		font = {
 			family = settings.font,
-			style = "Bold",
+			style = "Semibold",
 			size = settings.font_sizes.control_icon,
 		},
 	},

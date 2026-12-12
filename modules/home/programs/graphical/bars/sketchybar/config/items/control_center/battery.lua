@@ -23,14 +23,19 @@ local battery = Sbar.add("item", "battery", {
 		padding_right = settings.spacing.tight,
 	},
 	icon = {
+		y_offset = -1,
+		padding_left = settings.spacing.default,
+		padding_right = settings.spacing.default,
 		font = {
 			family = settings.nerd_font,
 			style = "Regular",
-			size = settings.font_sizes.control_nerd_icon,
+			size = settings.font_sizes.control_battery_icon,
 		},
 	},
 	label = {
 		drawing = false,
+		padding_left = settings.spacing.tight,
+		padding_right = settings.spacing.default,
 		font = {
 			features = settings.numeric_font_features,
 			typographical_width = true,
@@ -324,6 +329,7 @@ refresh_battery = function()
 			icon = {
 				string = icon,
 				color = color,
+				padding_right = (percent < 50) and settings.spacing.tight or settings.spacing.default,
 			},
 			label = {
 				string = percent .. "%",

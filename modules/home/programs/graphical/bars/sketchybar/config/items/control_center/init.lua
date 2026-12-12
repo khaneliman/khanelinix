@@ -37,10 +37,21 @@ table.insert(items, volume.icon.name)
 
 if keep_awake then
 	table.insert(items, 1, keep_awake.name)
-elseif battery.set then
-	battery:set({
+end
+
+local rightmost = keep_awake or battery
+if rightmost.set then
+	rightmost:set({
 		background = {
 			padding_right = settings.spacing.row_gap,
+		},
+	})
+end
+
+if volume.icon.set then
+	volume.icon:set({
+		background = {
+			padding_left = settings.spacing.row_gap + settings.spacing.default,
 		},
 	})
 end
