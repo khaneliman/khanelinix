@@ -60,7 +60,7 @@ local font_sizes = {
 	stats_network_label = 10.0,
 	stats_icon = 15,
 	stats_large_icon = 16,
-	today_date = 14.0,
+	today_date = 12.0,
 	today_time = 12.0,
 	weather_icon = 15.0,
 }

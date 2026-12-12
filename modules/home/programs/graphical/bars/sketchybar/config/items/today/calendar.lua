@@ -1,4 +1,5 @@
 #!/usr/bin/env lua
+local colors = require("helpers.colors")
 local settings = require("helpers.settings")
 local logger = require("helpers.logger")
 
@@ -7,11 +8,12 @@ local today = {}
 today.cal = Sbar.add("item", "date", {
 	icon = {
 		align = "right",
+		color = colors.subtext0,
 		padding_left = settings.spacing.none,
 		padding_right = settings.spacing.none,
 		font = {
 			family = settings.font,
-			style = "Black",
+			style = "Medium",
 			size = settings.font_sizes.today_date,
 			features = settings.numeric_font_features,
 			typographical_width = true,
@@ -38,7 +40,7 @@ today.clock = Sbar.add("item", "clock", {
 		padding_right = settings.spacing.none,
 		font = {
 			family = settings.font,
-			style = "Bold",
+			style = "Semibold",
 			size = settings.font_sizes.today_time,
 			features = settings.numeric_font_features,
 			typographical_width = true,
@@ -66,7 +68,7 @@ local function date_update()
 		logger.debug("today", "date_update_skipped_sleeping", {})
 		return
 	end
-	local date = os.date("%a. %d %b.")
+	local date = os.date("%a %d %b")
 	today.cal:set({ icon = date })
 end
 

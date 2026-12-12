@@ -33,7 +33,7 @@ local nix = Sbar.add("item", "nix", {
 		string = icons.nix,
 		color = colors.blue,
 		font = {
-			size = settings.font_sizes.today_date,
+			size = settings.font_sizes.control_icon,
 		},
 		y_offset = settings.offsets.nix_icon_y,
 	},
