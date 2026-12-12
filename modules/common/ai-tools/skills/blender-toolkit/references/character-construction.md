@@ -1,176 +1,123 @@
 # Character construction
 
-## Start from production topology
+## Choose the starting surface
 
-Hand-built eye and mouth regions failed repeatedly; a base mesh with concentric
-eye and mouth loops and clean quad flow was a large quality step, though its eye
-still needed rescaling and lids. CC0 candidates, checked against primary sources
-on 2026-09-16:
+For an accepted character, edit its existing topology. For a new humanoid,
+prefer a licensed base with concentric eye and mouth loops and clean quad flow.
+Candidates include
+[Blender Studio Human Base Meshes](https://download.blender.org/demo/asset-bundles/human-base-meshes/),
+[MakeHuman or MPFB core assets](https://static.makehumancommunity.org/about/license.html),
+and thebasemesh.com. Verify the specific asset's license, especially for
+community additions. Check eye scale, lid construction, neck termination, and
+proportions against the reference before fitting anything.
 
-- Blender Studio Human Base Meshes, from
-  `mirror.blender.org/demo/asset-bundles/human-base-meshes/` (the blender.org
-  link is an interstitial page);
-- MakeHuman and MPFB2 core assets (the code is AGPL/GPL, and community assets
-  carry their own licenses);
-- thebasemesh.com.
+When a cast must share weights, UVs, garments, or deformation fixes, preserve
+vertex order and connectivity. Store identity changes as position deltas from
+the base. Shared topology need not imply shared proportions.
 
-Share one topology across a humanoid cast so weights, one UV layout, garments,
-and deformation fixes transfer by vertex correspondence, and keep each identity
-as a position delta from the base. Measure a base before trusting it: one stock
-stylized eye was about twice life proportion, a closed head tapered to a near
-point at the neck, and adult and stylized bases still need reproportioning.
+## Reshape an accepted mesh
 
-## Build small anatomy from primitives
+Work from the last kept checkpoint with a short list of local edits. Reserve
+global parameters for proportion changes. If a defect appears, bisect the edit
+list before repairing the visible symptom: a cheek inflate can reach a lip
+corner.
 
-Metaballs of 5 to 8 mm radius did not fuse at the default threshold in Blender
-5.2; overlapping mesh primitives unioned by a voxel Remesh modifier were
-predictable. Space spheres about 0.3 of their radius apart, or the union beads.
-Keep the voxel well below the narrowest gap that must stay open (0.8 mm kept 2.5
-mm finger gaps open), then add a Smooth modifier; remesh rings on a smooth
-cylinder need more Smooth iterations, not a finer voxel (6 left stair-steps, 22
-cleared them). Check smoothing before concluding that a form is wrong. Jitter
-primitive rotations and scale subdivision with radius, or aligned facets along a
-tube reinforce into bands.
+- **Placement:** Grab the feature's loops. Give the part that must move as a
+  unit full weight, then taper to zero at the first loop that must stay fixed.
+  Freezing the next ring too soon digs a trench. Check selection markers on both
+  cage and evaluated surface; a concave cage can hide them.
+- **Selection:** On a regular quad strip, continue a rim or jaw loop along the
+  edge sharing no face with the incoming edge. Stop at poles or ambiguous
+  branches and check correspondence before continuing.
+- **Width:** Scale only the wrong axis about the intended pivot. To narrow a jaw
+  without dragging central features sideways, increase weight with distance from
+  the midline and exclude ears. End the taper at a natural boundary, not
+  abruptly at ear height.
+- **Symmetry:** Keep mirrored masks from overlapping at the midline or their
+  lateral offsets can cancel while vertical offsets double. Multiply the signed
+  inset by the side sign and weight; `copysign(inset * w, side)` discards the
+  inset's sign.
+- **Relief:** Relax smooths existing relief but can flatten a saddle such as the
+  nose root. A nostril shelf seen edge-on is a contour, not a crease; turn the
+  plane or remodel the loop. Fit cheeks, brow, sockets, and lips to the subject
+  rather than reusing adult relief on a stylized child.
 
-`bmesh.ops.bevel` defaults to `affect='VERTICES'`, which leaves a cube's edges
-sharp; use `affect='EDGES'` with `clamp_overlap=True` for a rounded solid. For a
-flattened mass such as a palm, bevel a near-cube by about 0.6 of the half-extent
-and then scale the thickness axis so the rounding survives on every axis; an
-ellipsoid reads as a ball. Taper one slab instead of stacking slabs, which
-leaves a step, carve concavities instead of gluing masses beside them, and seat
-limb roots about 30 percent of a segment inside the parent so the junction
-blends.
+When sliding an ear over a curved skull, project the transition band back onto
+the original skull to prevent a bump. Restrict the projection to the intended
+surface. Do not project away a deliberate volume change.
 
-Keep part generators parametric over a saved parameter file and writing only
-into their own collection. A cross-section remap cannot separate digits;
-construct fingers and toes. Vertex count is not form: a mesh of over 100,000
-vertices can still be a mannequin.
+## Protect lips and lids
 
-## Edit an existing surface directly
+A sealed line can be separate shells touching. Normal displacement can part
+coincident vertices with different normals. Move paired points together or mask
+the seam out; smoothing across it can also open a gap.
 
-Edit an accepted mesh in place with small brush edit lists, each applied to the
-previous step's blend. Overlapping parameter layers over one region fight, so
-reserve them for global reproportioning. Useful brushes are grab (translate a
-falloff region), relax (falloff-weighted Laplacian), and scale or shell (scale
-about a pivot with a ramp), with ellipsoid radii, per-axis delta masks, and
-zero-weight fences.
+Compare close pairs before and after on both the cage and subdivided mesh. Use a
+spatial index such as a KDTree at several tolerances relative to local spacing.
+Inspect where new pairs appear: one head had none on the cage and 34 after
+evaluation. A count alone cannot distinguish a fold from intended contact.
 
-- Give every falloff an inner plateau: a smoothstep of `(1 - d)` gave a feature
-  at `d = 0.7` about 17 percent of its move and a region-wide scale about half.
-- Keep mirrored regions off the midline, for example
-  `abs(centre.x) / radius.x > 1`; overlapping mirrors partly cancelled lateral
-  deltas and summed vertical ones.
-- Mirror signed offsets explicitly; `copysign(inset * w, sx)` drops the sign of
-  `inset`, so a negative inset never pushes outward.
-- Weight a narrowing scale by distance from the midline, such as
-  `(abs(x) / xref) ** p`, or it drags the eyes, nose, and mouth sideways, and
-  scale only the dimension that is wrong.
-- Relax removes relief but cannot make form, and it can move a saddle such as
-  the nasion the wrong way; grab the feature's own loops instead.
-- An occluding contour, such as a nostril shelf seen from the front, is not a
-  crease that displacement can remove; remodel the loop or rotate the plane.
-- Re-measure before reusing an op on another asset; a push that laid lid skin
-  onto one eyeball buried another under socket floor.
-- Stylized child faces need fuller cheeks and much gentler brow, socket, nose,
-  and lip relief than adult amounts, which gave a heavy brow over hollow orbits.
+## Fit the eyes
 
-Select rim and jaw loops topologically: at each far vertex, take the edge that
-shares no face with the current edge, stop at poles, and let a mirrored
-positional gate with a plateau set how much of the loop moves. Put the freeze
-wall on the nearest loop that must stay fixed, not the moved loop, or the next
-ring cannot follow and the move digs a trench. Check selections with markers
-first; a marker on a cage vertex hides in concave regions, where the subdivided
-surface sits outside the cage.
+1. When resizing the whole eye, scale the globe and surrounding lid region
+   together about the front cornea point to preserve contact. When resizing only
+   the iris, scale in its own plane about its fitted center and recheck depth.
+   Scaling about the globe center can lift it off the surface.
+2. For integrated lids, shape the aperture loops and raise a shallow fold above
+   the margin. A separate tube can read as an attachment. On a closed head
+   without boundary edges, trace the visible opening with front-view rays that
+   hit the globe before the head.
+3. Check margin clearance around the evaluated globe, not an ideal sphere. A
+   rescaled or faceted globe can cut through one lid sector while others fit.
+   Distinguish hidden socket floor from visible lid skin. Check profile and any
+   required blinks or gaze changes.
+4. If a stylized iris dish catches the wrong highlight, test a rougher surface
+   with painted iris, pupil, and catchlight. Gate a radial mask to the front of
+   the eye. Paint can change the highlight, not the shape seen in profile.
 
-## Protect seams from displacement
+## Block in hands and other small parts
 
-Sealed lips and lids can be coincident but separate shells. Displacement along
-vertex normals splits those pairs into crust along the seam, while a
-position-only translation moves both copies together; a relax across a lip line
-even parted a head with no coincident pairs. Before and after each edit, count
-pairs with a KDTree at several tolerances, such as 0.1, 0.2, and 0.5 mm, on the
-evaluated subdivided mesh as well as the cage. One head had 0 pairs on the cage
-and 34 evaluated, and new evaluated pairs caught a fold that the whole-face
-check passed. Fence near-seams with zero weight; zero pairs at one tolerance is
-not proof of safety.
+Build separate digits where gaps must read. For a broad palm, bevel a near cube
+before flattening it; use `bmesh.ops.bevel` with `affect='EDGES'` and
+`clamp_overlap=True` rather than beveling vertices alone. Taper one mass to
+avoid stacked steps and carve recesses where needed.
 
-When a defect appears near a feature, bisect the edit list before editing that
-feature; the responsible op can sit elsewhere, as a cheek inflate overlapping a
-lip corner did through seven mouth reshapes.
+For a voxel union, overlap primitives enough to avoid beading, stagger aligned
+facets, and keep voxel size below the narrowest gap. Inspect after smoothing
+before increasing resolution. Keep part generators parametric and scoped to
+their own collection.
 
-## Move whole features
-
-- Snap every vertex below full weight back to the nearest point of the pre-move
-  surface, or a move over a curved skull lifts falloff skin off it; a 16 mm ear
-  move done that way left no bump.
-- Fence neighbouring features such as ears out of a regional taper, and end the
-  taper at a natural boundary; a jaw taper stopped at ear-lobe height left a
-  cheek bulge.
-- After each move, rebuild object-space projected paint, such as lip and blush
-  masks, and re-seat fitted pieces such as hair locks, lashes, and accessories.
-
-## Eyes
-
-- Resize an eye as one unit, scaling the ball and the head's lid region together
-  about the cornea point, the front of the ball on its axis, so lid clearance
-  stays proportional; ball-only, aperture-only, and translation edits failed on
-  three heads. Seat the lid margin a few millimetres in front of the cornea.
-- Scale a surface detail only in its own plane, about the host's post-edit
-  centre, and check its depth range against the host; scaling an iris uniformly
-  about the eyeball centre lifted it 15 mm off the ball.
-- Build lids from the head's aperture loops by pushing the margin ring forward
-  and grabbing a shallow fold one ring above; separate lid objects read as tubes
-  on a sculpted head.
-- Measure clearance against the actual ball, read as an ellipsoid after any
-  rescale, and track the lid-margin ring per sector. A vertex inside the ball is
-  harmless only when it is socket floor; lid skin inside it means the ball cuts
-  through the lid.
-- A closed head has no boundary edges at the lids; trace the opening with
-  front-view ray casts that hit the ball before the head.
-- Some stylized eyes, including Blender Studio's, have a concave iris dish and
-  pupil well that show as a ring and step in clay and mirror the glint to the
-  wrong side of the pupil. Paint pupil, iris, and sclera by radius from the
-  eye's forward axis in Object coordinates, gated to the ball's front, which
-  hides the ring and step; keep the ball rough and paint the catchlight.
-- Seat lids against the evaluated ball mesh, sampled densely; contact computed
-  for an analytic sphere left a scalloped aperture on a coarse globe.
+Example starting points from small-part studies, not defaults: sphere centers
+spaced about 0.3 radii apart avoided beads, 0.8 mm voxels preserved 2.5 mm
+finger gaps, and increasing Smooth iterations from 6 to 22 cleared rings on a
+test cylinder. Recheck gaps and volume on the actual part.
 
 ## Hair, beards, and fur
 
-Build silhouette block-ins as closed smooth volumes from a front sheet, a
-reversed back sheet, and a rim strip, with zero open edges; a face region offset
-along its normals renders as a slab with a boundary crease and a serrated edge.
-Build the block-in before judging head width or skull size; on one head it
-reversed two of three inherited faults.
+Block in hair before judging skull width. For solid locks, join a front sheet to
+a reversed back sheet with a rim strip. A simple face offset can leave serrated
+edges. Check the closed volume in profile.
 
-- No constant inset works: deep offsets self-intersect in concave regions,
-  shallow ones poke through thin flanges such as ears, and outward ones stand
-  proud. Scale inset and wall thickness by local head thickness from an inward
-  BVH ray, graded to the reference hair.
-- Route hair and beard lines around thin flanges instead of cutting holes, and
-  drop faces over very thin regions. Restrict cut-out dilation around a flange
-  to unused vertices and add a zero-weight apron, or it eats live hair and
-  exposes the rim.
-- Relax lifts the offset weight at a mesh cut by averaging toward the interior;
-  pin the weight to zero for one ring and ramp back over three.
+- Vary inset and wall thickness with local head thickness, measured with inward
+  rays. Deep offsets can cross in concavities; shallow ones can break through
+  ears. Route the hairline around thin flanges.
+- When expanding a cutout, exclude vertices supporting visible hair. Pin offset
+  weights to zero along the rim and ramp them back over adjacent rings so
+  smoothing does not lift the edge.
+- For directional fur, project direction `d` onto the tangent plane of unit
+  normal `n`: `t = d - n * dot(d, n)`. For straight down this is `d + n * n.z`.
+  Check for older curve layers when replacing a groom.
 
-For directional fur, project the desired direction onto the surface with
-`t = d - n * dot(d, n)`; straight down, `d = (0, 0, -1)`, gives `d + n * n.z`,
-and the opposite sign combs upper fibers inward. When replacing a groom, census
-older curve layers; a retained curve object kept old strands visible through
-several nominal replacements.
+## Refit junctions and attachments
 
-## Junctions, attachments, and reshapes
-
-- Attach a generated part to a sculpted stub by tapering the stub about the limb
-  axis and collapsing its tip modestly toward a target inside the new part, then
-  match the part's socket to the tapered radius and centre; collapsing to a
-  point flares a skirt.
-- Replace a mismatched neck junction instead of deforming a closed head: loft
-  one sleeve from inside the body into the jaw, wide enough to cover the body's
-  open rim and then narrower than the head so its top edge is buried, and check
-  that it stays the wider surface until the jaw overtakes it.
-- A reshape invalidates everything fitted to the old surface. Transform garments
-  the same way, move rigid accessories by object location, and remap hair, head,
-  and bones with one function so bind and seams stay intact; shortening a neck
-  is not a local edit.
+- Taper a sculpted stub along the limb axis and match the socket to its end
+  radius and center. Collapsing the tip to a point can flare the junction.
+- If separate surfaces are acceptable, a neck sleeve can cover the body's open
+  rim and narrow into the jaw. Inspect the overlap through motion. For a
+  continuous deforming surface, [bridge the rims](mesh-surgery.md) instead of
+  hiding a gap.
+- Check projected paint, hair, lashes, garments, and accessories after a
+  reshape. Refit only what is in scope. For a lid-only edit, flag a displaced
+  lash object rather than silently moving it. Deform fitted surfaces with the
+  body, move rigid pieces as units, and check the
+  [rig and bind relationship](rigging.md) wherever proportions changed.
