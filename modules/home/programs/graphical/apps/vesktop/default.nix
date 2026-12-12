@@ -51,9 +51,6 @@ in
             UserSettingsAPI = {
               enabled = true;
             };
-            AlwaysAnimate = {
-              enabled = true;
-            };
             AlwaysExpandRoles = {
               enabled = true;
             };
