@@ -37,21 +37,50 @@ in
   # User-owned agent files may select configured providers. Project agents
   # retain the parent provider and authority boundary.
   codex =
-    (inputs.llm-agents.packages.${system}.codex.override (old: {
-      # openssl-sys links aws-lc through its OpenSSL-compatible openssl.pc and
-      # cannot bind prefixed symbols. nixpkgs now prefixes symbols and ships
-      # the shim only on request. Drop this once llm-agents sets both itself.
-      aws-lc = old.aws-lc.override {
-        withOpenSSLShim = true;
-        symbolPrefix = null;
-      };
-    })).overrideAttrs
-      (old: {
-        patches = (old.patches or [ ]) ++ [
-          ./codex-force-multi-agent-v1.patch
-          ./codex-user-agent-provider.patch
-        ];
-      });
+    let
+      upstream = inputs.llm-agents.packages.${system}.codex;
+      pinnedVersion = "0.177.1";
+      stalePin = final.lib.versionAtLeast upstream.version pinnedVersion;
+    in
+    final.lib.warnIf stalePin
+      "overlays/input-packages: codex pin (${pinnedVersion}) can be dropped; llm-agents already provides ${upstream.version}"
+      (
+        (upstream.override (
+          old:
+          {
+            # openssl-sys links aws-lc through its OpenSSL-compatible openssl.pc and
+            # cannot bind prefixed symbols. nixpkgs now prefixes symbols and ships
+            # the shim only on request. Drop this once llm-agents sets both itself.
+            aws-lc = old.aws-lc.override {
+              withOpenSSLShim = true;
+              symbolPrefix = null;
+            };
+          }
+          // final.lib.optionalAttrs (!stalePin) {
+            # GPT-6.3 Astra requires Codex CLI >= 0.177.0 (minimal_client_version).
+            # Drop this pin once llm-agents updates codex to 0.177.1 or newer.
+            version = pinnedVersion;
+            hash = "sha256-n6pZ7ZZAmWEpQPSavk2SpHnJ85xKPnItNott/hgXn3A=";
+            cargoVendor = {
+              cargoHash = "sha256-4XOkig02TrRv/AKcyG9YHr28cKuBEi1SM35sNDNWlzA=";
+            };
+          }
+        )).overrideAttrs
+          (
+            old:
+            final.lib.optionalAttrs (!stalePin) {
+              # 0.177.1 already ships the webpki-roots/rustls-webpki bumps that
+              # llm-agents patches onto 0.175.0.
+              cargoPatches = [ ];
+            }
+            // {
+              patches = (old.patches or [ ]) ++ [
+                ./codex-force-multi-agent-v1.patch
+                ./codex-user-agent-provider.patch
+              ];
+            }
+          )
+      );
 
   claude-desktop =
     let
