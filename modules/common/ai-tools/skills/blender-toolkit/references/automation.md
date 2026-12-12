@@ -1,73 +1,114 @@
 # Scripted and interactive execution
 
-## Select the control surface
+## Choose which state to inspect
 
-Discover the installed Blender version and the available tool schemas. MCP, TCP,
-and WebSocket bridges are different implementations, not interchangeable
-protocols; use the configured bridge and its documented capabilities, and do not
-install an add-on or start another server because a recipe uses one.
+Check the installed Blender version and tool signatures. Decide whether the
+input is the open scene or a specific file on disk.
 
-Before a live edit, inspect the active file, scene, mode, selection, and unsaved
-work, and scope mutations to the intended collection or objects. Checkpoint
-before destructive edits, and never clear the user's scene as initialization.
+- **Live edit:** Follow [live sessions](live-sessions.md) to verify the named
+  connection, file, and viewport. Prefer a dedicated tool, then a short `bpy`
+  edit scoped to the requested region. Blender Lab's `execute_blender_code`
+  returns data through a JSON-compatible `result` dict. After a timeout, query
+  the affected data before replaying a change.
+- **Saved revision:** Run Blender directly in the background on the exact
+  checkpoint. Blender Lab's `*_for_cli` tools run another process, but can
+  consult the live session and save a temporary copy of unsaved work for the
+  same path. They prove neither live control nor what is on disk.
 
-Prove the live path with MCP tools, not a listening socket: run
-`get_blendfile_summary_path_info`, then `get_objects_summary` or equivalent
-scene metadata, and capture `get_screenshot_of_window_as_image` or the relevant
-`VIEW_3D` area. The metadata must identify the expected file and scene, and the
-image must be a real viewport capture.
+## Edit the owner, inspect the result
 
-## Make scripts repeatable
+Check whether other objects share the mesh, material, or action. If only one
+should change, isolate that data first. For repeatable jobs, mark owned data or
+use a dedicated collection so reruns update it without duplicating objects,
+materials, or actions. Never clear a user's scene to initialize a script.
 
-Prefer the data API for context-independent edits. For an operator, check its
-installed RNA properties and poll requirements, and set mode, active object,
-selection, view layer, and any context override explicitly; a background process
-cannot supply an editor area that does not exist. Mark owned data with stable
-markers or a generated collection so reruns update only that data and never
-duplicate objects, actions, or materials. After a bridge timeout, query the
-scene before replaying a mutation; a lost reply does not mean the command
-failed.
+Use the data API for context-independent edits. For an operator, inspect its
+installed properties, set the view layer, selection, active object, and mode,
+then check `poll()` and the return status. A context override cannot supply a
+missing editor in background mode. In Edit Mode use `bmesh.from_edit_mesh` and
+flush changes with `bmesh.update_edit_mesh`.
 
-Keep helper and generator code on disk. Code and state held only in the live
-session, including `bpy.app.driver_namespace`, are lost when a file reloads, and
-an imported helper module keeps running its old code after its file changes
-until `importlib.reload` reloads it.
+Compare at the same frame, subframe, and visibility. A viewport-disabled object
+can report an identity world matrix after reload. Reveal it in the inspection
+copy and update the view layer. For example, to measure one mesh object `obj` in
+world space after modifiers:
 
-Blender 5 actions are layered and have no `Action.fcurves`. Walk
-`action.layers[].strips[].channelbags[].fcurves`, and guard the legacy attribute
-with `hasattr` only in scripts that must also run on older releases.
+```python
+graph = bpy.context.evaluated_depsgraph_get()
+evaluated = obj.evaluated_get(graph)
+mesh = evaluated.to_mesh()
+try:
+    points = [evaluated.matrix_world @ v.co for v in mesh.vertices]
+finally:
+    evaluated.to_mesh_clear()
+```
 
-Viewport-disabled objects can report an identity `matrix_world` after a reload.
-After revealing a collection, call `view_layer.update()` and update the
-evaluated depsgraph before any world-space edit. Compare source and candidate
-under identical collection, view-layer, and object visibility at the same frame
-and subframe.
+Edit the original data, not this temporary mesh. Check render-only differences
+such as subdivision levels and modifier visibility in the render itself.
+
+Keep reusable code on disk. File reloads discard session state such as
+`bpy.app.driver_namespace`; changed helper modules already imported need
+`importlib.reload` or a fresh process. Blender 5 actions use
+`action.layers[].strips[].channelbags[].fcurves`, not `Action.fcurves`. Filter
+by the [intended action slot](rigging.md).
 
 ## Run headless jobs
 
-Pass absolute source, script, and output paths. Blender handles arguments in
-order, so load the source and set Python failure handling before the script:
+Use absolute paths and a fresh output location. Blender processes arguments in
+order; load the source and set Python failure handling before the script:
 
 ```sh
-blender --background /absolute/source.blend --python-exit-code 1 \
-  --python /absolute/job.py -- --output /absolute/candidate.blend
+blender --background --disable-autoexec /absolute/source.blend \
+  --python-exit-code 1 --python /absolute/job.py -- --output /absolute/candidate.blend
 ```
 
-Arguments after `--` belong to the script. For a new isolated scene, use
-`--factory-startup` instead of a source file. Do not enable automatic execution
-of embedded scripts just to open a third-party asset.
+The script must parse arguments after `--` and write the output itself. For a
+new scene replace the input path with `--factory-startup`; factory startup still
+contains objects. For an empty inspection scene use
+`bpy.ops.wm.read_factory_settings(use_empty=True)` in a disposable process. Do
+not enable embedded scripts just to open a third-party asset.
 
-Require a successful exit and the expected outputs, let exceptions fail the
-batch, and surface stderr; a script that raises while stderr is discarded looks
-like an empty result. Record source path, Blender version, export settings,
-outputs, and inspection results outside the installed skill. Validate one
-representative asset before a batch, and report per-asset failures rather than
-treating partial completion as success.
+Let exceptions fail the job, retain stderr, and check both exit status and fresh
+outputs. Validate one asset before a batch. Record input, version, settings,
+results, and individual failures outside the installed skill. Track task
+processes by launch PID: Nix wrappers can change process names and a live bridge
+can also have `--python` in its command line.
 
-A Nix-wrapped Blender runs as `.blender-wrappe`, so `ps -C blender` misses it.
-Track the PID the launch returned, or match command lines containing
-`--background` or `--python`, excluding the live MCP session, whose bootstrap
-also passes `--python` and is not a disposable job.
+## Save and verify checkpoints
+
+Use a fresh absolute `.blend` path for each step. For a snapshot that leaves the
+current file active:
+
+```python
+status = bpy.ops.wm.save_as_mainfile(
+    filepath=step_path, copy=True, relative_remap=True, compress=True
+)
+if "FINISHED" not in status:
+    raise RuntimeError(f"Checkpoint failed: {status}")
+```
+
+Use `copy=False` to continue editing the new file. After a copy, a plain
+`save_mainfile()` still targets the original. Remapping keeps relative links
+pointing to the same resources; it does not copy them. Save modified images
+separately or pack them in the delivery copy. For portable handoffs, include
+external files, make paths relative there, and verify without worker scratch. Do
+not delete existing backups.
+
+Reopen the checkpoint in a separate process. Confirm objects, visibility, and
+dependencies. Compare protected data before and after a local edit, such as
+coordinates outside the mask, group weights, bone rest endpoints, or keyframes.
+Hashes can show unchanged data, not how the result looks.
+
+## External assets and previews
+
+For imported assets, record the source URL, asset identity, license or
+attribution, files, and texture dependencies. Verify scale, axes, origin,
+materials, and contents after import. Use only available services and
+credentials; library access is not implied.
+
+For thumbnails, turntables, or sprite sheets, fix the camera, projection,
+lighting, color management, resolution, transparency, and frame range. Inspect
+the output at delivery size for silhouette, framing, alpha, and crop.
 
 ## Isolate preference probes
 
@@ -85,35 +126,9 @@ factory startup when testing preservation of preferences. If an accidental write
 occurs, a running GUI may retain earlier preferences in memory. Do not restart
 it or claim recovery without verification.
 
-## Save and verify checkpoints
-
-Before saving through MCP, run `bpy.ops.file.make_paths_relative()` so the file
-opens from any checkout, then save each step to its own path with
-`bpy.ops.wm.save_mainfile(filepath=step_path, compress=True)`; without
-`filepath`, the save overwrites the open step. An uncompressed resave grew one
-file from 22 MB to 79 MB and left a `.blend1` backup; remove it when the task
-keeps its own step checkpoints. Hash protected data before and after a resave or
-local edit, such as vertex coordinates, (group, weight) pairs, bone rest heads
-and tails, and keyframe points, to prove that only the intended data changed.
-Reopen each checkpoint headless and confirm its objects and visibility before
-reporting it.
-
-## External assets and previews
-
-Use external libraries only when their assets meet the task. Record the source
-URL, asset identity, license or attribution, files, and texture dependencies,
-then check scale, orientation, origin, materials, and scene contents after
-import. Service APIs and credentials must come from available tools; do not
-assume Poly Haven, Sketchfab, or generation-service access.
-
-For thumbnails, turntables, or sprite sheets, set camera and projection,
-framing, lighting, color management, resolution, transparency, and frame range
-explicitly and hold them across comparison renders. Judge silhouette before
-expensive sampling, and inspect the resulting images, including alpha and crop.
-
 ## Sources
 
-- [Blender Python API](https://docs.blender.org/api/current/), using the
-  discovered local version for operators and the data API.
 - [Operator context](https://docs.blender.org/api/current/info_gotchas_operators.html)
+- [Evaluated geometry](https://docs.blender.org/api/current/bpy.types.Depsgraph.html)
+- [Save operators](https://docs.blender.org/api/current/bpy.ops.wm.html)
 - [Command-line arguments](https://docs.blender.org/manual/en/latest/advanced/command_line/arguments.html)
