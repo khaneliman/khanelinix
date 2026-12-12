@@ -499,6 +499,7 @@ class Workflows(unittest.TestCase):
             "Health": ["relay <ord> unreachable"],
         }
         offline = helper.build_payload(offline_payload, None)
+        self.assertEqual(helper.ICON_WARNING, "\U000f0ecc")
         self.assertEqual(offline["text"], helper.ICON_WARNING)
         self.assertEqual(offline["class"], "warning")
         self.assertIn("Offline", offline["tooltip"])

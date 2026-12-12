@@ -9,7 +9,7 @@ import sys
 
 ICON_CONNECTED = "󰦝"
 ICON_DISCONNECTED = "󰦞"
-ICON_WARNING = "󰻢"
+ICON_WARNING = "󰻌"
 MAX_TOOLTIP_PEERS = 6
 
 

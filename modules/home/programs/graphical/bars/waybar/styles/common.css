@@ -108,21 +108,9 @@ box {
   padding: 0 6px;
 }
 
-#bluetooth {
-  padding-left: 8px;
-}
-
-#custom-notification {
-  padding-right: 8px;
-}
-
 #idle_inhibitor,
 #systemd-failed-units {
   font-size: 20px;
-}
-
-#idle_inhibitor {
-  padding-right: 0;
 }
 
 #pulseaudio {
@@ -288,7 +276,6 @@ label:focus {
 }
 
 #custom-tailscale {
-  font-size: 18px;
   color: @theme_secondary;
 }
 
