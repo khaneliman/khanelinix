@@ -1,0 +1,11 @@
+[project]
+name = "khanelinix-unifi"
+version = "0"
+requires-python = "==3.14.*"
+dependencies = ["unifi-network-mcp==0.57.4"]
+
+[tool.uv]
+environments = [
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
