@@ -1,44 +1,12 @@
 #!/usr/bin/env lua
 
-local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local icons = require("helpers.icons")
 local logger = require("helpers.logger")
+local metric = require("items.stats.metric")
 
-local cpu = Sbar.add("item", "cpu", {
-	background = {
-		padding_left = settings.spacing.compact,
-		padding_right = settings.spacing.none,
-	},
-	label = {
-		font = {
-			family = settings.font,
-			size = settings.font_sizes.stats_label,
-			style = "Heavy",
-			features = settings.numeric_font_features,
-			typographical_width = true,
-		},
-		align = "right",
-		color = colors.text,
-		padding_left = settings.spacing.tight,
-		padding_right = settings.spacing.none,
-		width = settings.widths.percent_label,
-	},
-	icon = {
-		string = icons.stats.cpu,
-		color = colors.blue,
-		font = {
-			family = settings.font,
-			style = "Bold",
-			size = settings.font_sizes.stats_icon,
-		},
-	},
-	position = "right",
-	popup = {
-		align = "right",
-		height = settings.spacing.none,
-	},
-})
+local accent = colors.blue
+local cpu = metric("cpu", icons.stats.cpu, accent)
 
 local helper_command = "killall sketchy_cpu_load >/dev/null 2>&1; sketchy_cpu_load cpu_update 2.0"
 local stop_helper_command = "killall sketchy_cpu_load >/dev/null 2>&1"
@@ -51,7 +19,7 @@ local monitor = process_monitor(
 	"CPU",
 	icons.stats.cpu,
 	"  PID    CPU  MEM  PROC",
-	colors.blue,
+	accent,
 	[[
 		ps -Arcwwwxo pid=,%cpu=,%mem=,comm= | sort -k2 -nr | awk 'NR <= 5 {
 				cmd = $4

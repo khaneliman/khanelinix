@@ -1,44 +1,12 @@
 #!/usr/bin/env lua
 
-local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local icons = require("helpers.icons")
 local logger = require("helpers.logger")
+local metric = require("items.stats.metric")
 
-local memory = Sbar.add("item", "memory", {
-	background = {
-		padding_left = settings.spacing.compact,
-	},
-	label = {
-		font = {
-			family = settings.font,
-			size = settings.font_sizes.stats_label,
-			style = "Heavy",
-			features = settings.numeric_font_features,
-			typographical_width = true,
-		},
-		align = "right",
-		color = colors.text,
-		padding_left = settings.spacing.tight,
-		padding_right = settings.spacing.none,
-		width = settings.widths.percent_label,
-	},
-	icon = {
-		string = icons.stats.memory,
-		color = colors.green,
-		font = {
-			family = settings.font,
-			style = "Bold",
-			size = settings.font_sizes.stats_icon,
-		},
-	},
-	popup = {
-		align = "right",
-		height = settings.spacing.none,
-	},
-	update_freq = 60,
-	position = "right",
-})
+local accent = colors.green
+local memory = metric("memory", icons.stats.memory, accent, 60)
 
 local isActive = true
 local process_monitor = require("items.stats.process_monitor")
@@ -49,7 +17,7 @@ local monitor = process_monitor(
 	"Memory",
 	icons.stats.memory,
 	"  PID    MEM  CPU  PROC",
-	colors.green,
+	accent,
 	[[
 		ps -Arcwwwxo pid=,%mem=,%cpu=,comm= | sort -k2 -nr | awk 'NR <= 5 {
 				cmd = $4

@@ -69,7 +69,6 @@ return {
 	},
 	stats = {
 		cpu = "􀧓",
-		disk = "󰋊",
 		disk_sf = "􀥾",
 		memory = "􀧖",
 		network = "",

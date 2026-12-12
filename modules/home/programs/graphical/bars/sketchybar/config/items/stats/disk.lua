@@ -1,42 +1,12 @@
 #!/usr/bin/env lua
 
-local settings = require("helpers.settings")
 local colors = require("helpers.colors")
 local icons = require("helpers.icons")
 local logger = require("helpers.logger")
+local metric = require("items.stats.metric")
 
-local disk = Sbar.add("item", "disk", {
-	background = {
-		padding_left = settings.spacing.medium,
-	},
-	label = {
-		font = {
-			family = settings.font,
-			size = settings.font_sizes.stats_label,
-			style = "Heavy",
-			features = settings.numeric_font_features,
-			typographical_width = true,
-		},
-		align = "right",
-		color = colors.text,
-		padding_left = settings.spacing.tight,
-		padding_right = settings.spacing.none,
-		width = settings.widths.percent_label,
-	},
-	icon = {
-		string = icons.stats.disk,
-		color = colors.blue,
-		font = {
-			size = settings.font_sizes.stats_large_icon,
-		},
-	},
-	popup = {
-		align = "right",
-		height = settings.spacing.none,
-	},
-	update_freq = 60,
-	position = "right",
-})
+local accent = colors.blue
+local disk = metric("disk", icons.stats.disk_sf, accent, 60)
 
 local isActive = true
 local process_monitor = require("items.stats.process_monitor")
@@ -47,7 +17,7 @@ local monitor = process_monitor(
 	"Disk I/O",
 	icons.stats.disk_sf,
 	"  PID   PGINS   FLTS  PROC",
-	colors.blue,
+	accent,
 	[=[
 		top -l 1 -o pageins -stats pid,command,pageins,faults,mem | awk '
 			/^PID[[:space:]]+COMMAND/ {

@@ -10,80 +10,45 @@ require("helpers.utils")
 local popupWidth = 304
 local network = {}
 
-network.down = Sbar.add("item", "network.down", {
-	background = {
-		padding_left = settings.spacing.none,
-		padding_right = settings.spacing.none,
-	},
-	label = {
-		font = {
-			family = settings.font,
-			size = settings.font_sizes.stats_network_label,
-			style = "Heavy",
-			features = settings.numeric_font_features,
-			typographical_width = true,
+local function add_rate(direction, glyph, y_offset)
+	local download = direction == "down"
+	return Sbar.add("item", "network." .. direction, {
+		position = "right",
+		y_offset = y_offset,
+		-- Only the download row reserves a slot. Upload draws over that slot.
+		width = download and settings.widths.network_stack or nil,
+		background = {
+			padding_left = settings.spacing.none,
+			padding_right = download and settings.spacing.none or settings.offsets.network_stack_overlap,
 		},
-		align = "right",
-		color = colors.text,
-		padding_left = settings.spacing.hairline,
-		padding_right = settings.spacing.none,
-		width = settings.widths.network_label,
-	},
-	icon = {
-		font = {
-			family = settings.nerd_font,
-			size = settings.font_sizes.stats_large_icon,
-			style = "Bold",
+		icon = {
+			align = "center",
+			width = settings.widths.network_icon,
+			string = glyph,
+			color = colors.green,
+			highlight_color = colors.blue,
+			font = {
+				family = settings.nerd_font,
+				size = settings.font_sizes.stats_large_icon,
+				style = "Bold",
+			},
 		},
-		align = "center",
-		string = icons.stats.network_down,
-		color = colors.green,
-		highlight_color = colors.blue,
-		width = settings.widths.network_icon,
-	},
-	popup = {
-		align = "right",
-		height = settings.spacing.none,
-	},
-	position = "right",
-	width = settings.widths.network_stack,
-	y_offset = settings.offsets.network_down_y,
-})
+		label = {
+			align = "right",
+			width = settings.widths.network_label,
+			padding_left = settings.spacing.hairline,
+			padding_right = settings.spacing.none,
+			font = {
+				size = settings.font_sizes.stats_network_label,
+				features = settings.numeric_font_features,
+				typographical_width = true,
+			},
+		},
+	})
+end
 
-network.up = Sbar.add("item", "network.up", {
-	background = {
-		padding_left = settings.spacing.none,
-		padding_right = settings.offsets.network_stack_overlap,
-	},
-	label = {
-		font = {
-			family = settings.font,
-			size = settings.font_sizes.stats_network_label,
-			style = "Heavy",
-			features = settings.numeric_font_features,
-			typographical_width = true,
-		},
-		align = "right",
-		color = colors.text,
-		padding_left = settings.spacing.hairline,
-		padding_right = settings.spacing.none,
-		width = settings.widths.network_label,
-	},
-	icon = {
-		font = {
-			family = settings.nerd_font,
-			size = settings.font_sizes.stats_large_icon,
-			style = "Bold",
-		},
-		align = "center",
-		string = icons.stats.network_up,
-		color = colors.green,
-		highlight_color = colors.blue,
-		width = settings.widths.network_icon,
-	},
-	position = "right",
-	y_offset = settings.offsets.network_up_y,
-})
+network.down = add_rate("down", icons.stats.network_down, settings.offsets.network_down_y)
+network.up = add_rate("up", icons.stats.network_up, settings.offsets.network_up_y)
 
 local helper_command = "killall sketchy_network_load >/dev/null 2>&1; sketchy_network_load en0 network_update 10.0"
 local stop_helper_command = "killall sketchy_network_load >/dev/null 2>&1"
