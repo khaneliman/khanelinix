@@ -13,6 +13,10 @@ let
   yabaiEnabled =
     osConfig.khanelinix.services.yabai.enable
       or (osConfig.khanelinix.desktop.wms.yabai.enable or false);
+  tailscaleEnabled =
+    (osConfig.khanelinix.services.tailscale.enable or false)
+    || (osConfig.services.tailscale.enable or false)
+    || (config.khanelinix.services.tailscale.enable or false);
 
   userHome = config.home.homeDirectory;
   sketchybar = lib.getExe (config.programs.sketchybar.finalPackage or pkgs.sketchybar);
@@ -53,6 +57,29 @@ let
         if (osConfig.khanelinix.system.power.enable or false) then "true" else "false"
       },
       clamshell = "${lib.getExe pkgs.khanelinix.clamshell}",
+    }
+  '';
+  # SketchyBar's launchd PATH excludes /usr/local/bin and Tailscale.app.
+  tailscaleCli = pkgs.writeShellScriptBin "sketchybar-tailscale" ''
+    for candidate in \
+      /Applications/Tailscale.app/Contents/MacOS/Tailscale \
+      /usr/local/bin/tailscale \
+      /opt/homebrew/bin/tailscale \
+      tailscale; do
+      if [ "$candidate" = "tailscale" ]; then
+        if command -v tailscale >/dev/null 2>&1; then
+          exec tailscale "$@"
+        fi
+      elif [ -x "$candidate" ]; then
+        exec "$candidate" "$@"
+      fi
+    done
+    exit 127
+  '';
+  tailscaleConfigText = ''
+    return {
+      enabled = ${if tailscaleEnabled then "true" else "false"},
+      cli = "${lib.optionalString tailscaleEnabled (lib.getExe tailscaleCli)}",
     }
   '';
   colorsLuaText =
@@ -106,7 +133,7 @@ let
 
       return colors
     '';
-  sketchybarStateToken = builtins.hashString "sha256" "${finalSketchybar}|${sketchybarConfigSource}|${wmConfigText}|${powerConfigText}|${colorsLuaText}";
+  sketchybarStateToken = builtins.hashString "sha256" "${finalSketchybar}|${sketchybarConfigSource}|${wmConfigText}|${powerConfigText}|${tailscaleConfigText}|${colorsLuaText}";
   dynamicIslandStateToken = builtins.hashString "sha256" "${finalSketchybar}|${dynamicIslandConfigSource}|${colorsLuaText}";
   mkRestartActivation =
     {
@@ -273,6 +300,8 @@ in
       "sketchybar/helpers/wm_config.lua".text = wmConfigText;
 
       "sketchybar/helpers/power_config.lua".text = powerConfigText;
+
+      "sketchybar/helpers/tailscale_config.lua".text = tailscaleConfigText;
 
       "sketchybar/helpers/colors.lua".text = lib.mkDefault colorsLuaText;
     };

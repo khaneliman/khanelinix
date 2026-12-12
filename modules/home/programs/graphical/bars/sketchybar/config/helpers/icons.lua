@@ -99,6 +99,11 @@ return {
 	wifi_host = "􀟛",
 	wifi_ip = "􀤆",
 	wifi_router = "􁓣",
+	tailscale = {
+		connected = "󰦝",
+		disconnected = "󰦞",
+		warning = "󰻢",
+	},
 	git = {
 		issue = "􀍷",
 		discussion = "􀒤",

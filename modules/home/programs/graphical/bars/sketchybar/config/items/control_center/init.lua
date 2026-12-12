@@ -3,6 +3,7 @@
 local colors = require("helpers.colors")
 local settings = require("helpers.settings")
 local power_config = require("helpers.power_config")
+local tailscale_config = require("helpers.tailscale_config")
 
 -- require order determines ui order on bar
 local keep_awake = nil
@@ -11,6 +12,10 @@ if power_config.use_closed_lid_awake then
 end
 local battery = require("items.control_center.battery")
 local wifi = require("items.control_center.wifi")
+local tailscale = nil
+if tailscale_config.enabled then
+	tailscale = require("items.control_center.tailscale")
+end
 local bluetooth = require("items.control_center.bluetooth")
 local brew = require("items.control_center.brew")
 local github = require("items.control_center.github")
@@ -19,11 +24,16 @@ local volume = require("items.control_center.volume")
 local items = {
 	battery.name,
 	wifi.name,
-	bluetooth.name,
-	brew.name,
-	github.name,
-	volume.icon.name,
 }
+
+if tailscale then
+	table.insert(items, tailscale.name)
+end
+
+table.insert(items, bluetooth.name)
+table.insert(items, brew.name)
+table.insert(items, github.name)
+table.insert(items, volume.icon.name)
 
 if keep_awake then
 	table.insert(items, 1, keep_awake.name)

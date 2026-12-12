@@ -161,18 +161,24 @@ SETUP_POPUP_HOVER = function(_, fn)
 	hover = fn
 end
 
--- Bracket membership remains dense with or without the optional first item.
-for _, enabled in ipairs({ false, true }) do
-	for _, name in ipairs({ "battery", "wifi", "bluetooth", "brew", "github", "keep_awake" }) do
-		package.loaded["items.control_center." .. name] = { name = name }
+-- Bracket membership remains dense with or without optional control center items.
+for _, awake_enabled in ipairs({ false, true }) do
+	for _, ts_enabled in ipairs({ false, true }) do
+		for _, name in ipairs({ "battery", "wifi", "tailscale", "bluetooth", "brew", "github", "keep_awake" }) do
+			package.loaded["items.control_center." .. name] = { name = name }
+		end
+		package.loaded["items.control_center.volume"] = { icon = { name = "volume" } }
+		package.loaded["helpers.power_config"] = { use_closed_lid_awake = awake_enabled }
+		package.loaded["helpers.tailscale_config"] = { enabled = ts_enabled, cli = "/mock/tailscale" }
+		dofile(bar .. "config/items/control_center/init.lua")
+		assert(
+			table.concat(assert(bracket), ",")
+				== (awake_enabled and "keep_awake," or "")
+					.. "battery,wifi,"
+					.. (ts_enabled and "tailscale," or "")
+					.. "bluetooth,brew,github,volume"
+		)
 	end
-	package.loaded["items.control_center.volume"] = { icon = { name = "volume" } }
-	package.loaded["helpers.power_config"] = { use_closed_lid_awake = enabled }
-	dofile(bar .. "config/items/control_center/init.lua")
-	assert(
-		table.concat(assert(bracket), ",")
-			== (enabled and "keep_awake," or "") .. "battery,wifi,bluetooth,brew,github,volume"
-	)
 end
 
 local utils_file = assert(io.open(bar .. "config/helpers/utils.lua"))
@@ -1227,6 +1233,125 @@ assert(popup_closed == excl_closed + 5, "pinning github must close keep_awake po
 vol.icon.events["mouse.entered"]()
 assert(popup_closed == excl_closed + 6, "opening volume must close pinned github popup")
 delay_queue = nil
+
+objects = {}
+exec_commands = {}
+package.loaded["helpers.tailscale_config"] = { enabled = true, cli = "/mock/tailscale" }
+---@type table|string
+local tailscale_payload = {
+	BackendState = "Running",
+	Health = {},
+	CurrentTailnet = { Name = "khaneliman.github" },
+	Self = {
+		HostName = "Austins MacBook Pro",
+		DNSName = "khanelimac.taild8431e.ts.net.",
+		TailscaleIPs = { "100.91.72.100", "fd7a:115c:a1e0::433b:4864" },
+		Online = true,
+	},
+	Peer = {
+		node1 = { ID = "peer1", HostName = "khanelinix", DNSName = "khanelinix.taild8431e.ts.net.", Online = true },
+		node2 = { ID = "peer2", HostName = "bruddynix", DNSName = "bruddynix.taild8431e.ts.net.", Online = false },
+	},
+}
+custom_exec_responder = function(command)
+	if command:find("status --json", 1, true) then
+		return tailscale_payload
+	end
+	return ""
+end
+local ts_item = dofile(bar .. "config/items/control_center/tailscale.lua")
+assert(ts_item.options.icon.string == icons.tailscale.connected)
+assert(ts_item.options.icon.color == orig_colors_mod.cyan)
+assert_split_row_geometry(objects["tailscale.header"])
+assert_split_row_geometry(objects["tailscale.toggle"])
+assert_split_row_geometry(objects["tailscale.tailnet"])
+assert_split_row_geometry(objects["tailscale.ip"])
+assert_split_row_geometry(objects["tailscale.dns"])
+assert_split_row_geometry(objects["tailscale.peers"])
+assert_split_row_geometry(objects["tailscale.detail"])
+assert(objects["tailscale.header"].options.label.string == "Connected  ↗")
+assert(objects["tailscale.toggle"].options.label.string == "On")
+assert(objects["tailscale.tailnet"].options.label.string == "khaneliman.github")
+assert(objects["tailscale.ip"].options.label.string == "100.91.72.100")
+local truncated_dns = objects["tailscale.dns"].options.label.string
+assert(truncated_dns:sub(-3) == "…")
+assert(objects["tailscale.peers"].options.label.string == "1/2 online")
+assert(objects["tailscale.detail"].options.drawing == false)
+
+-- Copying MagicDNS copies the full hostname while restoring truncated display text.
+delay_queue = {}
+objects["tailscale.dns"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands]:find("khanelimac.taild8431e.ts.net", 1, true))
+assert(not exec_commands[#exec_commands]:find("…", 1, true))
+assert(objects["tailscale.dns"].options.label.string:find("Copied", 1, true))
+drain_queued_delays()
+delay_queue = nil
+assert(objects["tailscale.dns"].options.label.string == truncated_dns)
+
+-- Exit node displays Notice row with peer name.
+tailscale_payload.ExitNodeStatus = { ID = "peer1", Online = true }
+ts_item.events.tailscale_update()
+assert(objects["tailscale.detail"].options.drawing == true)
+assert(objects["tailscale.detail"].options.icon.string:find("Exit Node", 1, true))
+assert(objects["tailscale.detail"].options.label.string == "khanelinix")
+
+-- Warning states (Running but offline, NeedsLogin) and health notices.
+tailscale_payload.ExitNodeStatus = nil
+tailscale_payload.Self.Online = false
+tailscale_payload.Health = { "relay unreachable" }
+ts_item.events.tailscale_update()
+assert(ts_item.options.icon.string == icons.tailscale.warning)
+assert(ts_item.options.icon.color == orig_colors_mod.yellow)
+assert(objects["tailscale.header"].options.label.string == "Offline  ↗")
+assert(objects["tailscale.detail"].options.drawing == true)
+assert(objects["tailscale.detail"].options.label.string == "relay unreachable")
+
+tailscale_payload.BackendState = "NeedsLogin"
+tailscale_payload.Health = {}
+ts_item.events.tailscale_update()
+assert(ts_item.options.icon.string == icons.tailscale.warning)
+assert(objects["tailscale.header"].options.label.string == "Needs Login  ↗")
+
+-- Toggle down when running, up when stopped, and open app when unavailable.
+tailscale_payload.BackendState = "Running"
+tailscale_payload.Self.Online = true
+ts_item.events.tailscale_update()
+delay_queue = {}
+exec_commands = {}
+objects["tailscale.toggle"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[1] == "'/mock/tailscale' down >/dev/null 2>&1")
+assert(exec_commands[2] == "'/mock/tailscale' status --json 2>/dev/null")
+drain_queued_delays()
+
+tailscale_payload.BackendState = "Stopped"
+tailscale_payload.Self.Online = false
+tailscale_payload.Health = { "Tailscale is stopped." }
+ts_item.events.tailscale_update()
+assert(ts_item.options.icon.string == icons.tailscale.disconnected)
+assert(ts_item.options.icon.color == orig_colors_mod.red)
+assert(objects["tailscale.header"].options.label.string == "Stopped  ↗")
+assert(objects["tailscale.toggle"].options.label.string == "Off")
+assert(objects["tailscale.detail"].options.drawing == false)
+
+exec_commands = {}
+ts_item.events["mouse.clicked"]({ BUTTON = "right" })
+assert(exec_commands[1] == "'/mock/tailscale' up >/dev/null 2>&1")
+assert(exec_commands[2] == "'/mock/tailscale' status --json 2>/dev/null")
+drain_queued_delays()
+
+tailscale_payload = "tailscaled is not running"
+ts_item.events.tailscale_update()
+assert(ts_item.options.icon.string == icons.tailscale.disconnected)
+assert(objects["tailscale.header"].options.label.string == "Unavailable  ↗")
+assert(objects["tailscale.toggle"].options.label.string == "Open App")
+exec_commands = {}
+objects["tailscale.toggle"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[1] == "open -a Tailscale")
+drain_queued_delays()
+delay_queue = nil
+
+objects["tailscale.header"].events["mouse.clicked"]({ BUTTON = "left" })
+assert(exec_commands[#exec_commands] == "open -a Tailscale")
 
 custom_exec_responder = nil
 Sbar.exec = orig_sbar_exec
