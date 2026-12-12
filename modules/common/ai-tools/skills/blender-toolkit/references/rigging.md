@@ -1,53 +1,56 @@
 # Rigging and deformation
 
-Automatic weights are a starting hypothesis, not acceptance evidence. For a bad
-pose, inspect the rest pose, deform modifier, vertex-group ownership,
-normalization, bone envelopes, and affected region. Nearest-bone or
-chain-distance heuristics can assign vertices to the wrong bone; correct
-ownership before tuning pose controls.
+Check the loaded source at the failing frame. If the fault appears only after
+export preparation or import, start with [export acceptance](export.md).
 
-## Isolate deformation failures
+## The pose is wrong or changes on render
 
-Inspect the loaded source for an armature and vertex groups rather than trusting
-a file label or old report. Before correcting a garment or pose, confirm that
-the rendered pose is the requested one: inspect evaluated bone endpoints, select
-the action slot explicitly, and mute NLA without deleting either. Then render
-the bare body in the same pose and camera, and audit body and garment
-deformation separately; one body edge that stretched 31.5 times between rest and
-reach was a body fault no garment edit could fix. Standing clearance does not
-establish pose clearance; check triangle intersections, not vertex-distance
-samples, through the transition into the pose.
+Compare evaluated bone heads and tails with the intended pose before editing
+weights. If the bones miss their targets, check the armature, action and slot
+assignment, constraints, and Nonlinear Animation (NLA) strips at that frame.
 
-An exact rig transfer preserves existing skin defects, so check the rest pose
-for intersections before blaming a retarget. Short, disconnected display bones
-do not mark joints; build limb chains from the ordered joint heads and preserve
-display lengths and bind matrices.
+To test one action alone, use a study copy, select its intended slot on the
+armature, and temporarily mute competing NLA tracks. If the pose now matches,
+check strip timing, blending, and influence in the original playback setup.
+Judge the final pose with the intended tracks and action assignments restored.
 
-Constrain garment weight transfer by panel ownership, such as the torso and each
-sleeve, with mixed donors only at shared seams. Nearest-surface distance is not
-anatomical correspondence: hands resting near a hem gave it arm weights, and
-crawling pulled the torso into flaps.
+A direct pose-bone edit can match an IK target until rendering re-evaluates the
+action. Key the study pose into a separate action copy, re-evaluate the frame,
+then reopen the saved study and check it again.
 
-A direct pose-bone assignment can match an IK target in a snapshot and then be
-erased when rendering re-evaluates the active action. Key the study pose into a
-separate action copy, re-evaluate its frame, and reopen the saved file before
-trusting it.
+## The bones move correctly but the mesh distorts
+
+- **Body stretches.** Render the bare body at the same pose and camera. Compare
+  suspect edges with rest lengths. One body edge stretched to 31.5 times its
+  rest length during a reach; no garment edit could fix it. Check the Armature
+  modifier's target, vertex groups, and envelope settings. Inspect which bones
+  own the affected vertices and how their weights normalize. Automatic weights
+  and nearest-bone or chain-distance estimates can all pick the wrong bone.
+- **Garment follows the wrong limb.** Restrict weight donors by panel (torso,
+  each sleeve), mixing across panels only at shared seams. A hand near a hem
+  donated arm weights by proximity, pulling the torso into flaps during a crawl.
+- **Surfaces intersect.** Check triangle intersections at rest and through the
+  transition, not just standing clearance or distances between vertices. An
+  exact rig transfer can preserve a defect already present at rest.
 
 ## Retargeting
 
-Inspect source and target rest poses, bone axes, hierarchy, scale, and root or
-hip ownership before mapping motion. Show the proposed bone correspondence and
-unmapped or ambiguous bones before applying it; matched name counts do not prove
-correspondence, so resolve consequential ambiguity from the rigs or ask. Test a
-proposed cause with a measurement that could falsify it: comparing animated
-segment directions with rest directions ruled out an arm-translation cause that
-the largest discarded translation had suggested.
+Compare rest poses, bone axes, hierarchy, scale, and root or hip ownership. Show
+the proposed mapping and unmapped or ambiguous bones. Resolve consequential
+ambiguity from the rigs or ask; matching names alone cannot settle it. For
+short, disconnected display bones, trace limb segments between successive joint
+heads rather than using display tails. Preserve display lengths and bind
+matrices.
 
-Preview representative poses on a separate action or checkpoint, and inspect
-root motion, foot contact, joint bending, twist distribution, and deformation
-before baking a full clip. Preserve source actions and target rest data, confirm
-baked action, slot, and NLA ownership, and use the export acceptance checks for
-a runtime clip. Do not delete source actions as automatic cleanup.
+Preview representative poses in a separate action or checkpoint before baking
+the full clip. Check root motion, foot contact, joint bends, twist distribution,
+and deformation. Test suspected causes against the motion. In one arm study, the
+largest discarded translation looked responsible, but comparing animated segment
+directions with rest directions ruled it out.
+
+Keep source actions and target rest data intact. Confirm the baked action, slot,
+and NLA playback, then check [exported clips](export.md#animation-acceptance)
+for runtime delivery.
 
 ## Sources
 

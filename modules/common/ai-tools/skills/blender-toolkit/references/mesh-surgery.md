@@ -1,14 +1,28 @@
 # Mesh surgery
 
-Closed boundaries, finite normals, manifold topology, normalized weights, and
-preserved volume or ring areas do not prove a sound surface or exclude
-crossings. Check adjacency, correspondence, and crossings, then inspect renders,
-which catch faults the numbers miss.
+## Holes, dark patches, or reversed faces
+
+Check the source mesh and the evaluated result at the failing view and pose. If
+only the result is wrong, isolate the first modifier that changes it on a copy.
+Before a boolean, remesh, or subdivision, check each input's winding, caps, and
+openings. Distinguish intentional rims from accidental gaps.
+
+- **Faces disappear from one side:** Check Face Orientation, backface culling,
+  and mirrored transforms. Flip the affected faces or recalculate a shell with a
+  clear inside and outside. For an open sheet, choose the intended front.
+- **Faces point the right way but shade badly:** Compare a neutral material with
+  the original. Inspect sharp edges, smoothing, and custom corner normals
+  separately.
+  [Recalculating face orientation](https://docs.blender.org/manual/en/latest/modeling/meshes/editing/mesh/normals.html)
+  does not reset custom normals.
+- **The silhouette folds or splits:** Inspect boundary edges and crossings.
+  Recalculating normals cannot untwist a bridge or restore a lost opening.
+  Recheck the repaired surface under the original modifiers and lighting.
 
 ## Bridge boundaries
 
-- Traverse actual boundary edges and require one simple cycle; sorting vertices
-  by angle skips real edges and opens lateral holes.
+- For each closed rim, walk boundary edges and verify one simple cycle. Sorting
+  vertices by angle skips real edges and opens lateral holes.
 - Normalize both loops' projected signed orientation before pairing; a local
   next-angle choice fails where a cut perimeter doubles back. A bridge between
   oppositely oriented loops added no boundary edges yet crossed itself over a
@@ -16,14 +30,14 @@ which catch faults the numbers miss.
 - Pair loops by local landmarks while preserving adjacency. Equal fractions of
   arc length drift between differently shaped loops; after orientation was
   fixed, that drift still left 87 crossings.
-- A shared parameter chart makes correspondence valid but cannot smooth jagged
-  fixed anchors, which still crease.
+- Check the bridge for crossings and consistent winding at both joins. Even
+  correct correspondence leaves creases if the fixed anchors are jagged.
 
 ## Track identity across operators
 
-`bmesh.ops.subdivide_edges` and similar operators invalidate held `BMVert`
-references. Track identity through a custom attribute or saved coordinates, and
-verify the intended unchanged region afterwards.
+Topology operators such as `bmesh.ops.subdivide_edges` can invalidate held
+`BMVert` references. Reacquire affected elements from the operator result or
+track them with a custom attribute. Verify the protected region afterwards.
 
 ## Cut openings and project onto them
 
