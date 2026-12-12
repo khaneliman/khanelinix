@@ -126,6 +126,49 @@ writeShellApplication {
       "$caffeinateBin" "''${args[@]}" >/dev/null 2>&1 &
     }
 
+    onBattery() {
+      case "$(/usr/bin/pmset -g ps)" in
+        *"'Battery Power'"*) return 0 ;;
+        *) return 1 ;;
+      esac
+    }
+
+    # disablesleep also applies on battery, so clamshell mode must end with AC
+    # power: a closed Mac would otherwise stay awake in a bag.
+    requireAcPower() {
+      if onBattery; then
+        echo "clamshell mode needs AC power" >&2
+        exit 1
+      fi
+    }
+
+    waitForRelease() {
+      local mode pid
+      mode="$1"
+      pid="$2"
+
+      if [ "$mode" != "clamshell" ]; then
+        wait "$pid"
+        return
+      fi
+
+      while kill -0 "$pid" 2>/dev/null && ! onBattery; do
+        /bin/sleep 30
+      done
+    }
+
+    # Body of the detached clamshell job. It restores sleep itself because
+    # removing the job from inside would stop it first.
+    runClamshellGuard() {
+      local pid
+      startCaffeinate clamshell
+      pid="$!"
+      waitForRelease clamshell "$pid"
+      kill "$pid" 2>/dev/null || true
+      restorePmsetSleepOverride || true
+      notifySketchybar
+    }
+
     requirePmsetAccess() {
       if ! /usr/bin/sudo -n /usr/bin/pmset -g >/dev/null 2>&1; then
         echo "passwordless pmset access is not configured" >&2
@@ -228,7 +271,7 @@ writeShellApplication {
           /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$caffeinateBin" -d -i -m
           ;;
         clamshell)
-          /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$caffeinateBin" -i -m -s
+          /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$0" guard
           ;;
         *)
           echo "unknown mode: $mode" >&2
@@ -263,7 +306,8 @@ writeShellApplication {
 
       if [ "$mode" = "clamshell" ]; then
         requirePmsetAccess
-        echo "Clamshell keep-awake enabled. Press Ctrl+C to restore normal sleep."
+        requireAcPower
+        echo "Clamshell keep-awake enabled. Press Ctrl+C or unplug to restore normal sleep."
         echo "Avoid heavy workloads in a bag or other enclosed space."
         enablePmsetSleepOverride
       else
@@ -280,7 +324,7 @@ writeShellApplication {
       }
 
       trap cleanup EXIT HUP INT TERM
-      wait "$pid"
+      waitForRelease "$mode" "$pid"
     }
 
     disableMode() {
@@ -330,6 +374,7 @@ writeShellApplication {
           echo "already enabled"
           exit 0
         fi
+        requireAcPower
       elif isRunning awake; then
         echo "already enabled"
         exit 0
@@ -379,6 +424,9 @@ writeShellApplication {
         ;;
       hold)
         startModeHold clamshell
+        ;;
+      guard)
+        runClamshellGuard
         ;;
       enable)
         enableMode clamshell
