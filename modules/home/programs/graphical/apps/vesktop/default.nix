@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
 
   ...
 }:
@@ -17,6 +18,9 @@ in
       # Vesktop/Vencord documentation
       # See: https://vencord.dev/
       enable = true;
+      # Home Manager's vencord.useSystem only overrides the entry in home.packages,
+      # not config.programs.vesktop.package that WM autostart modules read.
+      package = pkgs.vesktop.override { withSystemVencord = true; };
 
       settings = {
         discordBranch = "stable";
@@ -27,6 +31,7 @@ in
       };
 
       vencord = {
+        useSystem = true;
         settings = {
           # Can't auto update on nix
           autoUpdate = false;
