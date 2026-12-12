@@ -365,8 +365,8 @@ in
         # No service_tier: Astra is costly enough on the default tier.
         model = defaultModel;
         model_provider = "openai";
-        model_reasoning_effort = "low";
-        plan_mode_reasoning_effort = "low";
+        model_reasoning_effort = "medium";
+        plan_mode_reasoning_effort = "medium";
         web_search = defaultWebSearch;
 
         # Browser-side counterpart lives in the chromium native-messaging

@@ -64,9 +64,11 @@ Hermes default, T3 Code favorites, OpenCode, and Pi deep alias. Older Astra
 entries remain published for explicit requests and session history.
 
 Prefer GPT-6.3 Astra for `ambiguous diagnosis` and `routine code review`. Use
-`medium` for Astra gateway reasoning and native Codex diagnosis; retain `high`
-for native Codex review. Keep Sol for write-capable implementation and as the
-first fallback when only the Astra route is unavailable.
+`medium` for Astra gateway reasoning, native Codex diagnosis, and the
+interactive Codex, OpenCode, and Pi defaults (43 at `low` versus 57 at
+`medium`); retain `high` for native Codex review. Keep Sol for write-capable
+implementation and as the first fallback when only the Astra route is
+unavailable.
 
 The allowance comparison is against **6.2 Astra**, not **6.2 Sol**. Neither API
 prices nor benchmark scores establish Pro quota per completed task. Compare

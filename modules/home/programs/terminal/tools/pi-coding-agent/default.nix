@@ -136,8 +136,8 @@ in
         defaultModel = "gpt-6-luna";
         defaultThinkingLevel = "high";
         modelThinkingLevels = {
-          "openai-codex/gpt-6.3-astra" = "low";
-          "openai/gpt-6.3-astra" = "low";
+          "openai-codex/gpt-6.3-astra" = "medium";
+          "openai/gpt-6.3-astra" = "medium";
         };
         enableInstallTelemetry = false;
         collapseChangelog = true;
