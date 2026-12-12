@@ -2,6 +2,7 @@
 
 local colors = require("helpers.colors")
 local settings = require("helpers.settings")
+local codexbar_config = require("helpers.codexbar_config")
 local power_config = require("helpers.power_config")
 local tailscale_config = require("helpers.tailscale_config")
 
@@ -19,6 +20,7 @@ end
 local bluetooth = require("items.control_center.bluetooth")
 local brew = require("items.control_center.brew")
 local github = require("items.control_center.github")
+local codexbar = codexbar_config.command and require("items.control_center.codexbar")
 local volume = require("items.control_center.volume")
 
 local items = {
@@ -33,6 +35,9 @@ end
 table.insert(items, bluetooth.name)
 table.insert(items, brew.name)
 table.insert(items, github.name)
+if codexbar then
+	table.insert(items, codexbar.name)
+end
 table.insert(items, volume.icon.name)
 
 if keep_awake then

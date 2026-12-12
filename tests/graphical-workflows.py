@@ -131,6 +131,47 @@ class Workflows(unittest.TestCase):
             check=True,
         )
 
+    def test_sketchybar_usage(self):
+        entries = [
+            {
+                "provider": "codex",
+                "account": "private",
+                "usage": {
+                    "primary": {"usedPercent": 0},
+                    "secondary": {
+                        "usedPercent": 75,
+                        "resetsAt": "2030-03-12T08:00:00Z",
+                    },
+                    "extraRateWindows": [
+                        {"usageKnown": False, "window": {"usedPercent": 100}}
+                    ],
+                },
+            },
+            {"provider": "codex", "account": "other", "error": {"message": "private"}},
+            {"provider": "claude", "error": {"message": "private"}},
+            {
+                "provider": "antigravity",
+                "source": "offline",
+                "usage": {"primary": {"usedPercent": 0}},
+            },
+        ]
+        output = subprocess.check_output(
+            [sys.executable, "-BP", bar / "codexbar.py"],
+            env=os.environ
+            | {"PYTHONPATH": str(root / "packages/codexbar-waybar"), "TZ": "UTC"},
+            input=json.dumps(entries),
+            text=True,
+        )
+        self.assertNotIn("private", output)
+        codex, other, claude, offline = json.loads(output)
+        self.assertNotEqual(codex["key"], other["key"])
+        self.assertEqual(codex["used"], 75)
+        self.assertEqual(codex["rows"][0]["value"], "100% left")
+        self.assertEqual(codex["rows"][1]["title"], "Weekly")
+        self.assertIn("8:00 AM", codex["rows"][1]["reset"])
+        for unavailable in (other, claude, offline):
+            self.assertNotIn("used", unavailable)
+
     def test_media_stats_and_unicode(self):
         case = scratch / "sketchybar-callbacks"
         helpers = case / "helpers"

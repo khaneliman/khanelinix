@@ -174,7 +174,7 @@ for _, awake_enabled in ipairs({ false, true }) do
 				end,
 			}
 		end
-		for _, name in ipairs({ "wifi", "tailscale", "bluetooth", "brew", "github" }) do
+		for _, name in ipairs({ "wifi", "tailscale", "bluetooth", "brew", "github", "codexbar" }) do
 			package.loaded["items.control_center." .. name] = { name = name }
 		end
 		package.loaded["items.control_center.battery"] = mk_edge_item("battery")
@@ -182,14 +182,19 @@ for _, awake_enabled in ipairs({ false, true }) do
 		package.loaded["items.control_center.volume"] = { icon = mk_edge_item("volume") }
 		package.loaded["helpers.power_config"] = { use_closed_lid_awake = awake_enabled }
 		package.loaded["helpers.tailscale_config"] = { enabled = ts_enabled, cli = "/mock/tailscale" }
-		dofile(bar .. "config/items/control_center/init.lua")
-		assert(
-			table.concat(assert(bracket), ",")
-				== (awake_enabled and "keep_awake," or "")
-					.. "battery,wifi,"
-					.. (ts_enabled and "tailscale," or "")
-					.. "bluetooth,brew,github,volume"
-		)
+		for _, usage_enabled in ipairs({ false, true }) do
+			package.loaded["helpers.codexbar_config"] = { command = usage_enabled and "/mock/usage" or nil }
+			dofile(bar .. "config/items/control_center/init.lua")
+			assert(
+				table.concat(assert(bracket), ",")
+					== (awake_enabled and "keep_awake," or "")
+						.. "battery,wifi,"
+						.. (ts_enabled and "tailscale," or "")
+						.. "bluetooth,brew,github,"
+						.. (usage_enabled and "codexbar," or "")
+						.. "volume"
+			)
+		end
 		local expected_right_owner = awake_enabled and "keep_awake" or "battery"
 		assert(edge_updates[expected_right_owner].background.padding_right == settings_for_bracket.spacing.row_gap)
 		assert(
@@ -819,6 +824,61 @@ objects["brew.package.1"].events["mouse.clicked"]({ BUTTON = "left" })
 assert(exec_commands[#exec_commands]:find("brew upgrade neovim", 1, true))
 objects["brew.package.2"].events["mouse.clicked"]({ BUTTON = "right" })
 assert(exec_commands[#exec_commands]:find("/opt/homebrew/bin/brew upgrade 'ripgrep'", 1, true))
+
+do
+	local exec = Sbar.exec
+	local now, pending = 10000, nil
+	rawset(os, "time", function()
+		return now
+	end)
+	rawset(Sbar, "exec", function(command, callback)
+		assert(command == "'/mock/usage'" and not pending, "usage requests must not overlap")
+		pending = callback
+	end)
+	local function respond(results)
+		local callback = assert(pending)
+		pending = nil
+		callback(results)
+	end
+	local usage = dofile(bar .. "config/items/control_center/codexbar.lua")
+	usage.events.routine()
+	usage.events["mouse.entered"]()
+	assert(objects["codexbar.empty"])
+	respond({
+		{
+			name = "Claude",
+			key = "work",
+			used = 90,
+			credits = "1",
+			rows = { { title = "Weekly", value = "90% used", reset = "Fri" } },
+		},
+		{ name = "Claude", key = "personal", used = 0 },
+	})
+	assert(usage.options.label.string == "90%" and usage.options.icon.color == require("helpers.colors").red)
+	assert_split_row_geometry(objects["codexbar.provider.1.1"])
+	assert(objects["codexbar.provider.1.credits"])
+	usage.events["mouse.clicked"]({ BUTTON = "right" })
+	respond({ { name = "Claude", key = "personal", used = 70 }, { name = "Claude", key = "work" } })
+	assert(usage.options.label.string == "~90%" and objects["codexbar.provider.2"].options.label.string:find("Cached"))
+	assert(not objects["codexbar.provider.1.credits"] and not objects["codexbar.provider.2.credits"])
+	now = now + 3600
+	usage.events.routine()
+	respond("")
+	assert(usage.options.label.string == "?", "expired quota must not look live or unused")
+	IS_SYSTEM_SLEEPING = true
+	usage.events.routine()
+	assert(not pending)
+	IS_SYSTEM_SLEEPING = false
+	usage.events.system_woke_debounced()
+	respond({ { name = "Codex", key = "codex", used = 0 } })
+	assert(usage.options.label.string == "0%" and not objects["codexbar.provider.2"])
+	usage.events.routine()
+	respond({})
+	assert(objects["codexbar.empty"] and not objects["codexbar.provider.1"], "disabled providers must leave the cache")
+	usage.events["mouse.exited"]()
+	rawset(Sbar, "exec", exec)
+	rawset(os, "time", real_os_time)
+end
 
 objects = {}
 exec_commands = {}

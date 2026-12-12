@@ -91,6 +91,7 @@ return {
 		watch = "􀟤",
 	},
 	brew = "􀐛",
+	codexbar = "󰚩",
 	nix = "",
 	keyboard = "􀇳",
 	wifi = "􀙇",

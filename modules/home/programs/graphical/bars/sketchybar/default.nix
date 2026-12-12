@@ -82,6 +82,38 @@ let
       cli = "${lib.optionalString tailscaleEnabled (lib.getExe tailscaleCli)}",
     }
   '';
+  codexbarConfigText =
+    let
+      presentation = pkgs.writeTextDir "presentation.py" (
+        builtins.readFile (lib.getFile "packages/codexbar-waybar/presentation.py")
+      );
+      copilotToken = config.sops.secrets."github/copilot-token".path or null;
+      command = pkgs.writeShellScript "sketchybar-codexbar" ''
+        # launchd does not inherit the shell's provider paths.
+        export PATH=${lib.escapeShellArg config.home.profileDirectory}/bin:"$PATH"
+        export XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}
+        export CODEX_HOME=${
+          lib.escapeShellArg (config.home.sessionVariables.CODEX_HOME or "${userHome}/.codex")
+        }
+        export CLAUDE_CONFIG_DIR=${lib.escapeShellArg config.programs.claude-code.configDir}
+        (
+          ${lib.optionalString ((config.khanelinix.services.sops.enable or false) && copilotToken != null)
+            ''
+              if [[ -r ${lib.escapeShellArg copilotToken} ]]; then
+                COPILOT_API_TOKEN="$(< ${lib.escapeShellArg copilotToken})"
+                export COPILOT_API_TOKEN
+              fi
+            ''
+          }
+          # A failed provider can leave usable results on stdout.
+          exec ${lib.getExe' pkgs.coreutils "timeout"} -k 3 45 ${lib.getExe pkgs.khanelinix.codexbar-cli} usage --json --json-only
+        ) 2>/dev/null | PYTHONPATH=${presentation} ${lib.getExe pkgs.python3} -BP ${./codexbar.py}
+      '';
+    in
+    if config.khanelinix.programs.terminal.tools.codexbar.enable or false then
+      ''return { command = "${command}" }''
+    else
+      "return {}";
   colorsLuaText =
     let
       colors = config.khanelinix.theme.active;
@@ -133,7 +165,7 @@ let
 
       return colors
     '';
-  sketchybarStateToken = builtins.hashString "sha256" "${finalSketchybar}|${sketchybarConfigSource}|${wmConfigText}|${powerConfigText}|${tailscaleConfigText}|${colorsLuaText}";
+  sketchybarStateToken = builtins.hashString "sha256" "${finalSketchybar}|${sketchybarConfigSource}|${wmConfigText}|${powerConfigText}|${tailscaleConfigText}|${codexbarConfigText}|${colorsLuaText}";
   dynamicIslandStateToken = builtins.hashString "sha256" "${finalSketchybar}|${dynamicIslandConfigSource}|${colorsLuaText}";
   mkRestartActivation =
     {
@@ -302,6 +334,8 @@ in
       "sketchybar/helpers/power_config.lua".text = powerConfigText;
 
       "sketchybar/helpers/tailscale_config.lua".text = tailscaleConfigText;
+
+      "sketchybar/helpers/codexbar_config.lua".text = codexbarConfigText;
 
       "sketchybar/helpers/colors.lua".text = lib.mkDefault colorsLuaText;
     };
