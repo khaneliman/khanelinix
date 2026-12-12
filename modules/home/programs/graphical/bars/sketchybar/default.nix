@@ -96,17 +96,23 @@ let
           lib.escapeShellArg (config.home.sessionVariables.CODEX_HOME or "${userHome}/.codex")
         }
         export CLAUDE_CONFIG_DIR=${lib.escapeShellArg config.programs.claude-code.configDir}
+        codexbar=${lib.getExe pkgs.khanelinix.codexbar-cli}
+        timeout=${lib.getExe' pkgs.coreutils "timeout"}
+        if (( $# == 0 )); then
+          "$timeout" -k 1 5 "$codexbar" config providers --json --json-only 2>/dev/null |
+            ${lib.getExe pkgs.jq} -c 'select(type == "array") | [.[] | select(.enabled) | {id: .provider, name: .displayName}]'
+          exit
+        fi
         (
           ${lib.optionalString ((config.khanelinix.services.sops.enable or false) && copilotToken != null)
             ''
-              if [[ -r ${lib.escapeShellArg copilotToken} ]]; then
+              if [[ "$1" == copilot && -r ${lib.escapeShellArg copilotToken} ]]; then
                 COPILOT_API_TOKEN="$(< ${lib.escapeShellArg copilotToken})"
                 export COPILOT_API_TOKEN
               fi
             ''
           }
-          # A failed provider can leave usable results on stdout.
-          exec ${lib.getExe' pkgs.coreutils "timeout"} -k 3 45 ${lib.getExe pkgs.khanelinix.codexbar-cli} usage --json --json-only
+          exec "$timeout" -k 3 45 "$codexbar" usage --provider "$1" --json --json-only
         ) 2>/dev/null | PYTHONPATH=${presentation} ${lib.getExe pkgs.python3} -BP ${./codexbar.py}
       '';
     in

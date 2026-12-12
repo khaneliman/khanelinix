@@ -827,24 +827,32 @@ assert(exec_commands[#exec_commands]:find("/opt/homebrew/bin/brew upgrade 'ripgr
 
 do
 	local exec = Sbar.exec
-	local now, pending = 10000, nil
+	local now, pending = 10000, {}
 	rawset(os, "time", function()
 		return now
 	end)
 	rawset(Sbar, "exec", function(command, callback)
-		assert(command == "'/mock/usage'" and not pending, "usage requests must not overlap")
-		pending = callback
+		local id = command == "'/mock/usage'" and "list" or assert(command:match("^'/mock/usage' '([%w-]+)'$"))
+		assert(not pending[id], "duplicate usage request for " .. id)
+		pending[id] = callback
 	end)
-	local function respond(results)
-		local callback = assert(pending)
-		pending = nil
+	local function respond(id, results)
+		local callback = assert(pending[id], "expected usage request for " .. id)
+		pending[id] = nil
 		callback(results)
+	end
+	local function discover()
+		respond("list", { { id = "codex", name = "Codex" }, { id = "claude", name = "Claude" } })
+		assert(pending.codex and pending.claude, "start both requests before either completes")
 	end
 	local usage = dofile(bar .. "config/items/control_center/codexbar.lua")
 	usage.events.routine()
 	usage.events["mouse.entered"]()
 	assert(objects["codexbar.empty"])
-	respond({
+	discover()
+	usage.events["mouse.clicked"]({ BUTTON = "right" })
+	assert(not pending.list, "manual refresh must not overlap a running batch")
+	respond("claude", {
 		{
 			name = "Claude",
 			key = "work",
@@ -855,25 +863,44 @@ do
 		{ name = "Claude", key = "personal", used = 0 },
 	})
 	assert(usage.options.label.string == "90%" and usage.options.icon.color == require("helpers.colors").red)
-	assert_split_row_geometry(objects["codexbar.provider.1.1"])
-	assert(objects["codexbar.provider.1.credits"])
+	assert(objects["codexbar.header"].options.label.string == "1 of 2 checked")
+	assert(objects["codexbar.provider.1"].options.label.string == "Checking…")
+	assert_split_row_geometry(objects["codexbar.provider.2.1"])
+	assert(objects["codexbar.provider.2.credits"])
+	respond("codex", { { name = "Codex", key = "codex", used = 94 } })
+	assert(usage.options.label.string == "94%" and objects["codexbar.provider.2.credits"])
 	usage.events["mouse.clicked"]({ BUTTON = "right" })
-	respond({ { name = "Claude", key = "personal", used = 70 }, { name = "Claude", key = "work" } })
-	assert(usage.options.label.string == "~90%" and objects["codexbar.provider.2"].options.label.string:find("Cached"))
-	assert(not objects["codexbar.provider.1.credits"] and not objects["codexbar.provider.2.credits"])
+	discover()
+	assert(usage.options.label.string == "94%" and objects["codexbar.provider.2.1"], "keep readings during refresh")
+	respond("codex", { { name = "Codex", key = "codex", used = 0 } })
+	respond("claude", { { name = "Claude", key = "personal", used = 70 }, { name = "Claude", key = "work" } })
+	assert(usage.options.label.string == "~90%" and objects["codexbar.provider.3"].options.label.string:find("Cached"))
+	assert(not objects["codexbar.provider.2.credits"] and not objects["codexbar.provider.3.credits"])
 	now = now + 3600
 	usage.events.routine()
-	respond("")
-	assert(usage.options.label.string == "?", "expired quota must not look live or unused")
-	IS_SYSTEM_SLEEPING = true
+	discover()
+	respond("codex", { { name = "Codex", key = "codex", used = 20 } })
+	assert(usage.options.label.string == "20%", "expired quota must not outweigh a fresh result")
+	respond("claude", "")
+	assert(objects["codexbar.provider.2"].options.label.string == "Unavailable")
 	usage.events.routine()
-	assert(not pending)
+	respond("list", { { id = "claude", name = "Claude" } })
+	IS_SYSTEM_SLEEPING = true
+	usage.events.system_will_sleep()
+	usage.events.routine()
+	assert(not pending.list)
 	IS_SYSTEM_SLEEPING = false
 	usage.events.system_woke_debounced()
-	respond({ { name = "Codex", key = "codex", used = 0 } })
+	respond("list", { { id = "codex", name = "Codex" } })
+	respond("claude", { { name = "Claude", key = "work", used = 99 } })
+	assert(usage.options.label.string == "…", "pre-sleep callbacks must not settle the new refresh")
+	respond("codex", { { name = "Codex", key = "codex", used = 0 } })
 	assert(usage.options.label.string == "0%" and not objects["codexbar.provider.2"])
 	usage.events.routine()
-	respond({})
+	respond("list", "")
+	assert(usage.options.label.string == "~0%", "a failed provider lookup must preserve cached results")
+	usage.events.routine()
+	respond("list", {})
 	assert(objects["codexbar.empty"] and not objects["codexbar.provider.1"], "disabled providers must leave the cache")
 	usage.events["mouse.exited"]()
 	rawset(Sbar, "exec", exec)
