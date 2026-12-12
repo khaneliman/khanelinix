@@ -42,10 +42,12 @@ class RouteCapabilityTests(unittest.TestCase):
 
     def need_for_model(self, model: str) -> str:
         for route in self.registry["task_routes"]:
-            if model in route["preferred"]:
+            if model in route["preferred"] and model in capability.dispatch_models(
+                self.registry, route, True
+            ):
                 return route["need"]
         for route in self.registry["task_routes"]:
-            if model in route["fallbacks"]:
+            if model in capability.dispatch_models(self.registry, route, True):
                 return route["need"]
         self.fail(f"test model has no task route: {model}")
 
@@ -362,10 +364,12 @@ class RouteCapabilityTests(unittest.TestCase):
         with self.assertRaisesRegex(capability.CapabilityError, "unsupported.*schema"):
             capability.initialize(self.state, self.task_id)
 
-    def test_read_only_reasoning_prefers_astra_but_writes_keep_sol(self) -> None:
+    def test_named_workers_keep_astra_read_only(self) -> None:
         self.initialize()
         for need, model in (
-            ("implementation", "gpt-6-2-sol"),
+            ("implementation", "gemini-4-neon"),
+            ("difficult implementation", "opus-5-5"),
+            ("repository discovery", "gemini-4-neon"),
             ("ambiguous diagnosis", "gpt-6-3-astra"),
             ("routine code review", "gpt-6-3-astra"),
         ):
@@ -377,24 +381,19 @@ class RouteCapabilityTests(unittest.TestCase):
     def test_astra_route_failure_keeps_sol_available(self) -> None:
         self.initialize()
         self.complete("gpt-6-3-astra", "route-unavailable")
-        for need in ("ambiguous diagnosis", "routine code review"):
+        for need, fallback in (
+            ("ambiguous diagnosis", "opus-5-5"),
+            ("routine code review", "gemini-4-neon"),
+        ):
             plan = capability.plan_route(self.state, self.task_id, need)
-            self.assertEqual(plan["selected"], "gpt-6-2-sol")
-
-    def test_luna_stays_first_for_cheap_read_work(self) -> None:
-        self.initialize()
-        for need in ("repository discovery", "bounded reproduction"):
-            with self.subTest(need=need):
-                plan = capability.plan_route(self.state, self.task_id, need)
-                preferred = [item["model"] for item in plan["preferredCandidates"]]
-                self.assertEqual(preferred[0], "gpt-6-luna")
-                self.assertNotIn("gpt-6-2-sol", preferred)
+            self.assertEqual(plan["selected"], fallback)
+            self.assertIn("gpt-6-2-sol", [item["model"] for item in plan["candidates"]])
 
     def test_sol_quota_failure_uses_an_independent_pool(self) -> None:
         self.initialize()
         self.complete("gpt-6-2-sol", "quota-exhausted")
         plan = capability.plan_route(self.state, self.task_id, "implementation")
-        self.assertEqual(plan["selected"], "opus-5-5")
+        self.assertEqual(plan["selected"], "gemini-4-neon")
         self.assertEqual(
             {item["model"] for item in plan["blocked"]},
             {"gpt-6-2-sol", "gpt-6-luna"},
@@ -496,11 +495,11 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertEqual(
             claim["plannedCandidates"],
             [
-                "gpt-6-2-sol",
                 "opus-5-5",
+                "gemini-4-neon",
+                "gpt-6-2-sol",
                 "gpt-6-luna",
                 "haiku-5-5",
-                "gemini-4-neon",
                 "gemini-4-hydrogen",
             ],
         )
@@ -531,11 +530,11 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertEqual(
             stored_claim["planned_candidates"],
             [
-                "gpt-6-2-sol",
                 "opus-5-5",
+                "gemini-4-neon",
+                "gpt-6-2-sol",
                 "gpt-6-luna",
                 "haiku-5-5",
-                "gemini-4-neon",
                 "gemini-4-hydrogen",
             ],
         )
@@ -619,11 +618,11 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertEqual(
             claim["plannedCandidates"],
             [
-                "gpt-6-2-sol",
                 "opus-5-5",
+                "gemini-4-neon",
+                "gpt-6-2-sol",
                 "gpt-6-luna",
                 "haiku-5-5",
-                "gemini-4-neon",
                 "gemini-4-hydrogen",
             ],
         )
@@ -823,7 +822,7 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertIsNone(opened["selected"])
         self.assertEqual(opened["semanticFallback"], "implementer")
         self.assertEqual(state["named_agents"], "available")
-        self.assertEqual(recovered["selected"], "gpt-6-2-sol")
+        self.assertEqual(recovered["selected"], "gemini-4-neon")
         self.assertEqual(recovered["blocked"], [])
 
     def test_explicit_agent_type_available_closes_surface_only(self) -> None:

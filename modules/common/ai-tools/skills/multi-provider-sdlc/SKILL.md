@@ -19,7 +19,8 @@ needed to match the intended account; quota state must describe those accounts.
 Without T3, native selection stays on its CLI profile and subscription. Gateway
 routing needs configured model agents; it does not create them.
 
-For optional quota advice:
+Claude, Codex, and Gemini are equal $100/month plans for routing. Choose by task
+fit, then observed headroom, not assumed plan limits. For quota advice:
 `python3 <skill-root>/scripts/quota-advice.py --provider <codex|claude|antigravity>`.
 Match its account to the route; `--user-requested` preserves telemetry. Missing
 CodexBar never blocks dispatch. After confirmed replenishment, consult

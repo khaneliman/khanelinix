@@ -47,7 +47,7 @@ class NativeDispatchTests(unittest.TestCase):
                 provider(
                     "work-openai",
                     "codex",
-                    ["gpt-6.2-sol", "gpt-6-luna", "gpt-6.3-astra"],
+                    ["gpt-6.3-astra", "gpt-6-luna", "gpt-6.2-sol"],
                 ),
                 provider(
                     "work-anthropic",
@@ -81,7 +81,7 @@ class NativeDispatchTests(unittest.TestCase):
         self.assertNotIn("agent_type", review)
         self.assertEqual(review["write_policy"], "read-only")
         implementation = resolver.resolve(self.t3_request())
-        self.assertEqual(implementation["target"]["model"], "gpt-6.2-sol")
+        self.assertEqual(implementation["target"]["model"], "gpt-6.3-astra")
         self.assertEqual(
             implementation["target"]["options"], {"reasoningEffort": "medium"}
         )
@@ -89,6 +89,27 @@ class NativeDispatchTests(unittest.TestCase):
             self.t3_request(task_type="plan or code review", subscription="openai")
         )
         self.assertEqual(astra["target"]["options"], {"reasoningEffort": "high"})
+
+    def test_each_subscription_uses_its_primary_for_substantive_work(self) -> None:
+        for task in (
+            "repository discovery",
+            "implementation",
+            "difficult implementation",
+            "ambiguous diagnosis",
+            "plan or code review",
+            "routine code review",
+            "multimodal analysis",
+        ):
+            for subscription, model in (
+                ("google", "gemini-4-neon-high"),
+                ("openai", "gpt-6.3-astra"),
+                ("anthropic", "claude-opus-5-5"),
+            ):
+                with self.subTest(task=task, subscription=subscription):
+                    result = resolver.resolve(
+                        self.t3_request(task_type=task, subscription=subscription)
+                    )
+                    self.assertEqual(result["target"]["model"], model)
 
     def test_google_native_route_and_parent_are_supported(self) -> None:
         result = resolver.resolve(
@@ -148,7 +169,7 @@ class NativeDispatchTests(unittest.TestCase):
         catalog = self.catalog()
         catalog["providers"][0]["canRunChildTask"] = False
         result = resolver.resolve(self.t3_request(capabilities=catalog))
-        self.assertEqual(result["target"]["providerInstanceId"], "work-anthropic")
+        self.assertEqual(result["target"]["providerInstanceId"], "work-google")
         catalog["providers"][1]["canRunCrossProviderChildTask"] = False
         catalog["providers"][2]["models"] = []
         result = resolver.resolve(self.t3_request(capabilities=catalog))
@@ -164,16 +185,22 @@ class NativeDispatchTests(unittest.TestCase):
 
     def test_gateway_alias_and_unsupported_effort_are_not_guessed(self) -> None:
         catalog = self.catalog()
-        catalog["providers"][0]["models"][0]["id"] = "claude-gpt-6.2-sol"
+        catalog["providers"][0]["models"][0]["id"] = "claude-gpt-6.3-astra"
         self.assertEqual(
             resolver.resolve(self.t3_request(capabilities=catalog))["model_id"],
-            "opus-5-5",
+            "gemini-4-neon",
         )
         catalog = self.catalog()
-        catalog["providers"][0]["models"][0]["options"][0]["options"] = [{"id": "low"}]
+        levels = ["medium"]
+        catalog["providers"][0]["models"][0]["options"] = [
+            {"id": "reasoningEffort", "values": levels}
+        ]
+        result = resolver.resolve(self.t3_request(capabilities=catalog))
+        self.assertEqual(result["target"]["options"], {"reasoningEffort": "medium"})
+        levels[:] = ["low"]
         self.assertEqual(
             resolver.resolve(self.t3_request(capabilities=catalog))["model_id"],
-            "opus-5-5",
+            "gemini-4-neon",
         )
 
     def test_multiple_accounts_require_explicit_catalog_narrowing(self) -> None:
@@ -215,7 +242,7 @@ class NativeDispatchTests(unittest.TestCase):
             self.state, "task-001", claim["claimId"], "agent-type-unavailable"
         )
         result = resolver.resolve(request)
-        self.assertEqual(result["target"]["model"], "gpt-6.2-sol")
+        self.assertEqual(result["target"]["model"], "gpt-6.3-astra")
         native_claim = self.claim_result(result)
         self.capability.record_outcome(
             self.state, "task-001", native_claim["claimId"], "success"

@@ -92,8 +92,8 @@ which report them from Artificial Analysis.
 Hydrogen replaces 3.8 Flash on every route: it scores higher, runs faster, and
 costs less per task at every level from `medium` up. It takes the implementation
 and reproduction fallbacks from Argon on the coding results and the vendor's own
-role split. It stays the last fallback on those routes. It outscores Luna and
-Haiku, but the primary subscriptions come first.
+role split. It stays the last fallback on those routes. The
+[current policy](routing.md) supersedes this fallback order.
 
 Argon keeps diagnosis, review, deliberation, and the multimodal preference. The
 vendor assigns it planning and review, and the general index does not rank

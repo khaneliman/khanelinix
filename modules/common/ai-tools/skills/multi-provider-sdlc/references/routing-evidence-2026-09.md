@@ -41,10 +41,10 @@ rather than attributing older measurements to newer models.
 
 ## Subscription economics
 
-The user favors existing Codex and Claude subscriptions over the $20 Google
-plan. [OpenAI pricing](https://learn.chatgpt.com/docs/pricing) explicitly warns
-that API prices and credit rates do not establish included-plan allowances. Fast
-mode consumes 2.5 times Standard included usage at this snapshot. Measure actual
+The September plan preference is superseded by the [current policy](routing.md).
+[OpenAI pricing](https://learn.chatgpt.com/docs/pricing) explicitly warns that
+API prices and credit rates do not establish included-plan allowances. Fast mode
+consumes 2.5 times Standard included usage at this snapshot. Measure actual
 quota and accepted results; keep Standard for background work unless latency
 warrants the extra usage.
 
@@ -59,7 +59,6 @@ CLI request allowances do not apply to Antigravity following the
 Keep Luna bounded, Sol routine, and Opus/Astra for serious review. Fable remains
 available when its performance on the actual task justifies escalation. Keep the
 native Opus implementation default; the Sonnet trial route does not replace it.
-Gemini is a specialist or overflow option, not a quota-balancing obligation.
 
 Before promoting Sonnet or raising an effort default, compare representative Nix
 configuration, Rust debugging, known-bug review, and UI tasks. Hold prompts,

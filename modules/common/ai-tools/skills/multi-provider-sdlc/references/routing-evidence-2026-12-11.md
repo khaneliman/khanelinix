@@ -3,8 +3,8 @@
 GPT-6.3 Astra launched on December 11, 2026. This snapshot records the release
 guidance, independent benchmark comparisons against GPT-6.2 Astra and GPT-6.2
 Sol, and the local client requirements behind promoting GPT-6.3 Astra onto every
-active Astra seat while leaving Sol's seats unchanged for now. It covers
-launch-day published data and is not a local evaluation.
+active Astra seat before the subscription update. It covers launch-day published
+data and is not a local evaluation.
 
 ## Release and client requirements
 
@@ -66,9 +66,9 @@ entries remain published for explicit requests and session history.
 Prefer GPT-6.3 Astra for `ambiguous diagnosis` and `routine code review`. Use
 `medium` for Astra gateway reasoning, native Codex diagnosis, and the
 interactive Codex, OpenCode, and Pi defaults (43 at `low` versus 57 at
-`medium`); retain `high` for native Codex review. Keep Sol for write-capable
-implementation and as the first fallback when only the Astra route is
-unavailable.
+`medium`); retain `high` for native Codex review. The
+[current policy](routing.md) also uses Astra for native implementation; the
+named gateway worker remains read-only.
 
 The allowance comparison is against **6.2 Astra**, not **6.2 Sol**. Neither API
 prices nor benchmark scores establish Pro quota per completed task. Compare

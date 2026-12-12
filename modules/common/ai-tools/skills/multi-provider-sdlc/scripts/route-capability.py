@@ -299,7 +299,7 @@ def validate_claims(value: Any, registry: dict[str, Any]) -> None:
             raise CapabilityError("claim references an unknown task need")
         if type(plan_revision) is not int or plan_revision < 0:
             raise CapabilityError("claim plan revision must be a non-negative integer")
-        route_models = [*routes[need]["preferred"], *routes[need]["fallbacks"]]
+        route_models = dispatch_models(registry, routes[need], claim["named_agent"])
         if (
             not isinstance(planned_candidates, list)
             or any(not isinstance(candidate, str) for candidate in planned_candidates)
@@ -668,24 +668,16 @@ def task_route(registry: dict[str, Any], need: str) -> dict[str, Any]:
     return routes[need]
 
 
-def candidate_model_ids(
-    state: dict[str, Any],
-    registry: dict[str, Any],
-    route: dict[str, Any],
-    *,
-    named_agent: bool = True,
+def dispatch_models(
+    registry: dict[str, Any], route: dict[str, Any], named_agent: bool
 ) -> list[str]:
-    return [
-        model_id
-        for model_id in [*route["preferred"], *route["fallbacks"]]
-        if route_block_reason(
-            state,
-            model_id,
-            registry["models"][model_id],
-            include_named_surface=named_agent,
-        )
-        is None
-    ]
+    models = [*route["preferred"], *route["fallbacks"]]
+    # Native implementers have their own sandbox, independent of the named worker.
+    if named_agent and route["write_policy"] == "workspace write":
+        return [
+            model for model in models if registry["models"][model]["workspace_write"]
+        ]
+    return models
 
 
 def semantic_fallback_models(
@@ -748,10 +740,8 @@ def claim_route(
     with exclusive_state_lock(path):
         state = load_state(path, task_id, registry, digest)
         require_revision(state, expected_revision)
-        route = task_route(registry, need)
-        planned_candidates = candidate_model_ids(
-            state, registry, route, named_agent=named_agent
-        )
+        plan = plan_from_state(state, registry, need, named_agent=named_agent)
+        planned_candidates = [item["model"] for item in plan["candidates"]]
         is_candidate = model_id in planned_candidates
         if not is_candidate and override_reason is None:
             raise CapabilityError(
@@ -836,7 +826,7 @@ def plan_from_state(
     candidates = []
     preferred_candidates = []
     blocked = []
-    for model_id in [*route["preferred"], *route["fallbacks"]]:
+    for model_id in dispatch_models(registry, route, named_agent):
         model = registry["models"][model_id]
         reason = route_block_reason(
             state, model_id, model, include_named_surface=named_agent

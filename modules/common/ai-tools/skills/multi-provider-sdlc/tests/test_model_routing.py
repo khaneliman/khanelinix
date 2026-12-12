@@ -101,32 +101,12 @@ class ModelRoutingTests(unittest.TestCase):
                 "fable-5-2",
                 "google-opus-5-5",
             ],
-            ("implementation", "preferred"): ["gpt-6-2-sol"],
-            ("difficult implementation", "preferred"): ["gpt-6-2-sol", "opus-5-5"],
-            ("difficult implementation", "fallbacks"): [
-                "gpt-6-luna",
-                "haiku-5-5",
-                "gemini-4-neon",
-                "gemini-4-hydrogen",
-            ],
+            ("repository discovery", "preferred"): ["gemini-4-neon"],
+            ("implementation", "preferred"): ["gpt-6-3-astra"],
+            ("difficult implementation", "preferred"): ["opus-5-5"],
             ("ambiguous diagnosis", "preferred"): ["gpt-6-3-astra"],
-            ("ambiguous diagnosis", "fallbacks"): [
-                "gpt-6-2-sol",
-                "opus-5-5",
-                "gemini-4-neon",
-            ],
             ("routine code review", "preferred"): ["gpt-6-3-astra"],
-            ("routine code review", "fallbacks"): [
-                "gpt-6-2-sol",
-                "opus-5-5",
-                "gemini-4-neon",
-            ],
             ("multimodal analysis", "preferred"): ["gemini-4-neon"],
-            ("multimodal analysis", "fallbacks"): [
-                "gemini-4-hydrogen",
-                "gpt-6-2-sol",
-                "opus-5-5",
-            ],
         }
 
         for (need, field), models in expected_routes.items():

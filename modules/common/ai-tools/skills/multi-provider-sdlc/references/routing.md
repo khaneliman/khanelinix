@@ -21,28 +21,30 @@ by `route-model.py` and its JSON contract.
 
 <!-- END GENERATED SUBSCRIPTIONS -->
 
-Codex and Claude lead ordinary coding and narrow execution work, while Google AI
-Ultra supplies Gemini 4 Neon alongside Opus and Astra for `plan or code review`,
-plus Google's diagnosis, deliberation, and multimodal seats and overflow
-capacity. Compare accepted work, rework, elapsed time, and actual subscription
-usage, not API prices alone.
+Claude, Codex, and Gemini have equal quota priority. Subscription order is for
+display, not a spending order. Choose by task fit, then actual headroom across
+independent pools. Equal monthly spend does not imply equal limits, reset times,
+or a target split. This supersedes older plan assumptions.
 
-Within Google,
-[Gemini 4 Neon](https://antigravity.google/blog/gemini-4-neon-in-google-antigravity)
-holds the co-preferred `plan or code review` seat, the preferred
-`multimodal analysis` seat, the `ambiguous diagnosis` and `routine code review`
-fallbacks, the `difficult implementation` fallback ahead of Hydrogen, and the
-Google deliberation seat. Gemini 4 Hydrogen handles narrow lookup, discovery,
-validation, reproduction, and routine implementation fallbacks, and backs up
-Neon on multimodal analysis and deliberation; Google positions it for work that
-needs no separate planning phase, so hand it a settled plan. Gemini 4 Carbon has
-been on Google AI Ultra since its November 10, 2026 launch, but Neon ties or
-beats it on aggregate and coding indexes at about half the cost and time per
-task, and Carbon drains the shared Gemini quota faster. Carbon, Argon, and
-Gemini 3.8 Flash are for explicit requests only; Argon and 3.8 Flash are also
-Enterprise-only upstream. See the
-[November 2026 Hydrogen evidence](routing-evidence-2026-11.md) and the
-[December 2026 Neon and Carbon evidence](routing-evidence-2026-12.md).
+These are routing preferences, not head-to-head guarantees:
+
+- [Gemini 4 Neon](https://deepmind.google/models/model-cards/gemini-4-neon/)
+  accepts mixed media and up to 1M tokens. Prefer it for repository discovery,
+  large collections of evidence, and multimodal analysis when the client
+  supports the inputs.
+- [GPT-6.3 Astra](https://deploymentsafety.openai.com/gpt-6-3-astra/gpt-6-3-astra.pdf#page=32)
+  has published debugging results on hard research failures. Use it for
+  diagnosis, routine implementation and diff review. See the
+  [coding and review evidence](routing-evidence-2026-12-11.md).
+- [Claude Opus 5.5](https://www.anthropic.com/claude/opus) targets long-running
+  coding, refactors and tool coordination. Prefer it for difficult changes,
+  migrations and architectural review. All three can review plans.
+
+Use the smaller models for settled, narrow work: Luna for mechanical changes and
+reproductions, Haiku for focused checks, and Hydrogen for noisy test runs. See
+the [Hydrogen](routing-evidence-2026-11.md) and
+[Neon versus Carbon](routing-evidence-2026-12.md) comparisons. Carbon, Argon and
+Gemini 3.8 Flash remain explicit-only.
 
 Antigravity's Orchestrator modes pair a planner model, which explores, writes
 the plan, and reviews progress, with a faster executor that searches, edits,
@@ -61,26 +63,15 @@ windows. These modes are for interactive Antigravity threads; delegated workers
 keep the single-model routes below, so the parent stays the planner and
 reviewer.
 
-Use Luna for bounded discovery, reproduction, mechanical edits, and checks; Sol
-for implementation; Astra for ambiguous diagnosis and routine review. For
-serious review, choose among Opus, Astra, and Neon. See the
-[December 11, 2026 GPT-6.3 Astra evidence](routing-evidence-2026-12-11.md) for
-the GPT-6.3 Astra promotion and comparison against GPT-6.2 Sol. Keep Fable as an
-evidence-driven escalation, not the first reviewer for every change. For
-architecture or high-risk review, use `plan or code review`; for an ordinary
-diff, use `routine code review`.
+T3 and native Codex can run Astra as an implementer. The named Astra gateway
+worker is read-only, so gateway writes skip it. Routine gateway implementation
+starts with Neon, or Sol when constrained to OpenAI.
 
 Check the dispatching client's model catalog and supported effort, not another
 client's success or a package pin. If support is uncertain, run a bounded
 read-only probe on that client. For an unsupported Astra route, record
 `route-unavailable` and replan. Sol can still serve that task. For a shared
 OpenAI quota failure, use an independent pool instead.
-
-Haiku 5.5 is the alternative to Luna for the same narrow packets. It runs on the
-Anthropic subscription, so it stays available when a `429` opens the shared
-OpenAI pool that Luna draws from. Luna remains preferred; Haiku is the first
-fallback wherever Luna is preferred and directly follows Luna wherever Luna is
-itself a fallback.
 
 Sonnet 5.5 is a provisional candidate, not a blanket replacement for Opus. Use
 `bounded Sonnet trial` for an intentional implementation or UI experiment; keep
@@ -94,30 +85,30 @@ places each model by general capability and cost per task: Luna is the cheapest,
 Sol is the best value above 50, and Opus at xhigh is the strongest at
 Astra-level cost. Use it for tiering, not to override review-specific evidence.
 
-The named task preferences below apply to gateway selection. Native dispatch
-uses provider-specific semantic-role profiles, not the named-model ranking: for
-example, both review needs use the native `reviewer` profile. Do not claim a
-trial or multimodal route ran unless the actual model and harness support it.
-Every subscription requires a live route and current authentication.
+The named task preferences below apply to T3 and gateway selection. Local native
+dispatch uses provider-specific semantic-role profiles, not the named-model
+ranking: for example, both review needs use the native `reviewer` profile. Do
+not claim a trial or multimodal route ran unless the actual model and harness
+support it. Every subscription requires a live route and current authentication.
 
 ## Preferred routes
 
 <!-- BEGIN GENERATED ROUTES -->
 
-| Need                                       | Preferred                                    | Fallback                                                        | Semantic role  | Write policy                      |
-| ------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------- | -------------- | --------------------------------- |
-| obvious lookup or mechanical one-file edit | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `mechanic`     | read-only unless edit is explicit |
-| repository discovery                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `gemini-4-hydrogen`                 | `explorer`     | read-only                         |
-| bounded reproduction                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `opus-5-5`, `gemini-4-hydrogen`     | `probe-runner` | build artifacts only              |
-| focused validation                         | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `checker`      | build artifacts only              |
-| noisy validation                           | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                | `test-runner`  | build artifacts only              |
-| implementation                             | `gpt-6-2-sol`                                | `opus-5-5`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`      | `implementer`  | workspace write                   |
-| difficult implementation                   | `gpt-6-2-sol`, `opus-5-5`                    | `gpt-6-luna`, `haiku-5-5`, `gemini-4-neon`, `gemini-4-hydrogen` | `implementer`  | workspace write                   |
-| ambiguous diagnosis                        | `gpt-6-3-astra`                              | `gpt-6-2-sol`, `opus-5-5`, `gemini-4-neon`                      | `debugger`     | read-only                         |
-| plan or code review                        | `opus-5-5`, `gpt-6-3-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                   | `reviewer`     | read-only                         |
-| routine code review                        | `gpt-6-3-astra`                              | `gpt-6-2-sol`, `opus-5-5`, `gemini-4-neon`                      | `reviewer`     | read-only                         |
-| bounded Sonnet trial                       | `sonnet-5-5`                                 | `gpt-6-2-sol`, `opus-5-5`                                       | `implementer`  | workspace write                   |
-| multimodal analysis                        | `gemini-4-neon`                              | `gemini-4-hydrogen`, `gpt-6-2-sol`, `opus-5-5`                  | `explorer`     | read-only                         |
+| Need                                       | Preferred                                    | Fallback                                                                                        | Semantic role  | Write policy                      |
+| ------------------------------------------ | -------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------- | --------------------------------- |
+| obvious lookup or mechanical one-file edit | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                                                | `mechanic`     | read-only unless edit is explicit |
+| repository discovery                       | `gemini-4-neon`                              | `gpt-6-3-astra`, `opus-5-5`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`                     | `explorer`     | read-only                         |
+| bounded reproduction                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `opus-5-5`, `gemini-4-hydrogen`                                     | `probe-runner` | build artifacts only              |
+| focused validation                         | `haiku-5-5`                                  | `gpt-6-luna`, `gemini-4-hydrogen`                                                               | `checker`      | build artifacts only              |
+| noisy validation                           | `gemini-4-hydrogen`                          | `gpt-6-luna`, `haiku-5-5`                                                                       | `test-runner`  | build artifacts only              |
+| implementation                             | `gpt-6-3-astra`                              | `gemini-4-neon`, `opus-5-5`, `gpt-6-2-sol`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`      | `implementer`  | workspace write                   |
+| difficult implementation                   | `opus-5-5`                                   | `gpt-6-3-astra`, `gemini-4-neon`, `gpt-6-2-sol`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen` | `implementer`  | workspace write                   |
+| ambiguous diagnosis                        | `gpt-6-3-astra`                              | `opus-5-5`, `gemini-4-neon`, `gpt-6-2-sol`                                                      | `debugger`     | read-only                         |
+| plan or code review                        | `opus-5-5`, `gpt-6-3-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                                                   | `reviewer`     | read-only                         |
+| routine code review                        | `gpt-6-3-astra`                              | `gemini-4-neon`, `opus-5-5`, `gpt-6-2-sol`                                                      | `reviewer`     | read-only                         |
+| bounded Sonnet trial                       | `sonnet-5-5`                                 | `gpt-6-2-sol`, `opus-5-5`                                                                       | `implementer`  | workspace write                   |
+| multimodal analysis                        | `gemini-4-neon`                              | `gpt-6-3-astra`, `opus-5-5`, `gemini-4-hydrogen`                                                | `explorer`     | read-only                         |
 
 For explicit three-provider deliberation, use Anthropic `opus-5-5`, Google
 `gemini-4-neon` with `gemini-4-hydrogen` fallback, and OpenAI `gpt-6-3-astra`.
@@ -387,10 +378,10 @@ quota failures, and categorical outcomes retain the same protections.
 
 ## Worker patience
 
-- Give frontier reasoning seats such as Astra, Opus, Fable, Sol, or comparable
-  models time to research, reason, and synthesize on large tasks. Fast models
-  such as Luna, Hydrogen, or Haiku should receive narrower packets and may be
-  redirected sooner.
+- Give frontier reasoning seats such as Astra, Opus, Neon, Fable, Sol, or
+  comparable models time to research, reason, and synthesize on large tasks.
+  Fast models such as Luna, Hydrogen, or Haiku should receive narrower packets
+  and may be redirected sooner.
 - Treat a wait or poll timeout as observer cadence, not worker failure or a
   runtime deadline. Repeat polls without changing healthy seat state; use longer
   waits when the harness can still provide required user updates.
@@ -402,14 +393,13 @@ quota failures, and categorical outcomes retain the same protections.
   only after an explicit error, shutdown, route failure, or actual runtime
   limit. Never invent a shorter deadline from repeated poll expiry.
 
-Choose for capability and total retry cost. Among capable routes, favor the
-primary subscriptions and then independent quota headroom. A quota fallback must
-still fit the task: Luna or Haiku is suitable for a narrow mechanical packet,
-not a silent downgrade for an unresolved cross-cutting design. Rescope or let
-the parent continue if no capable route remains. Keep Terra explicit-only and
-GPT-OSS as a legacy validation fallback, not a preferred use of Google quota.
-Prefer a reviewer from another model family when available and useful; do not
-duplicate routine work merely to balance subscriptions or manufacture diversity.
+A quota fallback must still fit the task: Luna or Haiku is suitable for a narrow
+mechanical packet, not a silent downgrade for an unresolved cross-cutting
+design. Rescope or let the parent continue if no capable route remains. Keep
+Terra explicit-only and GPT-OSS as a legacy validation fallback, not a preferred
+use of Google quota. Prefer a reviewer from another model family when available
+and useful; do not duplicate routine work merely to balance subscriptions or
+manufacture diversity.
 
 Confirm agent type before dispatch and omit model overrides. Unknown type means
 use its semantic role or one bounded native worker. If the host returns

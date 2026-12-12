@@ -156,7 +156,9 @@ def validate_capabilities(value: Any) -> None:
                         "invalid or duplicate T3 model option"
                     )
                 option_ids.add(option["id"])
-                if option.get("type") == "select":
+                if "values" in option and not isinstance(option["values"], list):
+                    raise capability.CapabilityError("T3 option values must be a list")
+                if option.get("type") == "select" or "options" in option:
                     choices = option.get("options")
                     if not isinstance(choices, list) or any(
                         not isinstance(c, dict) or not isinstance(c.get("id"), str)
@@ -165,6 +167,12 @@ def validate_capabilities(value: Any) -> None:
                         raise capability.CapabilityError(
                             "T3 select option requires choice IDs"
                         )
+
+
+def option_values(option: dict[str, Any]) -> list[Any]:
+    if "values" in option:
+        return option["values"]
+    return [choice["id"] for choice in option.get("options", [])]
 
 
 def semantic_dispatch(
@@ -379,10 +387,7 @@ def select_t3(
                         ),
                         {},
                     )
-                    levels = option.get("values", []) or [
-                        choice["id"] for choice in option.get("options", [])
-                    ]
-                    if level not in levels:
+                    if level not in option_values(option):
                         continue
                     thinking[option["id"]] = level
                 effort = model["reasoning_effort"]
@@ -400,12 +405,13 @@ def select_t3(
                     (
                         option
                         for option in live_model.get("options") or []
-                        if option["id"] == effort_key and option.get("type") == "select"
+                        if option["id"] == effort_key
+                        and ("values" in option or option.get("type") == "select")
                     ),
                     None,
                 )
                 if effort is not None and supported is not None:
-                    if effort not in [choice["id"] for choice in supported["options"]]:
+                    if effort not in option_values(supported):
                         continue
                     options[effort_key] = effort
                 else:

@@ -41,8 +41,8 @@ class RouteModelTests(unittest.TestCase):
 
     def test_native_profiles_match_each_provider(self) -> None:
         expected = {
-            "codex": "gpt-6.2-sol",
-            "opencode": "openai/gpt-6.2-sol",
+            "codex": "gpt-6.3-astra",
+            "opencode": "openai/gpt-6.3-astra",
             "claude": "opus",
             "copilot": "claude-opus-4.6",
         }
@@ -56,15 +56,17 @@ class RouteModelTests(unittest.TestCase):
     def test_gateway_names_match_provider_projections(self) -> None:
         for provider in ("codex", "claude", "opencode"):
             result = resolver.resolve(self.request(provider=provider, gateway=True))
-            self.assertEqual(result["agent_type"], "gpt-6-2-sol")
+            self.assertEqual(result["agent_type"], "gemini-4-neon")
             self.assertEqual(
                 result["model"],
                 ("cliproxyapi/" if provider == "opencode" else "")
-                + "claude-gpt-6.2-sol",
+                + "claude-gemini-4-neon",
             )
-            self.assertEqual(
-                result["reasoning_effort"], "high" if provider == "codex" else None
+            self.assertIsNone(result["reasoning_effort"])
+            codex = resolver.resolve(
+                self.request(provider=provider, gateway=True, subscription="openai")
             )
+            self.assertEqual(codex["agent_type"], "gpt-6-2-sol")
 
     @unittest.skipUnless(shutil.which("nix"), "nix is not installed")
     def test_dispatch_matches_generated_codex_workers(self) -> None:
@@ -87,15 +89,6 @@ class RouteModelTests(unittest.TestCase):
                     self.assertEqual(
                         result["reasoning_effort"], worker.get("model_reasoning_effort")
                     )
-
-    def test_luna_owns_former_spark_tasks(self) -> None:
-        for task in (
-            "obvious lookup or mechanical one-file edit",
-            "focused validation",
-        ):
-            for gateway in (False, True):
-                result = resolver.resolve(self.request(task_type=task, gateway=gateway))
-                self.assertTrue(result["model"].endswith("gpt-6-luna"))
 
     def test_equal_preferences_use_canonical_order(self) -> None:
         request = self.request(task_type="plan or code review", gateway=True)
@@ -124,6 +117,8 @@ class RouteModelTests(unittest.TestCase):
     def test_google_subscription_selects_neon_never_carbon(self) -> None:
         registry, _ = self.capability.load_registry_context()
         neon_seats = {
+            "repository discovery",
+            "implementation",
             "difficult implementation",
             "ambiguous diagnosis",
             "plan or code review",
@@ -148,7 +143,12 @@ class RouteModelTests(unittest.TestCase):
             "plan or code review": ("opus-5-5", "read-only"),
             "bounded Sonnet trial": ("sonnet-5-5", "workspace write"),
             "multimodal analysis": ("gemini-4-neon", "read-only"),
-            "noisy validation": ("gpt-6-luna", "build artifacts only"),
+            "obvious lookup or mechanical one-file edit": (
+                "gpt-6-luna",
+                "read-only unless edit is explicit",
+            ),
+            "focused validation": ("haiku-5-5", "build artifacts only"),
+            "noisy validation": ("gemini-4-hydrogen", "build artifacts only"),
         }
         for task, (model, policy) in cases.items():
             with self.subTest(task=task):
@@ -185,7 +185,7 @@ class RouteModelTests(unittest.TestCase):
         claim = subprocess.run(
             result["claim_argv"], capture_output=True, text=True, check=True
         )
-        self.assertEqual(json.loads(claim.stdout)["model"], "gpt-6-2-sol")
+        self.assertEqual(json.loads(claim.stdout)["model"], "gemini-4-neon")
         blocked = resolver.resolve(request)
         self.assertEqual(blocked["status"], "blocked")
         self.assertEqual(blocked["reason"], "claim-conflict")
@@ -211,7 +211,7 @@ class RouteModelTests(unittest.TestCase):
             self.state, "task-001", claim["claimId"], "quota-exhausted"
         )
         result = resolver.resolve(request)
-        self.assertEqual(result["model_id"], "opus-5-5")
+        self.assertEqual(result["model_id"], "gemini-4-neon")
         blocked = resolver.resolve(request | {"subscription": "openai"})
         self.assertEqual(blocked["status"], "blocked")
 
@@ -225,7 +225,7 @@ class RouteModelTests(unittest.TestCase):
         )
         result = resolver.resolve(request)
         self.assertEqual(result["agent_type"], "implementer")
-        self.assertEqual(result["model"], "gpt-6.2-sol")
+        self.assertEqual(result["model"], "gpt-6.3-astra")
         self.assertEqual(result["selection_basis"], "semantic-fallback")
         self.assertNotIn("claim_argv", result)
 
@@ -256,7 +256,7 @@ class RouteModelTests(unittest.TestCase):
             check=True,
         )
         self.assertEqual(process.stderr, "")
-        self.assertEqual(json.loads(process.stdout)["model"], "gpt-6.2-sol")
+        self.assertEqual(json.loads(process.stdout)["model"], "gpt-6.3-astra")
         self.assertLess(len(process.stdout), 1024)
 
     def test_skill_entry_point_is_script_only(self) -> None:
