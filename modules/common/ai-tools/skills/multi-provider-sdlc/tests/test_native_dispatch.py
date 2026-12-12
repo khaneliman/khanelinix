@@ -111,6 +111,19 @@ class NativeDispatchTests(unittest.TestCase):
                     )
                     self.assertEqual(result["target"]["model"], model)
 
+    def test_difficult_implementation_stops_before_lightweight_fallbacks(self) -> None:
+        catalog = {
+            "providers": [
+                provider("openai", "codex", ["gpt-6-luna"]),
+                provider("anthropic", "claudeAgent", ["claude-haiku-5-5"]),
+                provider("google", "antigravity", ["gemini-4-hydrogen-xhigh"]),
+            ]
+        }
+        request = self.t3_request(capabilities=catalog)
+        self.assertEqual(resolver.resolve(request)["status"], "ready")
+        result = resolver.resolve(request | {"task_type": "difficult implementation"})
+        self.assertEqual(result["next_action"], "do_not_dispatch")
+
     def test_google_native_route_and_parent_are_supported(self) -> None:
         result = resolver.resolve(
             self.t3_request(provider="antigravity", task_type="multimodal analysis")

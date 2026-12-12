@@ -494,14 +494,7 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertEqual(claim["planRevision"], 0)
         self.assertEqual(
             claim["plannedCandidates"],
-            [
-                "opus-5-5",
-                "gemini-4-neon",
-                "gpt-6-2-sol",
-                "gpt-6-luna",
-                "haiku-5-5",
-                "gemini-4-hydrogen",
-            ],
+            ["opus-5-5", "gemini-4-neon", "gpt-6-2-sol"],
         )
         self.assertIsNone(claim["candidateOverride"])
         self.assertEqual(
@@ -529,14 +522,7 @@ class RouteCapabilityTests(unittest.TestCase):
         self.assertEqual(stored_claim["plan_revision"], 0)
         self.assertEqual(
             stored_claim["planned_candidates"],
-            [
-                "opus-5-5",
-                "gemini-4-neon",
-                "gpt-6-2-sol",
-                "gpt-6-luna",
-                "haiku-5-5",
-                "gemini-4-hydrogen",
-            ],
+            claim["plannedCandidates"],
         )
         self.assertIsNone(stored_claim["candidate_override"])
 
@@ -617,14 +603,7 @@ class RouteCapabilityTests(unittest.TestCase):
         )
         self.assertEqual(
             claim["plannedCandidates"],
-            [
-                "opus-5-5",
-                "gemini-4-neon",
-                "gpt-6-2-sol",
-                "gpt-6-luna",
-                "haiku-5-5",
-                "gemini-4-hydrogen",
-            ],
+            stored_claim["planned_candidates"],
         )
         self.assertEqual(stored_claim["candidate_override"], claim["candidateOverride"])
 
@@ -1137,17 +1116,13 @@ class RouteCapabilityTests(unittest.TestCase):
         self.claim("opus-5-5")
         state = self.load_state()
         claim = next(iter(state["claims"].values()))
-        claim["planned_candidates"] = ["gpt-6-luna"]
+        claim["planned_candidates"] = ["gemini-4-neon"]
         self.state.write_text(json.dumps(state), encoding="utf-8")
 
         with self.assertRaisesRegex(capability.CapabilityError, "not a planned"):
             capability.plan_route(self.state, self.task_id, "implementation")
 
-        claim["planned_candidates"] = [
-            "opus-5-5",
-            "gpt-6-luna",
-            "gemini-4-hydrogen",
-        ]
+        claim["planned_candidates"] = ["opus-5-5"]
         claim["candidate_override"] = {
             "marker": "non-candidate",
             "reason": [],

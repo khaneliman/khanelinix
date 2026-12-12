@@ -468,12 +468,7 @@
 		{
 			"need": "bounded reproduction",
 			"preferred": ["gpt-6-luna"],
-			"fallbacks": [
-				"haiku-5-5",
-				"gpt-6-2-sol",
-				"opus-5-5",
-				"gemini-4-hydrogen"
-			],
+			"fallbacks": ["haiku-5-5", "gemini-4-hydrogen", "opus-5-5"],
 			"semantic_role": "probe-runner",
 			"write_policy": "build artifacts only"
 		},
@@ -508,14 +503,7 @@
 		{
 			"need": "difficult implementation",
 			"preferred": ["opus-5-5"],
-			"fallbacks": [
-				"gpt-6-3-astra",
-				"gemini-4-neon",
-				"gpt-6-2-sol",
-				"gpt-6-luna",
-				"haiku-5-5",
-				"gemini-4-hydrogen"
-			],
+			"fallbacks": ["gpt-6-3-astra", "gemini-4-neon", "gpt-6-2-sol"],
 			"semantic_role": "implementer",
 			"write_policy": "workspace write"
 		},

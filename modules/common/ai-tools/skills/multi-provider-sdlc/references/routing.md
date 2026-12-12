@@ -65,7 +65,9 @@ reviewer.
 
 T3 and native Codex can run Astra as an implementer. The named Astra gateway
 worker is read-only, so gateway writes skip it. Routine gateway implementation
-starts with Neon, or Sol when constrained to OpenAI.
+starts with Neon, or Sol when constrained to OpenAI. If no eligible model
+remains for difficult implementation, return to the parent. Only delegate
+smaller, independently specified tasks to Luna, Haiku or Hydrogen.
 
 Check the dispatching client's model catalog and supported effort, not another
 client's success or a package pin. If support is uncertain, run a bounded
@@ -95,20 +97,20 @@ support it. Every subscription requires a live route and current authentication.
 
 <!-- BEGIN GENERATED ROUTES -->
 
-| Need                                       | Preferred                                    | Fallback                                                                                        | Semantic role  | Write policy                      |
-| ------------------------------------------ | -------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------- | --------------------------------- |
-| obvious lookup or mechanical one-file edit | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                                                | `mechanic`     | read-only unless edit is explicit |
-| repository discovery                       | `gemini-4-neon`                              | `gpt-6-3-astra`, `opus-5-5`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`                     | `explorer`     | read-only                         |
-| bounded reproduction                       | `gpt-6-luna`                                 | `haiku-5-5`, `gpt-6-2-sol`, `opus-5-5`, `gemini-4-hydrogen`                                     | `probe-runner` | build artifacts only              |
-| focused validation                         | `haiku-5-5`                                  | `gpt-6-luna`, `gemini-4-hydrogen`                                                               | `checker`      | build artifacts only              |
-| noisy validation                           | `gemini-4-hydrogen`                          | `gpt-6-luna`, `haiku-5-5`                                                                       | `test-runner`  | build artifacts only              |
-| implementation                             | `gpt-6-3-astra`                              | `gemini-4-neon`, `opus-5-5`, `gpt-6-2-sol`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`      | `implementer`  | workspace write                   |
-| difficult implementation                   | `opus-5-5`                                   | `gpt-6-3-astra`, `gemini-4-neon`, `gpt-6-2-sol`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen` | `implementer`  | workspace write                   |
-| ambiguous diagnosis                        | `gpt-6-3-astra`                              | `opus-5-5`, `gemini-4-neon`, `gpt-6-2-sol`                                                      | `debugger`     | read-only                         |
-| plan or code review                        | `opus-5-5`, `gpt-6-3-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                                                   | `reviewer`     | read-only                         |
-| routine code review                        | `gpt-6-3-astra`                              | `gemini-4-neon`, `opus-5-5`, `gpt-6-2-sol`                                                      | `reviewer`     | read-only                         |
-| bounded Sonnet trial                       | `sonnet-5-5`                                 | `gpt-6-2-sol`, `opus-5-5`                                                                       | `implementer`  | workspace write                   |
-| multimodal analysis                        | `gemini-4-neon`                              | `gpt-6-3-astra`, `opus-5-5`, `gemini-4-hydrogen`                                                | `explorer`     | read-only                         |
+| Need                                       | Preferred                                    | Fallback                                                                                   | Semantic role  | Write policy                      |
+| ------------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------- | --------------------------------- |
+| obvious lookup or mechanical one-file edit | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`                                                           | `mechanic`     | read-only unless edit is explicit |
+| repository discovery                       | `gemini-4-neon`                              | `gpt-6-3-astra`, `opus-5-5`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen`                | `explorer`     | read-only                         |
+| bounded reproduction                       | `gpt-6-luna`                                 | `haiku-5-5`, `gemini-4-hydrogen`, `opus-5-5`                                               | `probe-runner` | build artifacts only              |
+| focused validation                         | `haiku-5-5`                                  | `gpt-6-luna`, `gemini-4-hydrogen`                                                          | `checker`      | build artifacts only              |
+| noisy validation                           | `gemini-4-hydrogen`                          | `gpt-6-luna`, `haiku-5-5`                                                                  | `test-runner`  | build artifacts only              |
+| implementation                             | `gpt-6-3-astra`                              | `gemini-4-neon`, `opus-5-5`, `gpt-6-2-sol`, `gpt-6-luna`, `haiku-5-5`, `gemini-4-hydrogen` | `implementer`  | workspace write                   |
+| difficult implementation                   | `opus-5-5`                                   | `gpt-6-3-astra`, `gemini-4-neon`, `gpt-6-2-sol`                                            | `implementer`  | workspace write                   |
+| ambiguous diagnosis                        | `gpt-6-3-astra`                              | `opus-5-5`, `gemini-4-neon`, `gpt-6-2-sol`                                                 | `debugger`     | read-only                         |
+| plan or code review                        | `opus-5-5`, `gpt-6-3-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                                              | `reviewer`     | read-only                         |
+| routine code review                        | `gpt-6-3-astra`                              | `gemini-4-neon`, `opus-5-5`, `gpt-6-2-sol`                                                 | `reviewer`     | read-only                         |
+| bounded Sonnet trial                       | `sonnet-5-5`                                 | `gpt-6-2-sol`, `opus-5-5`                                                                  | `implementer`  | workspace write                   |
+| multimodal analysis                        | `gemini-4-neon`                              | `gpt-6-3-astra`, `opus-5-5`, `gemini-4-hydrogen`                                           | `explorer`     | read-only                         |
 
 For explicit three-provider deliberation, use Anthropic `opus-5-5`, Google
 `gemini-4-neon` with `gemini-4-hydrogen` fallback, and OpenAI `gpt-6-3-astra`.
