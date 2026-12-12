@@ -61,6 +61,11 @@ creation_rules:
       - age:
           - *admin_khaneliman
           - *user_khanelinix_khaneliman
+  - path_regex: ^secrets/khaneliman/unifi\.yaml$
+    key_groups:
+      - age:
+          - *user_khanelinix_khaneliman
+          - *user_khanelimac_khaneliman
   - path_regex: secrets/khaneliman/[^/]+\.(yaml|json|env|ini)$
     key_groups:
       - age:

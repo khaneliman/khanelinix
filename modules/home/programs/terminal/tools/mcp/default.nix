@@ -45,6 +45,18 @@ in
     sequentialThinking.enable = mkBoolOpt true "Whether to register the sequential-thinking MCP server.";
     tavily.enable = mkBoolOpt true "Whether to register the Tavily MCP server.";
 
+    unifi = {
+      enable = lib.mkEnableOption "read-only UniFi Network tools with a SOPS-managed API key";
+      host = lib.mkOption {
+        type = lib.types.nonEmptyStr;
+        description = "Local UniFi Network console address without scheme or port.";
+      };
+      certificateFingerprint = lib.mkOption {
+        type = lib.types.strMatching "[0-9a-fA-F]{64}";
+        description = "SHA-256 fingerprint of the console's HTTPS certificate, as 64 hex digits.";
+      };
+    };
+
     blender = {
       enable = lib.mkEnableOption "Blender MCP server and add-on";
       host = lib.mkOption {
@@ -120,6 +132,15 @@ in
           command = getExe pkgs.firefox-devtools-mcp;
           # Attach only when Firefox was explicitly started with --marionette.
           args = [ "--connect-existing" ];
+        };
+
+        unifi-network = mkIf (cfg.unifi.enable && config.sops.secrets ? UNIFI_NETWORK_API_KEY) {
+          command = getExe pkgs.khanelinix.unifi-network-mcp;
+          args = [
+            cfg.unifi.host
+            cfg.unifi.certificateFingerprint
+            config.sops.secrets.UNIFI_NETWORK_API_KEY.path
+          ];
         };
 
         code-review-graph = mkIf cfg.codeReviewGraph.enable {

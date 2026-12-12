@@ -11,9 +11,16 @@ let
   };
   boolOption = lib.mkOption { type = lib.types.bool; };
   credentials =
-    bits:
+    {
+      bits,
+      mcp ? false,
+      unifi ? false,
+      keyFile ? ./module-regressions.nix,
+    }:
     (lib.evalModules {
-      specialArgs = { inherit lib; };
+      specialArgs.lib = lib // {
+        getFile = path: if path == "secrets/khaneliman/unifi.yaml" then keyFile else lib.getFile path;
+      };
       modules = [
         (root + "/homes/credentials.nix")
         {
@@ -50,6 +57,10 @@ let
                 terminal = {
                   editors.neovim.enable = builtins.elemAt bits 1;
                   tools = {
+                    mcp = {
+                      enable = mcp;
+                      unifi.enable = unifi;
+                    };
                     git.enable = true;
                     atuin = {
                       enable = true;
@@ -396,7 +407,7 @@ in
     map
       (
         bits:
-        assert credentials bits == expectedCredentials bits;
+        assert credentials { inherit bits; } == expectedCredentials bits;
         true
       )
       (
@@ -412,6 +423,21 @@ in
           ]
         ) 64
       );
+  unifi =
+    let
+      check =
+        sops: mcp: unifi: keyFile:
+        (credentials {
+          inherit mcp unifi keyFile;
+          bits = lib.replicate 6 sops;
+        }).UNIFI_NETWORK_API_KEY.sopsFile or null;
+    in
+    assert check true true true ./module-regressions.nix == ./module-regressions.nix;
+    assert check false true true ./module-regressions.nix == null;
+    assert check true false true ./module-regressions.nix == null;
+    assert check true true false ./module-regressions.nix == null;
+    assert check true true true (root + "/missing-unifi-fixture") == null;
+    true;
   suite = lib.concatMap (
     capability:
     map

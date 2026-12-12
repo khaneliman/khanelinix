@@ -1,5 +1,18 @@
-{ config, lib, ... }: {
+{ config, lib, ... }:
+let
+  mcp = config.khanelinix.programs.terminal.tools.mcp;
+  unifiFile = lib.getFile "secrets/khaneliman/unifi.yaml";
+in
+{
   imports = [
+    {
+      sops.secrets.UNIFI_NETWORK_API_KEY = lib.mkIf (
+        (config.khanelinix.services.sops.enable or false)
+        && mcp.enable
+        && mcp.unifi.enable
+        && builtins.pathExists unifiFile
+      ) { sopsFile = unifiFile; };
+    }
     {
       sops.secrets =
         lib.mkIf
