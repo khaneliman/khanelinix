@@ -46,6 +46,11 @@ MSA denotes the Mini-SWE-agent harness reported by Vals AI.
 - Effort-curve tradeoff: GPT-6.3 Astra drops sharply at `low` (43) but ties
   GPT-6.2 Sol's `max` peak (57 at ~$1.01/task) already at `medium`, and pulls
   7-13 points ahead on Terminal-Bench 4.1 once raised to `high` through `max`.
+- Launch reviews: CodeRabbit measured review precision of 31.5% (up from 12.2%
+  for GPT-6.2 Astra) with 65.2%-72.5% recall; a four-task Codex trial by Flavio
+  Copes passed all hidden tests on about half of GPT-6.2 Astra's reasoning
+  tokens. Artificial Analysis places Codex with GPT-6.3 Astra fifth on its
+  Coding Agent Index (55), behind Gemini 4 Neon and Claude Fable 5.2 harnesses.
 - Regressions to watch: Artificial Analysis reports GPT-6.3 Astra's
   AA-Omniscience hallucination rate rising 5 points to 64% (fewer abstentions),
   and higher persistence can push past prompt boundaries in loosely scoped
@@ -58,13 +63,18 @@ GPT-6.3 Astra replaces GPT-6.2 Astra on every active Astra seat: Codex default,
 Hermes default, T3 Code favorites, OpenCode, and Pi deep alias. Older Astra
 entries remain published for explicit requests and session history.
 
-GPT-6.2 Sol keeps `implementation`, `difficult implementation`,
-`ambiguous
-diagnosis`, and `routine code review` until a local trial measures
-subscription quota burn and rework against GPT-6.3 Astra at `medium` and `high`.
-Sol stays 4x cheaper per token, defaults to a 500K Codex context window, avoids
-Astra's `low`-effort drop, and carries lower over-persistence risk on routine
-edits. Consider trialing GPT-6.3 Astra at `high` on `difficult implementation`
-or bumping interactive Astra defaults from `low` to `medium` if `low` feels weak
-in practice. Return any seat to GPT-6.2 Astra if 6.3 shows worse review
-precision or boundary drift.
+Prefer GPT-6.3 Astra for `ambiguous diagnosis` and `routine code review`. Use
+`medium` for Astra gateway reasoning and native Codex diagnosis; retain `high`
+for native Codex review. Keep Sol for write-capable implementation and as the
+first fallback when only the Astra route is unavailable.
+
+The allowance comparison is against **6.2 Astra**, not **6.2 Sol**. Neither API
+prices nor benchmark scores establish Pro quota per completed task. Compare
+matched tasks at standard speed, including retries, review precision, scope
+drift, and observed allowance use. Revert a route if quality or cost worsens.
+
+Client support is independent: Hermes passed a high-effort text probe and a
+medium-effort image probe, while Codex CLI 0.175.0 omitted the model from
+`codex debug models` and rejected a read-only high-effort request. Recheck the
+installed client after activation; the repository pin alone proves nothing about
+the running binary.

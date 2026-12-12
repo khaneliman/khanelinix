@@ -70,8 +70,8 @@
 			"upstream_model": "gpt-6.3-astra",
 			"gateway_alias": "claude-gpt-6.3-astra",
 			"display_name": "OpenAI · GPT 6.3 Astra",
-			"description": "OpenAI GPT 6.3 Astra gateway worker for difficult read-only review, orchestration, and high-confidence reasoning.",
-			"reasoning_effort": "low",
+			"description": "OpenAI GPT 6.3 Astra gateway worker for read-only diagnosis, review, and orchestration.",
+			"reasoning_effort": "medium",
 			"write": false,
 			"workspace_write": false,
 			"publish_alias": true
@@ -395,12 +395,12 @@
 			"native": {
 				"claude": "sonnet",
 				"copilot": "claude-sonnet-4.6",
-				"opencode": "openai/gpt-6.2-sol",
-				"codex": "gpt-6.2-sol"
+				"opencode": "openai/gpt-6.3-astra",
+				"codex": "gpt-6.3-astra"
 			},
 			"gateway": {
-				"claude": "gpt-6-2-sol",
-				"opencode": "gpt-6-2-sol"
+				"claude": "gpt-6-3-astra",
+				"opencode": "gpt-6-3-astra"
 			},
 			"reasoning_effort": { "codex": "medium" }
 		},
@@ -506,8 +506,8 @@
 		},
 		{
 			"need": "ambiguous diagnosis",
-			"preferred": ["gpt-6-2-sol"],
-			"fallbacks": ["opus-5-5", "gemini-4-neon"],
+			"preferred": ["gpt-6-3-astra"],
+			"fallbacks": ["gpt-6-2-sol", "opus-5-5", "gemini-4-neon"],
 			"semantic_role": "debugger",
 			"write_policy": "read-only"
 		},
@@ -520,8 +520,8 @@
 		},
 		{
 			"need": "routine code review",
-			"preferred": ["gpt-6-2-sol"],
-			"fallbacks": ["opus-5-5", "gemini-4-neon"],
+			"preferred": ["gpt-6-3-astra"],
+			"fallbacks": ["gpt-6-2-sol", "opus-5-5", "gemini-4-neon"],
 			"semantic_role": "reviewer",
 			"write_policy": "read-only"
 		},

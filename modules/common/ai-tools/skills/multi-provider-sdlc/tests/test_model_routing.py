@@ -109,8 +109,18 @@ class ModelRoutingTests(unittest.TestCase):
                 "gemini-4-neon",
                 "gemini-4-hydrogen",
             ],
-            ("ambiguous diagnosis", "fallbacks"): ["opus-5-5", "gemini-4-neon"],
-            ("routine code review", "fallbacks"): ["opus-5-5", "gemini-4-neon"],
+            ("ambiguous diagnosis", "preferred"): ["gpt-6-3-astra"],
+            ("ambiguous diagnosis", "fallbacks"): [
+                "gpt-6-2-sol",
+                "opus-5-5",
+                "gemini-4-neon",
+            ],
+            ("routine code review", "preferred"): ["gpt-6-3-astra"],
+            ("routine code review", "fallbacks"): [
+                "gpt-6-2-sol",
+                "opus-5-5",
+                "gemini-4-neon",
+            ],
             ("multimodal analysis", "preferred"): ["gemini-4-neon"],
             ("multimodal analysis", "fallbacks"): [
                 "gemini-4-hydrogen",
@@ -166,10 +176,10 @@ class ModelRoutingTests(unittest.TestCase):
                 self.assertTrue(self.registry["models"][model]["publish_alias"])
                 self.assertIn(model, self.registry["cliproxy_alias_order"])
 
-    def test_astra_gateway_default_effort_is_low(self) -> None:
+    def test_astra_gateway_effort_tracks_generation(self) -> None:
         self.assertEqual(
             self.registry["models"]["gpt-6-3-astra"]["reasoning_effort"],
-            "low",
+            "medium",
         )
         self.assertEqual(
             self.registry["models"]["gpt-6-2-astra"]["reasoning_effort"],

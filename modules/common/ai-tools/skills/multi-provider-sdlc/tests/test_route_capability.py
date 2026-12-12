@@ -362,13 +362,24 @@ class RouteCapabilityTests(unittest.TestCase):
         with self.assertRaisesRegex(capability.CapabilityError, "unsupported.*schema"):
             capability.initialize(self.state, self.task_id)
 
-    def test_sol_is_selected_for_general_reasoning_work(self) -> None:
+    def test_read_only_reasoning_prefers_astra_but_writes_keep_sol(self) -> None:
         self.initialize()
-        for need in ("implementation", "ambiguous diagnosis"):
+        for need, model in (
+            ("implementation", "gpt-6-2-sol"),
+            ("ambiguous diagnosis", "gpt-6-3-astra"),
+            ("routine code review", "gpt-6-3-astra"),
+        ):
             with self.subTest(need=need):
                 plan = capability.plan_route(self.state, self.task_id, need)
-                self.assertEqual(plan["selected"], "gpt-6-2-sol")
+                self.assertEqual(plan["selected"], model)
                 self.assertFalse(plan["selectionRequired"])
+
+    def test_astra_route_failure_keeps_sol_available(self) -> None:
+        self.initialize()
+        self.complete("gpt-6-3-astra", "route-unavailable")
+        for need in ("ambiguous diagnosis", "routine code review"):
+            plan = capability.plan_route(self.state, self.task_id, need)
+            self.assertEqual(plan["selected"], "gpt-6-2-sol")
 
     def test_luna_stays_first_for_cheap_read_work(self) -> None:
         self.initialize()

@@ -111,7 +111,7 @@ class RouteModelTests(unittest.TestCase):
             )
         )
         self.assertEqual(result["model_id"], "gpt-6-3-astra")
-        self.assertEqual(result["reasoning_effort"], "low")
+        self.assertEqual(result["reasoning_effort"], "medium")
         google_review = resolver.resolve(
             self.request(
                 task_type="plan or code review", gateway=True, subscription="google"
@@ -143,7 +143,8 @@ class RouteModelTests(unittest.TestCase):
 
     def test_task_specific_routes_preserve_review_authority(self) -> None:
         cases = {
-            "routine code review": ("gpt-6-2-sol", "read-only"),
+            "ambiguous diagnosis": ("gpt-6-3-astra", "read-only"),
+            "routine code review": ("gpt-6-3-astra", "read-only"),
             "plan or code review": ("opus-5-5", "read-only"),
             "bounded Sonnet trial": ("sonnet-5-5", "workspace write"),
             "multimodal analysis": ("gemini-4-neon", "read-only"),
