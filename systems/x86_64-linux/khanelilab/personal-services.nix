@@ -54,10 +54,6 @@ in
             WORKGROUP = "WORKGROUP";
             SHARE_NAME = "TimeMachine";
           };
-          extraOptions = [
-            "--ip=192.168.4.2"
-            "--network=br0"
-          ];
         };
         wakapi = {
           environment = {
@@ -88,7 +84,7 @@ in
         databasePasswordFile = "/run/secrets/photoprism/database-password";
         settings.PHOTOPRISM_SITE_URL = "http://austinserver.local:2342/";
       };
-      virtualisation.oci-containers.containers.qbittorrentvpn.environment.LAN_NETWORK = "192.168.4.0/22";
+      virtualisation.oci-containers.containers.qbittorrentvpn.environment.LAN_NETWORK = "192.168.1.0/24";
     })
     (lib.mkIf config.khanelinix.suites.observability.enable {
       services.grafana.settings.security.secret_key = "$__file{/run/secrets/grafana/secret-key}";

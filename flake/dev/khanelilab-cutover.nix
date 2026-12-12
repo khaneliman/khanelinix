@@ -25,6 +25,7 @@ pkgs.testers.runNixOSTest {
       networking = {
         useDHCP = false;
         bridges.br0.interfaces = [ ];
+        interfaces.br0.macAddress = host.networking.interfaces.br0.macAddress;
       };
       virtualisation = {
         vlans = [ ];
@@ -130,6 +131,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     from datetime import timedelta
+    import json
 
     lab.wait_for_unit("multi-user.target")
     lab.fail("ip route show default | grep .")
@@ -177,8 +179,14 @@ pkgs.testers.runNixOSTest {
         lab.succeed("exportfs -s | grep '^/mnt/user/appdata[[:space:]]'")
 
     with subtest("Network setup is repeatable and a mismatch blocks dependents"):
+        assert lab.succeed("cat /sys/class/net/br0/address").strip() == "${
+          host.systemd.network.links."10-lab-lan".matchConfig.PermanentMACAddress
+        }"
         lab.fail("ip link show khaneproxy")
         lab.succeed("systemctl start nginx.service")
+        ipam = json.loads(lab.succeed("docker network inspect br0"))[0]["IPAM"]["Config"][0]
+        assert ipam["Subnet"] == "${host.virtualisation.oci-containers.containers.qbittorrentvpn.environment.LAN_NETWORK}"
+        assert ipam["AuxiliaryAddresses"]["server"] == "${host.khanelinix.system.networking.hostAddress}"
         lab.wait_for_open_port(80, addr="172.18.0.1", timeout=timedelta(seconds=20))
         lab.succeed("curl -fsS -H 'Host: github-triage' http://172.18.0.1/rehearsal | grep -Fx report")
         lab.succeed("systemctl start docker-immich.service")

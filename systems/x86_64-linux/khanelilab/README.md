@@ -178,12 +178,16 @@ not replace it.
 
 ## Network and share checks
 
-- The target assumes the same physical server and `192.168.4.42/22`, gateway
-  `192.168.4.1`. Do not run source and target simultaneously with that address.
-- The physical wired NIC is matched by permanent MAC and named `lan0`, then
-  attached to `bond0` and `br0`. Revalidate that match if the hardware changes.
-- TimeMachine retains `192.168.4.2` on the IPvlan network. Retain its LAN
-  reservation and check discovery from a Mac.
+- On the same physical server, the target statically takes over the UniFi
+  reservation `192.168.1.10/24`, gateway `192.168.1.1`. Stop the source first.
+  Only the main LAN (`192.168.1.0/24`) is trusted on `br0`. Tailscale SSH stays
+  enabled without advertising subnet or exit routes.
+- The wired NIC is matched by permanent MAC and named `lan0`, then attached to
+  `bond0`. The bridge `br0` uses that MAC too. Check both against the UniFi
+  reservation before takeover and after any hardware change.
+- Time Machine uses Docker IPvlan L2 on `br0` with a static `192.168.1.2`. It
+  shares the server MAC, so keep it outside the UniFi DHCP pool (`192.168.1.50`
+  to `192.168.1.254`) without a second reservation. Check discovery from a Mac.
 - Private SMB shares are `appdata`, `data`, `isos`, `dropbox`, `google` and
   `onedrive`. The `google` share points to the actual `googledrive` mount.
 - NFS exports the three local shares and four cloud mounts to `100.64.0.0/10`.

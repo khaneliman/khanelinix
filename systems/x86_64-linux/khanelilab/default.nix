@@ -47,8 +47,6 @@ in
       openssh = enabled;
       tailscale = {
         enable = true;
-        advertiseExitNode = true;
-        advertiseRoutes = [ "192.168.4.0/22" ];
         ssh.enable = true;
       };
       hermes-agent = {
@@ -178,6 +176,12 @@ in
         };
       };
     };
+  };
+
+  services.tailscale = {
+    useRoutingFeatures = lib.mkForce "none";
+    # Omitting the flag would keep any subnet routes saved in tailscaled state.
+    extraSetFlags = [ "--advertise-routes=" ];
   };
 
   system.stateVersion = "26.05";

@@ -114,10 +114,7 @@ in
         extraOptions = map (name: "--add-host=${name}:172.18.0.1") nativeNames;
       }) endpoints)
       {
-        timemachine = {
-          networks = [ "name=br0,ip=192.168.4.2" ];
-          extraOptions = lib.mkForce [ ];
-        };
+        timemachine.networks = [ "name=br0,ip=192.168.1.2" ];
         immich.environment = {
           DB_HOSTNAME = lib.mkForce "PostgreSQL_Immich";
           DB_PORT = lib.mkForce "5432";
@@ -208,8 +205,8 @@ in
           ensure_network khaneproxy bridge 172.18.0.0/16 172.18.0.1 \
             -o com.docker.network.bridge.name=khaneproxy
           docker network inspect khaneproxy | jq -e '.[0].Options["com.docker.network.bridge.name"] == "khaneproxy"' >/dev/null
-          ensure_network br0 ipvlan 192.168.4.0/22 192.168.4.1 \
-            -o parent=br0 -o ipvlan_mode=l2 --aux-address=server=192.168.4.42
+          ensure_network br0 ipvlan 192.168.1.0/24 ${config.networking.defaultGateway.address} \
+            -o parent=br0 -o ipvlan_mode=l2 --aux-address=server=${config.khanelinix.system.networking.hostAddress}
           docker network inspect br0 | jq -e '.[0].Options.parent == "br0" and .[0].Options.ipvlan_mode == "l2"' >/dev/null
         '';
       };

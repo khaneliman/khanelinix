@@ -1,10 +1,11 @@
 { config, lib, ... }:
 let
   hostAddress = config.khanelinix.system.networking.hostAddress;
+  lanMac = "d8:bb:c1:1c:35:18";
 in
 {
   khanelinix.system.networking = {
-    hostAddress = "192.168.4.42";
+    hostAddress = "192.168.1.10";
 
     hosts = {
       "127.0.0.1" = [
@@ -28,7 +29,7 @@ in
 
   networking = {
     defaultGateway = {
-      address = "192.168.4.1";
+      address = "192.168.1.1";
       interface = "br0";
     };
 
@@ -45,10 +46,12 @@ in
 
     bridges.br0.interfaces = [ "bond0" ];
 
+    # Keep UniFi's existing client identity instead of generating a bridge MAC.
+    interfaces.br0.macAddress = lanMac;
     interfaces.br0.ipv4.addresses = [
       {
         address = hostAddress;
-        prefixLength = 22;
+        prefixLength = 24;
       }
     ];
 
@@ -58,13 +61,14 @@ in
         443
       ];
       checkReversePath = lib.mkForce "loose";
-      trustedInterfaces = [ "br0" ];
+      # Routed traffic from other networks also arrives on br0.
+      extraCommands = "iptables -A nixos-fw -i br0 -s 192.168.1.0/24 -j nixos-fw-accept";
     };
   };
 
   systemd.network = {
     links."10-lab-lan" = {
-      matchConfig.PermanentMACAddress = "d8:bb:c1:1c:35:18";
+      matchConfig.PermanentMACAddress = lanMac;
       linkConfig.Name = "lan0";
     };
 
