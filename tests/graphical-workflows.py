@@ -445,6 +445,142 @@ class Workflows(unittest.TestCase):
             check=True,
         )
 
+    def test_waybar_tailscale_helper(self):
+        spec = importlib.util.spec_from_file_location(
+            "waybar_tailscale_helper",
+            root
+            / "modules/home/programs/graphical/bars/waybar/modules/tailscale-helper.py",
+        )
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+
+        running_payload = {
+            "BackendState": "Running",
+            "CurrentTailnet": {"Name": "khaneliman & <tailnet>"},
+            "Self": {
+                "DNSName": "khanelinix.taild8431e.ts.net.",
+                "TailscaleIPs": ["fd7a:115c::1", "100.91.175.48"],
+                "Online": True,
+            },
+            "ExitNodeStatus": {"ID": "exit1", "Online": True},
+            "Peer": {
+                "k1": {
+                    "ID": "exit1",
+                    "HostName": "exit-box",
+                    "DNSName": "exit-box.taild8431e.ts.net.",
+                    "TailscaleIPs": ["100.91.1.2"],
+                    "Online": True,
+                },
+                "k2": {
+                    "ID": "p2",
+                    "HostName": "offline-box",
+                    "DNSName": "offline-box.taild8431e.ts.net.",
+                    "TailscaleIPs": ["100.91.1.3"],
+                    "Online": False,
+                },
+            },
+            "Health": [],
+        }
+        connected = helper.build_payload(running_payload, None)
+        self.assertEqual(connected["text"], helper.ICON_CONNECTED)
+        self.assertEqual(connected["class"], "connected")
+        self.assertIn("Connected", connected["tooltip"])
+        self.assertIn("100.91.175.48", connected["tooltip"])
+        self.assertIn("khanelinix.taild8431e.ts.net", connected["tooltip"])
+        self.assertNotIn("khanelinix.taild8431e.ts.net.", connected["tooltip"])
+        self.assertIn("khaneliman &amp; &lt;tailnet&gt;", connected["tooltip"])
+        self.assertIn("Exit Node:", connected["tooltip"])
+        self.assertIn("exit-box", connected["tooltip"])
+        self.assertIn("1/2 online", connected["tooltip"])
+
+        offline_payload = {
+            "BackendState": "Running",
+            "Self": {"Online": False},
+            "Health": ["relay <ord> unreachable"],
+        }
+        offline = helper.build_payload(offline_payload, None)
+        self.assertEqual(offline["text"], helper.ICON_WARNING)
+        self.assertEqual(offline["class"], "warning")
+        self.assertIn("Offline", offline["tooltip"])
+        self.assertIn("relay &lt;ord&gt; unreachable", offline["tooltip"])
+
+        stopped_payload = {
+            "BackendState": "Stopped",
+            "Self": {"Online": False},
+            "Health": ["Tailscale is stopped."],
+        }
+        stopped = helper.build_payload(stopped_payload, None)
+        self.assertEqual(stopped["text"], helper.ICON_DISCONNECTED)
+        self.assertEqual(stopped["class"], "disconnected")
+        self.assertIn("Stopped", stopped["tooltip"])
+        self.assertNotIn("Tailscale is stopped.", stopped["tooltip"])
+
+        needs_login = helper.build_payload(
+            {"BackendState": "NeedsLogin", "Self": {"Online": False}}, None
+        )
+        self.assertEqual(needs_login["text"], helper.ICON_WARNING)
+        self.assertEqual(needs_login["class"], "warning")
+        self.assertIn("Needs Login", needs_login["tooltip"])
+
+        unavailable = helper.build_payload(None, "tailscale CLI not found")
+        self.assertEqual(unavailable["text"], helper.ICON_DISCONNECTED)
+        self.assertEqual(unavailable["class"], "disconnected")
+        self.assertIn("Unavailable", unavailable["tooltip"])
+        self.assertIn("tailscale CLI not found", unavailable["tooltip"])
+
+        # Toggle down when running and fall back from .waybar-wrapped to waybar.
+        calls = []
+
+        def fake_run(argv, **kwargs):
+            calls.append((argv, kwargs))
+            if argv[:3] == ["tailscale", "status", "--json"]:
+                return subprocess.CompletedProcess(
+                    argv, 0, stdout=json.dumps(running_payload), stderr=""
+                )
+            if argv == ["pkill", "-RTMIN+9", "-x", ".waybar-wrapped"]:
+                return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        with patch.dict(os.environ, {"WAYBAR_TAILSCALE_SIGNAL": "9"}):
+            self.assertEqual(helper.toggle(run=fake_run), 0)
+        self.assertEqual(
+            [c[0] for c in calls],
+            [
+                ["tailscale", "status", "--json"],
+                ["tailscale", "down"],
+                ["pkill", "-RTMIN+9", "-x", ".waybar-wrapped"],
+                ["pkill", "-RTMIN+9", "-x", "waybar"],
+            ],
+        )
+
+        # Toggle up when stopped.
+        calls.clear()
+
+        def fake_run_stopped(argv, **kwargs):
+            calls.append((argv, kwargs))
+            if argv[:3] == ["tailscale", "status", "--json"]:
+                return subprocess.CompletedProcess(
+                    argv, 0, stdout=json.dumps(stopped_payload), stderr=""
+                )
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        self.assertEqual(helper.toggle(run=fake_run_stopped), 0)
+        self.assertEqual(calls[1][0], ["tailscale", "up"])
+        self.assertEqual(calls[2][0], ["pkill", "-RTMIN+9", "-x", ".waybar-wrapped"])
+
+        # Copy IP pipes IPv4 to wl-copy and notifies; missing IP only notifies.
+        calls.clear()
+        self.assertEqual(helper.copy_ip(run=fake_run), 0)
+        self.assertEqual(calls[1][0], ["wl-copy"])
+        self.assertEqual(calls[1][1]["input"], "100.91.175.48")
+        self.assertEqual(calls[2][0][:4], ["notify-send", "-a", "Tailscale", "-t"])
+        self.assertIn("100.91.175.48", calls[2][0])
+
+        calls.clear()
+        self.assertEqual(helper.copy_ip(run=fake_run_stopped), 0)
+        self.assertFalse(any(c[0] == ["wl-copy"] for c in calls))
+        self.assertIn("Tailscale IP unavailable", calls[1][0])
+
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]])

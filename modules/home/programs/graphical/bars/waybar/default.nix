@@ -31,6 +31,14 @@ let
   calendarModule = import ./modules/calendar.nix {
     inherit config lib pkgs;
   };
+  tailscaleModule = import ./modules/tailscale.nix {
+    inherit
+      config
+      lib
+      osConfig
+      pkgs
+      ;
+  };
 
   generateSettings = import ./lib/settings.nix {
     inherit
@@ -103,6 +111,9 @@ in
       ]
       ++ lib.optionals hasAgendaTooltip [
         calendarModule.package
+      ]
+      ++ lib.optionals tailscaleModule.enabled [
+        tailscaleModule.package
       ];
 
       systemd.user.services.waybar.Service = {

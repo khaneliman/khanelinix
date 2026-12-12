@@ -1,6 +1,8 @@
 {
   config,
   lib,
+  osConfig ? { },
+  tailscaleEnabled ? (import ./tailscale.nix { inherit config lib osConfig; }).enabled,
   ...
 }:
 {
@@ -28,6 +30,7 @@
         "custom/notification"
       ]
       ++ lib.optionals (config.khanelinix.services.sops.enable or false) [ "custom/github" ]
+      ++ lib.optionals tailscaleEnabled [ "custom/tailscale" ]
       ++ [
         "bluetooth"
         "group/audio"

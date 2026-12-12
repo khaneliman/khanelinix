@@ -19,6 +19,14 @@ let
   calendar-module = import ../modules/calendar.nix {
     inherit config lib pkgs;
   };
+  tailscale-module = import ../modules/tailscale.nix {
+    inherit
+      config
+      lib
+      osConfig
+      pkgs
+      ;
+  };
   custom-modules = import ../modules/custom-modules.nix {
     inherit
       osConfig
@@ -37,6 +45,7 @@ let
   };
   group-modules = import ../modules/group-modules.nix {
     inherit config lib osConfig;
+    tailscaleEnabled = tailscale-module.enabled;
   };
   hyprland-modules = import ../modules/hyprland-modules.nix {
     inherit
@@ -108,6 +117,7 @@ let
       commonAttributes
       (if barType == "fullSize" then fullSizeModules else condensedModules)
       (mkIf hasAgendaTooltip calendar-module.module)
+      (mkIf tailscale-module.enabled tailscale-module.module)
       custom-modules
       default-modules
       group-modules

@@ -89,6 +89,7 @@ box {
 
 #custom-notification,
 #custom-github,
+#custom-tailscale,
 #custom-codexbar,
 #idle_inhibitor,
 #custom-hyprsunset,
@@ -284,6 +285,23 @@ label:focus {
 
 #custom-github {
   color: @theme_accent;
+}
+
+#custom-tailscale {
+  font-size: 18px;
+  color: @theme_secondary;
+}
+
+#custom-tailscale.connected {
+  color: @theme_secondary;
+}
+
+#custom-tailscale.warning {
+  color: @theme_warning;
+}
+
+#custom-tailscale.disconnected {
+  color: @theme_danger;
 }
 
 #systemd-failed-units {
