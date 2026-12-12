@@ -238,6 +238,10 @@ in
         hmt-repl = "nix repl --reference-lock-file flake.lock ./tests";
         hmtf = ''f(){ nix build -L --option allow-import-from-derivation false --reference-lock-file flake.lock "./tests#test-$1"; }; f'';
         hmts = ''f(){ nix build -L --option allow-import-from-derivation false --reference-lock-file flake.lock "./tests#test-$1" && nix path-info -rSh ./result; }; f'';
+      }
+      // lib.optionalAttrs (exoEnabled && pkgs.stdenv.hostPlatform.isDarwin) {
+        exo-start = "launchctl start ${config.launchd.agents.exo.config.Label}";
+        exo-stop = "launchctl stop ${config.launchd.agents.exo.config.Label}";
       };
     };
 
@@ -361,6 +365,10 @@ in
     launchd.agents.exo.config = lib.mkIf exoEnabled {
       StandardOutPath = "${exoLogDir}/exo.out.log";
       StandardErrorPath = "${exoLogDir}/exo.err.log";
+      # An idle node polls for peers at about 8% of a core, so start it on
+      # demand with `exo-start`. Either upstream key launches it at login.
+      KeepAlive = lib.mkForce false;
+      RunAtLoad = lib.mkForce false;
     };
 
     # NOTE: Recommended Darwin MLX downloads for LM Studio/exo on 64 GB Apple Silicon:
