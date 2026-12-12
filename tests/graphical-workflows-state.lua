@@ -96,6 +96,16 @@ if scenario == "media" then
 	require("items.media")
 	local media = items.media
 	local notify = media.callbacks.media_change
+	for _, case in ipairs({
+		{ " ", "Track", "Track" },
+		{ "Artist", nil, "Artist" },
+		{ nil, nil, "Spotify" },
+		{ "The Smashing Pumpkins", "Today", "The Smashing Pumpkins: Today" },
+		{ ("音"):rep(20), ("曲"):rep(30), ("音"):rep(15) .. "…: " .. ("曲"):rep(17) .. "…" },
+	}) do
+		notify({ INFO = { app = "Spotify", state = "playing", artist = case[1], title = case[2] } })
+		assert(media.drawing and media.label == case[3], media.label)
+	end
 	notify({ INFO = { app = "Music", state = "playing", artist = "Artist", title = "Track" } })
 	assert(media.drawing and media.label == "Artist: Track")
 	notify({ INFO = { app = "Browser", state = "playing", title = "Other track" } })

@@ -1,5 +1,6 @@
 #!/usr/bin/env lua
 
+local utf8 = require("utf8")
 local colors = require("helpers.colors")
 local icons = require("helpers.icons")
 local settings = require("helpers.settings")
@@ -7,6 +8,7 @@ local logger = require("helpers.logger")
 local popup = require("helpers.popup")
 
 local popup_width = 296
+local bar_label_limit = 36
 local whitelist = {
 	["Spotify"] = true,
 	["Music"] = true,
@@ -23,9 +25,18 @@ Sbar.add("event", "spotify_update", "com.spotify.client.PlaybackStateChanged")
 
 local media = Sbar.add("item", "media", {
 	drawing = false,
-	icon = { drawing = false },
+	icon = {
+		string = icons.media.music,
+		color = colors.blue,
+		font = {
+			family = settings.font,
+			style = "Medium",
+			size = settings.font_sizes.control_icon,
+			features = settings.font_features,
+		},
+	},
 	label = {
-		max_chars = 42,
+		font = { style = "Medium" },
 	},
 	position = "center",
 	popup = {
@@ -37,17 +48,6 @@ local media = Sbar.add("item", "media", {
 
 local function trim(value)
 	return (tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", ""))
-end
-
-local function truncate_text(value, limit)
-	if type(TRUNCATE_TEXT) == "function" then
-		return TRUNCATE_TEXT(value, limit)
-	end
-	local text = tostring(value or "")
-	if #text <= limit then
-		return text
-	end
-	return text:sub(1, math.max(1, limit - 1)) .. "…"
 end
 
 local function shell_quote(value)
@@ -158,11 +158,11 @@ end)
 controller:add_width_floor("media.width_floor", popup_width)
 
 local function display_track()
-	return current_title ~= "" and truncate_text(current_title, 24) or "—"
+	return current_title ~= "" and TRUNCATE_TEXT(current_title, 24) or "—"
 end
 
 local function display_artist()
-	return current_artist ~= "" and truncate_text(current_artist, 24) or "—"
+	return current_artist ~= "" and TRUNCATE_TEXT(current_artist, 24) or "—"
 end
 
 local function sync_popup_rows()
@@ -225,11 +225,19 @@ local function apply_media_state(app, playing, artist, title)
 	current_artist = trim(artist)
 	current_title = trim(title)
 
-	local label_artist = current_artist ~= "" and current_artist or "Unknown"
-	local label_title = current_title ~= "" and current_title or "Unknown"
+	local label = current_app
+	if current_artist ~= "" and current_title ~= "" then
+		local title_length = utf8.len(current_title) or #current_title
+		local artist_limit = math.max(16, bar_label_limit - 2 - title_length)
+		label = TRUNCATE_TEXT(current_artist, artist_limit) .. ": " .. current_title
+	elseif current_title ~= "" then
+		label = current_title
+	elseif current_artist ~= "" then
+		label = current_artist
+	end
 	media:set({
 		drawing = is_playing,
-		label = label_artist .. ": " .. label_title,
+		label = TRUNCATE_TEXT(label, bar_label_limit),
 	})
 	sync_popup_rows()
 end
