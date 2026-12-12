@@ -22,7 +22,7 @@ let
   historicalLogAliases = builtins.listToAttrs (
     builtins.genList (x: {
       name = "hl${toString (x + 1)}";
-      value = "cat $(ls -td $XDG_RUNTIME_DIR/hypr/*/ | sed -n '${toString (x + 2)}p')/hyprland.log 2>/dev/null || echo 'No historical log found at position ${toString (x + 1)}'";
+      value = ''{ d=$(ls -td "$XDG_RUNTIME_DIR"/hypr/*/ 2>/dev/null | sed -n '${toString (x + 2)}p'); f="''${d%/}/hyprland.log"; [ -r "''${d%/}/hyprlandd.log" ] && f="''${d%/}/hyprlandd.log"; [ -n "$d" ] && [ -r "$f" ] && tr -d '\0' < "$f" || echo 'No historical log found at position ${toString (x + 1)}'; }'';
     }) 4
   );
 
@@ -75,6 +75,7 @@ in
     ./apps.nix
     ./binds.nix
     ./layers.nix
+    ./logs.nix
     ./permissions.nix
     ./variables.nix
     ./windowrules
@@ -130,7 +131,7 @@ in
         );
 
         shellAliases = {
-          hl = "cat $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log";
+          hl = ''{ d="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE"; f="$d/hyprland.log"; [ -r "$d/hyprlandd.log" ] && f="$d/hyprlandd.log"; tr -d '\0' < "$f"; }'';
           hlc = ''
             local report_dir="${config.xdg.cacheHome}/hyprland"
             local latest_report
@@ -143,7 +144,7 @@ in
                 echo "No Hyprland crash reports found. ✨"
             fi
           '';
-          hlw = ''watch -n 0.1 "grep -v \"arranged\" $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log | tail -n 40"'';
+          hlw = ''watch -n 0.1 'd="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE"; f="$d/hyprland.log"; [ -r "$d/hyprlandd.log" ] && f="$d/hyprlandd.log"; tr -d "\0" < "$f" | grep -v "arranged" | tail -n 40' '';
         }
         // historicalLogAliases
         // historicalCrashAliases;
