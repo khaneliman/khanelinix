@@ -91,6 +91,14 @@ in
       cfg.containerBackend != "none"
     );
 
+    # Colima's VM disks are rebuilt from images and change on every run.
+    # mkOptionDefault adds to the default exclusions instead of replacing them.
+    khanelinix.services.time-machine.exclusions = lib.mkIf (cfg.containerBackend == "colima") (
+      lib.mkOptionDefault [
+        "${homeCfg.home.homeDirectory}/${homeCfg.services.colima.colimaHomeDir}/_lima"
+      ]
+    );
+
     # Homebrew checks the active Xcode license before it processes the bundle.
     system.activationScripts.preActivation.text = lib.mkAfter acceptXcodeLicense;
 
