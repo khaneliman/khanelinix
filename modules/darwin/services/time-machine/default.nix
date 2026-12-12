@@ -104,6 +104,11 @@ in
       lib.mkDefault destinationUrl
     );
 
+    # A backup blocks sleep and drives Spotlight for its whole run; keep that
+    # off battery.
+    system.defaults.CustomSystemPreferences."/Library/Preferences/com.apple.TimeMachine".RequiresACPower =
+      true;
+
     system.activationScripts.postActivation.text = lib.mkAfter /* Bash */ ''
       echo >&2 "Reconciling Time Machine policy..."
       /usr/bin/tmutil enable
