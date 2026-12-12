@@ -9,7 +9,8 @@ let
   cfg = config.khanelinix.system.power;
 in
 {
-  options.khanelinix.system.power.enable = lib.mkEnableOption "closed-lid keep-awake helper";
+  options.khanelinix.system.power.enable =
+    lib.mkEnableOption "AC sleep policy and closed-lid keep-awake helper";
 
   config = lib.mkIf cfg.enable {
     assertions = [
@@ -18,6 +19,12 @@ in
         message = "khanelinix.user.name must be set to configure closed-lid keep-awake";
       }
     ];
+
+    # On AC the system stays up for remote access while the display sleeps.
+    # Battery keeps its own idle sleep.
+    system.activationScripts.postActivation.text = lib.mkAfter ''
+      /usr/bin/pmset -c sleep 0
+    '';
 
     security.sudo.extraConfig = lib.mkAfter ''
       # Allow only the pmset operations used by the closed-lid helper.
