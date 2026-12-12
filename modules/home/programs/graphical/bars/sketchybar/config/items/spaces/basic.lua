@@ -44,7 +44,7 @@ Sbar.add("bracket", spaces, {
 	background = {
 		color = colors.surface0,
 		border_color = colors.surface1,
-		border_width = settings.dimensions.popup_border_width,
+		border_width = settings.dimensions.bar_border_width,
 	},
 })
 

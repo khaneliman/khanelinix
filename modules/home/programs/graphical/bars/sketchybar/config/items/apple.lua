@@ -16,10 +16,9 @@ apple.logo = Sbar.add("item", "apple.logo", {
 		string = icons.apple,
 		font = {
 			family = settings.font,
-			style = "Black",
+			style = "Semibold",
 			size = 18.0,
 		},
-		color = colors.green,
 	},
 	label = {
 		drawing = false,

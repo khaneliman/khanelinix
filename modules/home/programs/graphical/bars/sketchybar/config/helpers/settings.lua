@@ -24,7 +24,8 @@ local spacing = {
 
 local dimensions = {
 	bar_blur_radius = 30,
-	bar_border_width = 2,
+	bar_border_width = 1,
+	bar_corner_radius = 14,
 	bar_height = 40,
 	bar_margin = 10,
 	github_popup_header_height = 28,

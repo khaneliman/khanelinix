@@ -10,7 +10,7 @@ Sbar.bar({
 	border_color = colors.surface1,
 	border_width = settings.dimensions.bar_border_width,
 	color = colors.base,
-	corner_radius = settings.dimensions.item_corner_radius,
+	corner_radius = settings.dimensions.bar_corner_radius,
 	height = settings.dimensions.bar_height,
 	margin = settings.dimensions.bar_margin,
 	notch_width = settings.spacing.none,
