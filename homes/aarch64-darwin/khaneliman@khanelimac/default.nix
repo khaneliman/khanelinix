@@ -16,6 +16,7 @@ in
 {
   imports = [
     ../../identity.nix
+    ../../unifi.nix
     ./raycast.nix
   ];
   khanelinix = {
