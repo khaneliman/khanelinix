@@ -189,7 +189,7 @@ The NixOS `home-lab` archetype enables these suites by default.
 | ------------------ | ---------------------- | -------------------------------------- |
 | **Homebrew Brews** | `cameroncooke/axe/axe` | Always                                 |
 | **Homebrew Casks** | `docker-desktop`       | `containerBackend == "docker-desktop"` |
-| **Homebrew Casks** | `codexbar`, `ollamac`  | `aiEnable`                             |
+| **Homebrew Casks** | `ollamac`              | `aiEnable`                             |
 | **Mac App Store**  | Patterns, Xcode        | `khanelinix.tools.homebrew.masEnable`  |
 
 </details>

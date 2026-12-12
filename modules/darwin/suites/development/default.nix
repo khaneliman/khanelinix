@@ -79,10 +79,7 @@ in
         lib.optionals (cfg.containerBackend == "docker-desktop") [
           "docker-desktop"
         ]
-        ++ lib.optionals cfg.aiEnable [
-          "codexbar"
-          "ollamac"
-        ];
+        ++ lib.optional cfg.aiEnable "ollamac";
 
       masApps = lib.mkIf config.khanelinix.tools.homebrew.masEnable {
         "Patterns" = 429449079;
