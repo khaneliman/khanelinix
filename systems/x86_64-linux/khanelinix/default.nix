@@ -286,6 +286,10 @@ in
   services = {
     displayManager.defaultSession = "hyprland";
     irqbalance.enable = false;
+    # WS-Discovery already announces the shares. NetBIOS only added a
+    # master-browser dispute with the other Samba host, logged every five
+    # minutes.
+    samba.nmbd.enable = false;
     sysstat = {
       enable = true;
       collect-frequency = "*:0/1";
