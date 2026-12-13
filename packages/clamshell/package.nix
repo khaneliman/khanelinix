@@ -34,11 +34,8 @@ writeShellApplication {
 
     modeLabel() {
       case "$1" in
-        awake)
-          printf 'org.khanelinix.clamshell.awake\n'
-          ;;
-        clamshell)
-          printf 'org.khanelinix.clamshell.clamshell\n'
+        awake | system | clamshell)
+          printf 'org.khanelinix.clamshell.%s\n' "$1"
           ;;
         *)
           echo "unknown mode: $1" >&2
@@ -107,24 +104,23 @@ writeShellApplication {
       done
     }
 
-    startCaffeinate() {
-      local -a args
-
+    # Only awake holds the display on. system keeps the Mac reachable and lets
+    # the display sleep.
+    setCaffeinateArgs() {
       case "$1" in
-        awake)
-          # No -d: the system stays up, the display may sleep.
-          args=(-i -m)
-          ;;
-        clamshell)
-          args=(-i -m -s)
-          ;;
+        awake) caffeinateArgs=(-d -i -m) ;;
+        system) caffeinateArgs=(-i -m) ;;
+        clamshell) caffeinateArgs=(-i -m -s) ;;
         *)
           echo "unknown mode: $1" >&2
           exit 1
           ;;
       esac
+    }
 
-      "$caffeinateBin" "''${args[@]}" >/dev/null 2>&1 &
+    startCaffeinate() {
+      setCaffeinateArgs "$1"
+      "$caffeinateBin" "''${caffeinateArgs[@]}" >/dev/null 2>&1 &
     }
 
     onBattery() {
@@ -207,19 +203,15 @@ writeShellApplication {
     }
 
     printInfo() {
-      if isRunning awake; then
-        echo "awake caffeinate active"
-        echo "awake pid: $(readActivePid awake)"
-      else
-        echo "awake caffeinate inactive"
-      fi
-
-      if isRunning clamshell; then
-        echo "clamshell caffeinate active"
-        echo "clamshell pid: $(readActivePid clamshell)"
-      else
-        echo "clamshell caffeinate inactive"
-      fi
+      local infoMode
+      for infoMode in awake system clamshell; do
+        if isRunning "$infoMode"; then
+          echo "$infoMode caffeinate active"
+          echo "$infoMode pid: $(readActivePid "$infoMode")"
+        else
+          echo "$infoMode caffeinate inactive"
+        fi
+      done
 
       if isSleepDisabled; then
         echo "pmset disablesleep active"
@@ -242,7 +234,7 @@ writeShellApplication {
         return
       fi
 
-      if isRunning awake; then
+      if isRunning "$mode"; then
         echo "on"
       else
         echo "off"
@@ -250,9 +242,10 @@ writeShellApplication {
     }
 
     printSnapshot() {
-      awakeState="$(printModeState awake)"
-      clamshellState="$(printModeState clamshell)"
-      printf 'awake=%s\nclamshell=%s\n' "$awakeState" "$clamshellState"
+      local snapshotMode
+      for snapshotMode in awake system clamshell; do
+        printf '%s=%s\n' "$snapshotMode" "$(printModeState "$snapshotMode")"
+      done
     }
 
     startModeDetached() {
@@ -267,18 +260,13 @@ writeShellApplication {
       label="$(modeLabel "$mode")"
       /bin/launchctl remove "$label" >/dev/null 2>&1 || true
 
-      case "$mode" in
-        awake)
-          /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$caffeinateBin" -i -m
-          ;;
-        clamshell)
-          /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$0" guard
-          ;;
-        *)
-          echo "unknown mode: $mode" >&2
-          exit 1
-          ;;
-      esac
+      if [ "$mode" = "clamshell" ]; then
+        /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$0" guard
+      else
+        setCaffeinateArgs "$mode"
+        /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- \
+          "$caffeinateBin" "''${caffeinateArgs[@]}"
+      fi
 
       for _ in 1 2 3 4 5; do
         if isRunning "$mode"; then
@@ -376,7 +364,7 @@ writeShellApplication {
           exit 0
         fi
         requireAcPower
-      elif isRunning awake; then
+      elif isRunning "$mode"; then
         echo "already enabled"
         exit 0
       fi
@@ -410,18 +398,15 @@ writeShellApplication {
           fi
           ;;
         *)
-          echo "usage: clamshell [awake|clamshell] [hold|enable|disable|start|off|status|state|toggle|on]" >&2
+          echo "usage: clamshell [awake|system|clamshell] [hold|enable|disable|start|off|status|state|toggle|on]" >&2
           exit 1
           ;;
       esac
     }
 
     case "''${1:-hold}" in
-      awake)
-        modeAction awake "''${2:-status}"
-        ;;
-      clamshell)
-        modeAction clamshell "''${2:-status}"
+      awake | system | clamshell)
+        modeAction "$1" "''${2:-status}"
         ;;
       hold)
         startModeHold clamshell
@@ -460,7 +445,7 @@ writeShellApplication {
         enableMode clamshell
         ;;
       *)
-        echo "usage: clamshell [awake|clamshell] [hold|enable|disable|start|off|status|state|toggle|on|snapshot|info]" >&2
+        echo "usage: clamshell [awake|system|clamshell] [hold|enable|disable|start|off|status|state|toggle|on|snapshot|info]" >&2
         exit 1
         ;;
     esac
