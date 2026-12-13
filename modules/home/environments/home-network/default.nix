@@ -53,7 +53,15 @@ let
   hermesReauth = pkgs.writeShellApplication {
     name = "hermes-reauth";
     text = ''
-      exec ssh -tt austinserver-root-ts "$(< ${./hermes-reauth.sh})"
+      provider=''${1:-codex}
+      case "$provider" in
+        codex | google) ;;
+        *)
+          echo "usage: hermes-reauth [codex|google]" >&2
+          exit 2
+          ;;
+      esac
+      exec ssh -tt austinserver-root-ts "provider=$provider; $(< ${./hermes-reauth.sh})"
     '';
   };
 in
