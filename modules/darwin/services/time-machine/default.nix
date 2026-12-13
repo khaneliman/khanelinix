@@ -109,6 +109,23 @@ in
     system.defaults.CustomSystemPreferences."/Library/Preferences/com.apple.TimeMachine".RequiresACPower =
       true;
 
+    # RequiresACPower only keeps a backup from starting on battery. One that is
+    # already running carries on after the adapter is pulled, so stop it then.
+    launchd.daemons.time-machine-stop-on-battery = {
+      script = ''
+        while /usr/bin/notifyutil -1 com.apple.system.powersources.source >/dev/null; do
+          case "$(/usr/bin/pmset -g ps)" in
+            *"'Battery Power'"*) /usr/bin/tmutil stopbackup || true ;;
+          esac
+        done
+      '';
+      serviceConfig = {
+        KeepAlive = true;
+        ProcessType = "Background";
+        RunAtLoad = true;
+      };
+    };
+
     system.activationScripts.postActivation.text = lib.mkAfter /* Bash */ ''
       echo >&2 "Reconciling Time Machine policy..."
       /usr/bin/tmutil enable
