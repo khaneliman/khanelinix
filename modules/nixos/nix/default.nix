@@ -76,7 +76,7 @@ in
         package = inputs.fast-nix-gc.packages.${pkgs.stdenv.hostPlatform.system}.default;
         automatic = true;
         dates = "daily";
-        deleteOlderThan = "30d";
+        deleteOlderThan = "14d";
         # No ensureFree: it skips garbage collection while that much space is
         # already free, so garbage piles up until the disk is nearly full.
         keepRecent = "7d";
