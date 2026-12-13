@@ -9,6 +9,7 @@ let
     name = "claude-pre-compact-backup";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.findutils
       pkgs.git
       pkgs.jq
     ];
@@ -46,6 +47,12 @@ let
         echo "Modified files:"
         git diff --name-only HEAD 2>/dev/null || echo "N/A"
       } >> "$metadata_file"
+
+      # A backup only helps while its session is recent, and nothing else
+      # removes them.
+      find "$backup_root" -mindepth 1 -maxdepth 1 \
+        \( -name 'compact-*' -o -name '.latest-*' \) -mtime +30 \
+        -exec rm -rf {} + 2>/dev/null || true
     '';
   };
 in
