@@ -29,6 +29,10 @@ writeShellApplication {
     # Charge below which system mode lets go on battery, so a forgotten toggle
     # cannot run the Mac flat.
     batteryFloor=30
+    # Seconds a released hold lingers. Once the idle timer has run out, sleep
+    # starts within seconds of the last hold ending and a later hold does not
+    # stop it, so turning a hold off and another on needs the overlap.
+    releaseGrace=30
 
     modePidFile() {
       mode="$1"
@@ -353,6 +357,10 @@ writeShellApplication {
 
       if [ "$mode" = "clamshell" ]; then
         requirePmsetAccess
+      fi
+
+      if isRunning "$mode"; then
+        "$caffeinateBin" -i -t "$releaseGrace" >/dev/null 2>&1 &
       fi
 
       label="$(modeLabel "$mode")"
