@@ -100,6 +100,7 @@ in
     };
 
     services = {
+      cargo-sweep = enabled;
       sops = {
         enable = true;
         defaultSopsFile = lib.getFile "secrets/khanelimac/khaneliman/default.yaml";
