@@ -26,6 +26,9 @@ writeShellApplication {
     fi
     umask 077
     caffeinateBin="/usr/bin/caffeinate"
+    # Charge below which system mode lets go on battery, so a forgotten toggle
+    # cannot run the Mac flat.
+    batteryFloor=30
 
     modePidFile() {
       mode="$1"
@@ -130,13 +133,38 @@ writeShellApplication {
       esac
     }
 
-    # disablesleep also applies on battery, so clamshell mode must end with AC
-    # power: a closed Mac would otherwise stay awake in a bag.
-    requireAcPower() {
-      if onBattery; then
-        echo "clamshell mode needs AC power" >&2
-        exit 1
+    belowBatteryFloor() {
+      local charge
+      onBattery || return 1
+      charge="$(/usr/bin/pmset -g ps | /usr/bin/sed -n 's/.*[^0-9]\([0-9][0-9]*\)%;.*/\1/p')"
+      [ -n "$charge" ] && [ "$charge" -lt "$batteryFloor" ]
+    }
+
+    # True once battery power ends the mode. disablesleep also applies on
+    # battery, so clamshell ends with AC power: a closed Mac would otherwise
+    # stay awake in a bag. awake has no limit.
+    batteryLimitReached() {
+      case "$1" in
+        clamshell) onBattery ;;
+        system) belowBatteryFloor ;;
+        *) return 1 ;;
+      esac
+    }
+
+    requirePower() {
+      local mode
+      mode="$1"
+
+      if ! batteryLimitReached "$mode"; then
+        return
       fi
+
+      if [ "$mode" = "clamshell" ]; then
+        echo "clamshell mode needs AC power" >&2
+      else
+        echo "$mode mode needs AC power or ''${batteryFloor}% charge" >&2
+      fi
+      exit 1
     }
 
     waitForRelease() {
@@ -144,25 +172,28 @@ writeShellApplication {
       mode="$1"
       pid="$2"
 
-      if [ "$mode" != "clamshell" ]; then
+      if [ "$mode" = "awake" ]; then
         wait "$pid"
         return
       fi
 
-      while kill -0 "$pid" 2>/dev/null && ! onBattery; do
+      while kill -0 "$pid" 2>/dev/null && ! batteryLimitReached "$mode"; do
         /bin/sleep 30
       done
     }
 
-    # Body of the detached clamshell job. It restores sleep itself because
-    # removing the job from inside would stop it first.
-    runClamshellGuard() {
-      local pid
-      startCaffeinate clamshell
+    # Body of the detached job for a mode with a battery limit. It restores
+    # sleep itself because removing the job from inside would stop it first.
+    runGuard() {
+      local mode pid
+      mode="$1"
+      startCaffeinate "$mode"
       pid="$!"
-      waitForRelease clamshell "$pid"
+      waitForRelease "$mode" "$pid"
       kill "$pid" 2>/dev/null || true
-      restorePmsetSleepOverride || true
+      if [ "$mode" = "clamshell" ]; then
+        restorePmsetSleepOverride || true
+      fi
       notifySketchybar
     }
 
@@ -260,12 +291,12 @@ writeShellApplication {
       label="$(modeLabel "$mode")"
       /bin/launchctl remove "$label" >/dev/null 2>&1 || true
 
-      if [ "$mode" = "clamshell" ]; then
-        /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$0" guard
-      else
+      if [ "$mode" = "awake" ]; then
         setCaffeinateArgs "$mode"
         /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- \
           "$caffeinateBin" "''${caffeinateArgs[@]}"
+      else
+        /bin/launchctl submit -l "$label" -o /dev/null -e /dev/null -- "$0" guard "$mode"
       fi
 
       for _ in 1 2 3 4 5; do
@@ -292,10 +323,10 @@ writeShellApplication {
     startModeHold() {
       mode="$1"
       ensureRuntimeDir
+      requirePower "$mode"
 
       if [ "$mode" = "clamshell" ]; then
         requirePmsetAccess
-        requireAcPower
         echo "Clamshell keep-awake enabled. Press Ctrl+C or unplug to restore normal sleep."
         echo "Avoid heavy workloads in a bag or other enclosed space."
         enablePmsetSleepOverride
@@ -363,12 +394,12 @@ writeShellApplication {
           echo "already enabled"
           exit 0
         fi
-        requireAcPower
       elif isRunning "$mode"; then
         echo "already enabled"
         exit 0
       fi
 
+      requirePower "$mode"
       disableMode "$mode" >/dev/null 2>&1 || true
       startModeDetached "$mode"
     }
@@ -412,7 +443,7 @@ writeShellApplication {
         startModeHold clamshell
         ;;
       guard)
-        runClamshellGuard
+        runGuard "''${2:-clamshell}"
         ;;
       enable)
         enableMode clamshell
