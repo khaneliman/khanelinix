@@ -36,6 +36,24 @@ let
         printf '%s %s\n' "[$(/bin/date -u '+%FT%TZ')][${name}]" "$1"
       }
 
+      onBattery() {
+        [[ "$(/usr/bin/pmset -g ps)" == *"'Battery Power'"* ]]
+      }
+
+      # GC and optimise are scheduled an hour apart, but a run missed during
+      # sleep or held back below can start them together. Take turns.
+      exec 9>/var/run/nix-maintenance.lock
+      /usr/bin/lockf 9
+
+      # Keep the store work off battery. launchd starts a missed run at the next
+      # wake, charger or not.
+      if onBattery; then
+        log "waiting for AC power"
+        while onBattery; do
+          /bin/sleep 300
+        done
+      fi
+
       log "starting"
       ${triggerSketchybarNixUpdate}
       ${lib.escapeShellArgs command}
