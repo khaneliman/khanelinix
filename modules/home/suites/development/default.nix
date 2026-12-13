@@ -64,6 +64,7 @@ let
   containerBackend = osConfig.khanelinix.suites.development.containerBackend or "none";
   colimaEnabled = pkgs.stdenv.hostPlatform.isDarwin && containerBackend == "colima";
   exoEnabled = config.services.exo.enable or false;
+  ollamaEnabled = config.services.ollama.enable or false;
   # Launch agents that stay loaded but run only when asked. Either upstream key
   # launches the agent at login.
   onDemandAgent = {
@@ -251,7 +252,10 @@ in
         hmts = ''f(){ nix build -L --option allow-import-from-derivation false --reference-lock-file flake.lock "./tests#test-$1" && nix path-info -rSh ./result; }; f'';
       }
       // lib.optionalAttrs (exoEnabled && pkgs.stdenv.hostPlatform.isDarwin) (onDemandAliases "exo" "exo")
-      // lib.optionalAttrs colimaEnabled (onDemandAliases "colima" "colima-default");
+      // lib.optionalAttrs colimaEnabled (onDemandAliases "colima" "colima-default")
+      // lib.optionalAttrs (ollamaEnabled && pkgs.stdenv.hostPlatform.isDarwin) (
+        onDemandAliases "ollama" "ollama"
+      );
     };
 
     programs = {
@@ -318,14 +322,16 @@ in
         };
       };
 
-      # Gateway that routes the aiEnable harnesses above. Requires one
-      # interactive login per subscription; opt out per host when absent.
-      services.cliproxyapi.enable = mkDefault cfg.aiEnable;
+      services = {
+        # Gateway that routes the aiEnable harnesses above. Requires one
+        # interactive login per subscription; opt out per host when absent.
+        cliproxyapi.enable = mkDefault cfg.aiEnable;
 
-      services.nix-prune-cache-roots.enable = mkDefault cfg.nixEnable;
+        nix-prune-cache-roots.enable = mkDefault cfg.nixEnable;
 
-      # FIXME: mlx metal support broken darwin
-      # services.ollama.enable = mkDefault (cfg.aiEnable && pkgs.stdenv.hostPlatform.isDarwin);
+        # Linux hosts run the system service instead.
+        ollama.enable = mkDefault (cfg.aiEnable && pkgs.stdenv.hostPlatform.isDarwin);
+      };
     };
 
     services.exo = {
@@ -384,6 +390,8 @@ in
       # The VM holds memory and rewrites its disk with no containers running,
       # so start it with `colima-start`.
       colima-default = lib.mkIf colimaEnabled { config = onDemandAgent; };
+      # Local models are rarely used, so start the server with `ollama-start`.
+      ollama = lib.mkIf ollamaEnabled { config = onDemandAgent; };
     };
 
     # NOTE: Recommended Darwin MLX downloads for LM Studio/exo on 64 GB Apple Silicon:
