@@ -91,12 +91,20 @@ in
       cfg.containerBackend != "none"
     );
 
-    # Colima's VM disks are rebuilt from images and change on every run.
     # mkOptionDefault adds to the default exclusions instead of replacing them.
-    khanelinix.services.time-machine.exclusions = lib.mkIf (cfg.containerBackend == "colima") (
-      lib.mkOptionDefault [
-        "${homeCfg.home.homeDirectory}/${homeCfg.services.colima.colimaHomeDir}/_lima"
-      ]
+    khanelinix.services.time-machine.exclusions = lib.mkOptionDefault (
+      # Colima's VM disks are rebuilt from images and change on every run.
+      lib.optional (
+        cfg.containerBackend == "colima"
+      ) "${homeCfg.home.homeDirectory}/${homeCfg.services.colima.colimaHomeDir}/_lima"
+      # Local models are large and can be downloaded again.
+      ++ lib.optionals cfg.aiEnable (
+        map (dir: "${homeCfg.home.homeDirectory}/${dir}") [
+          ".exo/models"
+          ".lmstudio/models"
+          ".ollama/models"
+        ]
+      )
     );
 
     # Homebrew checks the active Xcode license before it processes the bundle.
