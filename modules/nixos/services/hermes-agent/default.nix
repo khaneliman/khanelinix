@@ -82,12 +82,12 @@ in
               model = "gpt-6-luna";
             }
             {
-              provider = "gemini";
-              model = "gemini-3.6-flash";
+              provider = "google-ai-ultra";
+              model = "gemini-4-neon";
             }
             {
-              provider = "gemini";
-              model = "gemini-3.8-flash";
+              provider = "google-ai-ultra";
+              model = "gemini-4-hydrogen";
             }
           ];
 
@@ -135,8 +135,8 @@ in
 
           auxiliary = {
             vision = {
-              provider = "gemini";
-              model = "gemini-3.6-flash";
+              provider = "google-ai-ultra";
+              model = "gemini-4-neon";
               timeout = 120;
             };
             compression = {
