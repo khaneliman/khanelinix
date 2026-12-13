@@ -175,7 +175,7 @@ in
             automatic = true;
             package = fastNixGc;
             startCalendarInterval = gcInterval;
-            deleteOlderThan = "30d";
+            deleteOlderThan = "14d";
             keepRecent = "7d";
           };
 
