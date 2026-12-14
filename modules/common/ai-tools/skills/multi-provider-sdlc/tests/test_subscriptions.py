@@ -154,3 +154,20 @@ class SubscriptionTests(unittest.TestCase):
             argv = self.route("repository discovery")["argv_prefix"]
         self.assertIn("--expand-environment=no", argv)
         self.assertEqual(argv[-3:], ["agy", "--model", "gemini-4-neon-high"])
+
+    def test_notify_only_changes(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("subprocess.run") as send,
+        ):
+            state = Path(directory) / "status.json"
+            for status in [
+                "gateway-only",
+                "not-listed",
+                "not-listed",
+                "listed",
+                "listed",
+            ]:
+                cli["notify"]({"route": status}, state)
+            self.assertEqual(send.call_count, 2)
+            self.assertEqual(state.read_text(), "{}")
