@@ -305,7 +305,7 @@ in
       shellAliases =
         lib.optionalAttrs claudeCodeEnabled {
           claude-gateway = claudeCommand "claude" cfg.models.claude;
-          claude-claude = claudeCommand "claude" cfg.models.claude;
+          claude-claude = "claude --model ${lib.escapeShellArg cfg.models.claude}";
           claude-codex = claudeCommand "codex" cfg.models.codex;
           claude-gemini = claudeCommand "antigravity" cfg.models.gemini;
           claudex = claudeCommand "codex" cfg.models.codex;
