@@ -58,9 +58,49 @@ let
     text = ''
       ${refreshCommand}
       ${extractSubcommand}
+      # These Anthropic routes reject some Codex Apps property names. Keep MCP.
+      model=""
+      set_config_model() {
+        local value="$1"
+        value="''${value#\"}"
+        value="''${value%\"}"
+        value="''${value#\'}"
+        value="''${value%\'}"
+        model="$value"
+      }
+      previous=""
+      for arg in "$@"; do
+        [[ "$arg" == -- ]] && break
+        case "$previous" in
+          --model|-m)
+            model="$arg"
+            previous=""
+            continue
+            ;;
+          --config|-c)
+            case "$arg" in
+              model=*) set_config_model "''${arg#model=}" ;;
+            esac
+            previous=""
+            continue
+            ;;
+        esac
+        case "$arg" in
+          --model=*|-m=*) model="''${arg#*=}" ;;
+          -m?*) model="''${arg#-m}" ;;
+          --config=model=*|-c=model=*) set_config_model "''${arg#*=model=}" ;;
+          -cmodel=*) set_config_model "''${arg#-cmodel=}" ;;
+          --model|-m|--config|-c) previous="$arg" ;;
+        esac
+      done
+      compatibility=()
+      case "$model" in
+        claude-antigravity-*) compatibility=(-c features.apps=false) ;;
+      esac
       exec ${lib.getExe package} --no-daemon "''${subcommand[@]}" \
         -c 'model_provider="cliproxyapi"' \
         -c ${lib.escapeShellArg "model=${builtins.toJSON (modelAlias cfg.models.codex)}"} \
+        "''${compatibility[@]}" \
         -c 'web_search="disabled"' \
         -c ${lib.escapeShellArg "model_catalog_json=${builtins.toJSON catalogPath}"} \
         "$@"
