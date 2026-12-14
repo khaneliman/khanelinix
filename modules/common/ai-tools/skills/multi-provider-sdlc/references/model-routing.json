@@ -149,6 +149,7 @@
 			"quota_pool": "gemini",
 			"upstream_provider": "antigravity",
 			"upstream_model": "gemini-4-neon-high",
+			"gateway_model": "gemini-4-neon-xhigh",
 			"gateway_alias": "claude-gemini-4-neon",
 			"display_name": "Google · Gemini 4 Neon",
 			"description": "Google Gemini 4 Neon gateway worker for repository discovery, multimodal analysis, implementation, diagnosis, and review.",

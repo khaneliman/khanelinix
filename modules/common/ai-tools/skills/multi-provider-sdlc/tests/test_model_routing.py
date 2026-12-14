@@ -76,6 +76,19 @@ class ModelRoutingTests(unittest.TestCase):
         with self.assertRaisesRegex(routes.RoutingError, "distinct model families"):
             routes.validate_registry(invalid)
 
+    def test_gateway_model_override_validation(self) -> None:
+        invalid_cases = [
+            lambda m: m.pop("publish_alias"),
+            lambda m: m.__setitem__("publish_alias", False),
+            lambda m: m.__setitem__("gateway_model", ""),
+            lambda m: m.__setitem__("gateway_model", 123),
+        ]
+        for mutate in invalid_cases:
+            invalid = copy.deepcopy(self.registry)
+            mutate(invalid["models"]["gemini-4-neon"])
+            with self.subTest(mutate=mutate), self.assertRaises(routes.RoutingError):
+                routes.validate_registry(invalid)
+
     def test_every_route_reference_resolves(self) -> None:
         models = self.registry["models"]
         roles = self.registry["semantic_roles"]
@@ -588,13 +601,15 @@ class ModelRoutingTests(unittest.TestCase):
             {
                 "provider": models[name]["upstream_provider"],
                 "alias": models[name]["gateway_alias"],
-                "model": models[name]["upstream_model"],
+                "model": models[name].get(
+                    "gateway_model", models[name]["upstream_model"]
+                ),
                 "displayName": models[name]["display_name"],
             }
             for name in self.registry["cliproxy_alias_order"]
         ]
         expected_defaults = {
-            provider: models[name]["upstream_model"]
+            provider: models[name].get("gateway_model", models[name]["upstream_model"])
             for provider, name in self.registry["gateway_defaults"].items()
         }
         expected_direct = {

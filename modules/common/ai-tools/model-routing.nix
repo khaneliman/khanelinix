@@ -81,9 +81,7 @@ let
     in
     route.native // lib.optionalAttrs gatewayEnabled gatewayModels;
 
-  # Every model gets an agent, including explicit-only ones no route selects,
-  # so a user-named model can dispatch locally. Trim description text to save
-  # context rather than dropping agents.
+  # Native names and gateway IDs can differ even for the same model.
   gatewayAgentSpecs = lib.mapAttrs (name: model: {
     inherit name;
     alias = model.gateway_alias;
@@ -101,7 +99,7 @@ let
     {
       provider = model.upstream_provider;
       alias = model.gateway_alias;
-      model = model.upstream_model;
+      model = model.gateway_model or model.upstream_model;
       displayName = model.display_name;
     }
   ) registry.cliproxy_alias_order;
@@ -126,7 +124,7 @@ let
     );
 
   defaultUpstreamModels = lib.mapAttrs (
-    _provider: model: (modelFor model).upstream_model
+    _provider: model: (modelFor model).gateway_model or (modelFor model).upstream_model
   ) registry.gateway_defaults;
 in
 if registry.schema_version != 2 then

@@ -44,7 +44,9 @@ Use the smaller models for settled, narrow work: Luna for mechanical changes and
 reproductions, Haiku for focused checks, and Hydrogen for noisy test runs. See
 the [Hydrogen](routing-evidence-2026-11.md) and
 [Neon versus Carbon](routing-evidence-2026-12.md) comparisons. Carbon and Gemini
-3.8 Flash remain explicit-only.
+3.8 Flash remain explicit-only. Flash uses the tiered gateway route. Neon uses
+High natively and XHigh at the gateway; do not treat these as identical effort
+levels.
 
 Antigravity's Orchestrator modes pair a planner model, which explores, writes
 the plan, and reviews progress, with a faster executor that searches, edits,

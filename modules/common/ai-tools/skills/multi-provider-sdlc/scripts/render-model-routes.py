@@ -146,7 +146,10 @@ def validate_registry(registry: dict[str, Any]) -> None:
         require_table_cell(model_id, f"model ID {model_id}")
         if not isinstance(model, dict):
             raise RoutingError(f"model entry must be an object: {model_id}")
-        require_exact_keys(model, model_fields, f"model {model_id}")
+        fields = model_fields | (
+            {"gateway_model"} if "gateway_model" in model else set()
+        )
+        require_exact_keys(model, fields, f"model {model_id}")
         for field in required_model_strings:
             if not isinstance(model.get(field), str) or not model[field]:
                 raise RoutingError(f"model {model_id} needs non-empty {field}")
@@ -160,6 +163,14 @@ def validate_registry(registry: dict[str, Any]) -> None:
         for field in ("write", "workspace_write", "publish_alias"):
             if not isinstance(model.get(field), bool):
                 raise RoutingError(f"model {model_id} needs boolean {field}")
+        if "gateway_model" in model:
+            if not isinstance(model["gateway_model"], str):
+                raise RoutingError("gateway model must be a string")
+            require_table_cell(model["gateway_model"], "gateway model")
+            if not model["publish_alias"] or not model["gateway_model"]:
+                raise RoutingError(
+                    "gateway model requires a published alias and model ID"
+                )
         if (
             expected_upstream_providers.get(model["subscription"])
             != model["upstream_provider"]
