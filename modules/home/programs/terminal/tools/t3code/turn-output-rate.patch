@@ -15,14 +15,11 @@ diff --git a/apps/web/src/components/chat/MessagesTimeline.tsx b/apps/web/src/co
 index 2f566238..d6d3432b 100644
 --- a/apps/web/src/components/chat/MessagesTimeline.tsx
 +++ b/apps/web/src/components/chat/MessagesTimeline.tsx
-@@ -59,6 +59,7 @@ import {
+@@ -59,3 +59,4 @@ import {
    useLayoutEffect,
++  useMemo,
    useEffect,
    useEffectEvent,
-+  useMemo,
-   useRef,
-   useState,
-   type ReactNode,
 @@ -345,6 +346,8 @@ interface MessagesTimelineProps {
    workspaceRoot: string | undefined;
    skills?: ReadonlyArray<ServerProviderSkill>;
