@@ -312,7 +312,7 @@ in
         }
         // lib.optionalAttrs codexEnabled {
           codex-claude = codexCommand "claude" cfg.models.claude;
-          codex-codex = codexCommand "codex" cfg.models.codex;
+          codex-codex = "codex-direct --strict-config -m ${lib.escapeShellArg cfg.models.codex}";
           codex-gemini = codexCommand "antigravity" cfg.models.gemini;
         }
         // lib.optionalAttrs opencodeEnabled {
