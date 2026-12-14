@@ -78,6 +78,13 @@ let
   # TODO: Re-enable Linux exo workers when upstream supports AMD GPU acceleration.
   exoDisableWorker = pkgs.stdenv.hostPlatform.isLinux;
   isWSL = osConfig.khanelinix.archetypes.wsl.enable or false;
+  subscriptions = pkgs.writeShellApplication {
+    name = "ai-subscriptions";
+    runtimeInputs = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.libnotify;
+    text = ''
+      exec ${lib.getExe pkgs.python3} ${lib.getFile "modules/common/ai-tools/skills/multi-provider-sdlc"}/scripts/subscriptions.py "$@"
+    '';
+  };
   codexHome = config.home.sessionVariables.CODEX_HOME or "${config.home.homeDirectory}/.codex";
   # agentsview ignores CODEX_HOME, and its Warp provider fails every sync pass
   # when warp.sqlite lacks `agent_conversations`. Pin both roots so the daemon
@@ -186,6 +193,7 @@ in
           # mysql-workbench
         ]
         ++ lib.optionals cfg.aiEnable [
+          subscriptions
           agentsviewPackage
           ccusage
           ck
