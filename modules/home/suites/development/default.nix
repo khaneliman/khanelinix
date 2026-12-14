@@ -86,6 +86,18 @@ let
     '';
   };
   codexHome = config.home.sessionVariables.CODEX_HOME or "${config.home.homeDirectory}/.codex";
+  subscriptionServicePackages =
+    lib.optional (config.programs.codex.enable or false) config.programs.codex.package
+    ++ lib.optional (config.programs.claude-code.enable or false) config.programs.claude-code.package
+    ++ lib.optional (config.programs.antigravity-cli.enable or false
+    ) config.programs.antigravity-cli.package;
+  subscriptionServicePath = lib.concatStringsSep ":" (
+    lib.optional (subscriptionServicePackages != [ ]) (lib.makeBinPath subscriptionServicePackages)
+    ++ [
+      "${config.home.profileDirectory}/bin"
+      "/run/current-system/sw/bin"
+    ]
+  );
   # agentsview ignores CODEX_HOME, and its Warp provider fails every sync pass
   # when warp.sqlite lacks `agent_conversations`. Pin both roots so the daemon
   # and MCP server see them, not only interactive shells.
@@ -117,6 +129,31 @@ in
   };
 
   config = mkIf cfg.enable {
+    systemd.user = mkIf (cfg.aiEnable && pkgs.stdenv.hostPlatform.isLinux && !isWSL) {
+      services.ai-subscriptions = {
+        Unit.Description = "Check native AI subscription catalogs without inference";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${lib.getExe subscriptions} --notify";
+          TimeoutStartSec = 90;
+          Environment = [
+            "PATH=${subscriptionServicePath}"
+          ]
+          ++ lib.optional (config.programs.codex.enable or false) "CODEX_HOME=${codexHome}"
+          ++ lib.optional (config.programs.claude-code.enable or false
+          ) "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}";
+        };
+      };
+      timers.ai-subscriptions = {
+        Unit.Description = "Monitor AI subscription changes";
+        Timer = {
+          OnStartupSec = "10m";
+          OnUnitActiveSec = "6h";
+          RandomizedDelaySec = "5m";
+        };
+        Install.WantedBy = [ "timers.target" ];
+      };
+    };
     home = {
       packages =
         with pkgs;
