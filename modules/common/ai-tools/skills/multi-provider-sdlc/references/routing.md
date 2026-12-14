@@ -65,11 +65,11 @@ windows. These modes are for interactive Antigravity threads; delegated workers
 keep the single-model routes below, so the parent stays the planner and
 reviewer.
 
-T3 and native Codex can run Astra as an implementer. The named Astra gateway
-worker is read-only, so gateway writes skip it. Routine gateway implementation
-starts with Neon, or Sol when constrained to OpenAI. If no eligible model
-remains for difficult implementation, return to the parent. Only delegate
-smaller, independently specified tasks to Luna, Haiku or Hydrogen.
+T3 and native Codex can run Astra as an implementer. The named Astra worker is
+read-only, so gateway writes skip it. Routine gateway implementation starts with
+Neon, or Sol when constrained to OpenAI. If no eligible model remains for
+difficult implementation, return to the parent. Only delegate smaller,
+independently specified tasks to Luna, Haiku or Hydrogen.
 
 Check the dispatching client's model catalog and supported effort, not another
 client's success or a package pin. If support is uncertain, run a bounded

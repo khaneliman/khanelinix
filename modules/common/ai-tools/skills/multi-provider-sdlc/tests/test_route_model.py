@@ -66,7 +66,10 @@ class RouteModelTests(unittest.TestCase):
             codex = resolver.resolve(
                 self.request(provider=provider, gateway=True, subscription="openai")
             )
-            self.assertEqual(codex["agent_type"], "gpt-6-2-sol")
+            if provider == "claude":
+                self.assertEqual(codex["status"], "blocked")
+            else:
+                self.assertEqual(codex["agent_type"], "gpt-6-2-sol")
 
     @unittest.skipUnless(shutil.which("nix"), "nix is not installed")
     def test_dispatch_matches_generated_codex_workers(self) -> None:
@@ -94,7 +97,7 @@ class RouteModelTests(unittest.TestCase):
         request = self.request(task_type="plan or code review", gateway=True)
         result = resolver.resolve(request)
         self.assertEqual(result, resolver.resolve(request))
-        self.assertEqual(result["model_id"], "opus-5-5")
+        self.assertEqual(result["model_id"], "gpt-6-3-astra")
         self.assertEqual(result["write_policy"], "read-only")
 
     def test_subscription_constraint_selects_review_seat(self) -> None:
@@ -140,13 +143,13 @@ class RouteModelTests(unittest.TestCase):
         cases = {
             "ambiguous diagnosis": ("gpt-6-3-astra", "read-only"),
             "routine code review": ("gpt-6-3-astra", "read-only"),
-            "plan or code review": ("opus-5-5", "read-only"),
+            "plan or code review": ("gpt-6-3-astra", "read-only"),
             "multimodal analysis": ("gemini-4-neon", "read-only"),
             "obvious lookup or mechanical one-file edit": (
                 "gpt-6-luna",
                 "read-only unless edit is explicit",
             ),
-            "focused validation": ("haiku-5-5", "build artifacts only"),
+            "focused validation": ("gpt-6-luna", "build artifacts only"),
             "noisy validation": ("gemini-4-hydrogen", "build artifacts only"),
         }
         for task, (model, policy) in cases.items():
@@ -227,6 +230,53 @@ class RouteModelTests(unittest.TestCase):
         self.assertEqual(result["model"], "gpt-6.3-astra")
         self.assertEqual(result["selection_basis"], "semantic-fallback")
         self.assertNotIn("claim_argv", result)
+
+    def test_provider_filtering_does_not_re_enable_exhausted_semantic_fallback(
+        self,
+    ) -> None:
+        request = self.state_request()
+        openai_claim = self.capability.claim_route(
+            self.state, "task-001", 0, "implementation", "gpt-6-2-sol"
+        )
+        self.capability.record_outcome(
+            self.state, "task-001", openai_claim["claimId"], "quota-exhausted"
+        )
+        google_claim = self.capability.claim_route(
+            self.state, "task-001", 2, "implementation", "gemini-4-neon"
+        )
+        self.capability.record_outcome(
+            self.state, "task-001", google_claim["claimId"], "quota-exhausted"
+        )
+        blocked = resolver.resolve(request)
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertEqual(blocked["next_action"], "do_not_dispatch")
+        self.assertEqual(blocked["reason"], "pool:openai/general")
+        self.assertNotIn("agent_type", blocked)
+
+        claim_state = Path(self.temporary.name) / "claim-conflict.json"
+        self.capability.initialize(claim_state, "task-001")
+        ok = self.capability.claim_route(
+            claim_state, "task-001", 0, "noisy validation", "gemini-4-hydrogen"
+        )
+        self.capability.record_outcome(
+            claim_state, "task-001", ok["claimId"], "success"
+        )
+        google = self.capability.claim_route(
+            claim_state, "task-001", 2, "implementation", "gemini-4-neon"
+        )
+        self.capability.record_outcome(
+            claim_state, "task-001", google["claimId"], "quota-exhausted"
+        )
+        self.capability.claim_route(
+            claim_state, "task-001", 4, "implementation", "gpt-6-2-sol"
+        )
+        conflicted = resolver.resolve(
+            request | {"state": {"path": str(claim_state), "task_id": "task-001"}}
+        )
+        self.assertEqual(conflicted["status"], "blocked")
+        self.assertEqual(conflicted["next_action"], "do_not_dispatch")
+        self.assertEqual(conflicted["reason"], "claim-conflict")
+        self.assertNotIn("agent_type", conflicted)
 
     def test_state_task_mismatch_is_rejected(self) -> None:
         request = self.state_request()

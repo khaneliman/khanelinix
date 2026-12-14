@@ -48,6 +48,8 @@ let
   mkGatewayAgent =
     {
       alias,
+      provider,
+      nativeModel,
       description,
       name,
       reasoningEffort ? null,
@@ -58,18 +60,24 @@ let
       inherit name;
       description = "Explicit model route only. ${description}";
       projection = "gateway";
-      providers = [
-        "claudeCode"
-        "codex"
-        "opencode"
-      ];
+      # Keep first-party specialists usable even without a running proxy.
+      providers =
+        lib.optional (provider == "claude") "claudeCode"
+        ++ lib.optional (provider == "codex") "codex"
+        ++ lib.optionals gatewayAvailable (
+          [ "opencode" ]
+          ++ lib.optionals (provider == "antigravity") [
+            "codex"
+            "claudeCode"
+          ]
+        );
       tools = if write then writeTools else readOnlyTools;
       model = {
         claude = alias;
-        codex = alias;
+        codex = if provider == "codex" then nativeModel else alias;
         opencode = "cliproxyapi/${alias}";
       };
-      model_provider.codex = "cliproxyapi";
+      model_provider.codex = if provider == "codex" then "openai" else "cliproxyapi";
       model_reasoning_effort = {
         codex = reasoningEffort;
       }
@@ -188,9 +196,7 @@ let
     };
   };
 
-  gatewayAgents = lib.optionalAttrs gatewayAvailable (
-    lib.mapAttrs (_name: mkGatewayAgent) modelRouting.gatewayAgentSpecs
-  );
+  gatewayAgents = lib.mapAttrs (_name: mkGatewayAgent) modelRouting.gatewayAgentSpecs;
 
   agents = semanticAgents // gatewayAgents;
 

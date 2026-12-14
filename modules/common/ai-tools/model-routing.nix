@@ -86,6 +86,8 @@ let
     inherit name;
     alias = model.gateway_alias;
     inherit (model) description;
+    provider = model.upstream_provider;
+    nativeModel = model.upstream_model;
     reasoningEffort = model.reasoning_effort;
     inherit (model) write;
     workspaceWrite = model.workspace_write;

@@ -414,7 +414,7 @@ class ModelRoutingTests(unittest.TestCase):
         self.assertIn(
             'tools: "Read, Bash, Grep, Glob"', projection["claude"]["fable-5-2"]
         )
-        self.assertEqual(projection["codex"]["fable-5-2"]["sandbox_mode"], "read-only")
+        self.assertNotIn("fable-5-2", projection["codex"])
         self.assertIn('"edit": "deny"', projection["opencode"]["fable-5-2"])
 
     @unittest.skipUnless(shutil.which("nix"), "nix is not installed")
@@ -437,9 +437,21 @@ class ModelRoutingTests(unittest.TestCase):
             )
 
             for provider, agents in projection.items():
-                gateway_agents = (
-                    models if gateway_available and provider != "copilot" else {}
-                )
+                gateway_agents = {
+                    name: model
+                    for name, model in models.items()
+                    if provider == model["upstream_provider"]
+                    or (
+                        gateway_available
+                        and (
+                            provider == "opencode"
+                            or (
+                                provider in ("claude", "codex")
+                                and model["subscription"] == "google"
+                            )
+                        )
+                    )
+                }
                 expected_names = roles.keys() | gateway_agents.keys()
                 with self.subTest(
                     gateway_available=gateway_available,
@@ -472,6 +484,12 @@ class ModelRoutingTests(unittest.TestCase):
                                 ]
 
                         if provider == "codex":
+                            native = (
+                                gateway_model
+                                and gateway_model["subscription"] == "openai"
+                            )
+                            if native:
+                                expected_model = gateway_model["upstream_model"]
                             self.assertEqual(agent["name"], name)
                             self.assertEqual(agent["model"], expected_model)
                             self.assertEqual(
@@ -480,7 +498,10 @@ class ModelRoutingTests(unittest.TestCase):
                             if gateway_model is None:
                                 self.assertNotIn("model_provider", agent)
                             else:
-                                self.assertEqual(agent["model_provider"], "cliproxyapi")
+                                self.assertEqual(
+                                    agent["model_provider"],
+                                    "openai" if native else "cliproxyapi",
+                                )
                                 self.assertEqual(
                                     agent["sandbox_mode"],
                                     "workspace-write"

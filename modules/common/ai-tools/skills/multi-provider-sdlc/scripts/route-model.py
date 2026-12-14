@@ -216,6 +216,16 @@ def native_model_ids(
     ]
 
 
+def semantic_model_id(
+    registry: dict[str, Any], role: str, provider: str, gateway: bool
+) -> str | None:
+    profile = registry["semantic_roles"][role]
+    if gateway and provider in profile["gateway"]:
+        return profile["gateway"][provider]
+    matches = native_model_ids(registry, provider, profile["native"][provider])
+    return matches[0] if len(matches) == 1 else None
+
+
 def select(request: Any) -> dict[str, Any]:
     registry, digest = capability.load_registry_context()
     validate(request, registry)
@@ -243,13 +253,14 @@ def select(request: Any) -> dict[str, Any]:
     if not request["gateway"]:
         dispatch = semantic_dispatch(registry, route["semantic_role"], provider, False)
         if state_request or "subscription" in request:
-            matches = native_model_ids(registry, provider, dispatch["model"])
-            if len(matches) != 1:
+            model_id = semantic_model_id(
+                registry, route["semantic_role"], provider, False
+            )
+            if model_id is None:
                 return result | {
                     "status": "blocked",
                     "reason": "native profile has no unique quota route",
                 }
-            model_id = matches[0]
             model = registry["models"][model_id]
             if (
                 request.get("subscription", model["subscription"])
@@ -283,19 +294,48 @@ def select(request: Any) -> dict[str, Any]:
     candidates = [
         item
         for item in plan["candidates"]
-        if "subscription" not in request
-        or item["subscription"] == request["subscription"]
+        if (
+            "subscription" not in request
+            or item["subscription"] == request["subscription"]
+        )
+        and (
+            provider == "opencode"
+            or registry["models"][item["model"]]["upstream_provider"]
+            in (provider, "antigravity")
+        )
     ]
     if not candidates:
-        if "subscription" not in request and plan["semanticFallback"]:
-            return (
-                result
-                | {"status": "ready", "selection_basis": "semantic-fallback"}
-                | semantic_dispatch(registry, route["semantic_role"], provider, True)
+        reason = plan["semanticFallbackReason"]
+        if (
+            "subscription" not in request
+            and plan["semanticFallback"]
+            and not plan["claimConflicts"]
+        ):
+            fallback_id = semantic_model_id(
+                registry, route["semantic_role"], provider, True
             )
+            if fallback_id is None:
+                reason = "native profile has no unique quota route"
+            else:
+                reason = capability.route_block_reason(
+                    state,
+                    fallback_id,
+                    registry["models"][fallback_id],
+                    include_named_surface=False,
+                )
+                if reason is None:
+                    return (
+                        result
+                        | {"status": "ready", "selection_basis": "semantic-fallback"}
+                        | semantic_dispatch(
+                            registry, route["semantic_role"], provider, True
+                        )
+                    )
+        elif plan["claimConflicts"] and not reason:
+            reason = "claim-conflict"
         return result | {
             "status": "blocked",
-            "reason": plan["semanticFallbackReason"] or "no eligible route",
+            "reason": reason or "no eligible route",
             "blocked": plan["blocked"],
         }
 
@@ -306,8 +346,11 @@ def select(request: Any) -> dict[str, Any]:
         "selection_basis": "canonical-order",
         "agent_type": model_id,
         "model_id": model_id,
-        "model": ("cliproxyapi/" if provider == "opencode" else "")
-        + model["gateway_alias"],
+        "model": model["upstream_model"]
+        if provider == model["upstream_provider"]
+        else (
+            ("cliproxyapi/" if provider == "opencode" else "") + model["gateway_alias"]
+        ),
         "subscription": model["subscription"],
         "reasoning_effort": model["reasoning_effort"]
         if provider == "codex" or (provider == "claude" and model_id.endswith("-astra"))
@@ -450,8 +493,12 @@ def select_t3(
     }
 
 
-def resolve(request: Any) -> dict[str, Any]:
-    result = select(request)
+def finalize_resolution(
+    result: dict[str, Any],
+    state_request: dict[str, Any] | None = None,
+    *,
+    gateway: bool = False,
+) -> dict[str, Any]:
     result["next_action"] = {
         "ready": "dispatch",
         "blocked": "do_not_dispatch",
@@ -460,14 +507,14 @@ def resolve(request: Any) -> dict[str, Any]:
     if result["status"] == "ready" and "target" in result:
         result["next_action"] = "delegate_task"
     if result["status"] == "claim_required":
-        state = request["state"]
+        assert state_request is not None
         result["record_argv"] = [
             "python3",
             str(CAPABILITY_PATH),
             "--state",
-            state["path"],
+            state_request["path"],
             "--task-id",
-            state["task_id"],
+            state_request["task_id"],
             "record",
             "--claim-id",
             "<claimId>",
@@ -475,10 +522,16 @@ def resolve(request: Any) -> dict[str, Any]:
             "<outcome>",
         ]
         outcomes = capability.OUTCOMES
-        if not request["gateway"]:
+        if not gateway:
             outcomes = outcomes - {"agent-type-unavailable", "agent-type-available"}
         result["outcomes"] = sorted(outcomes)
     return result
+
+
+def resolve(request: Any) -> dict[str, Any]:
+    return finalize_resolution(
+        select(request), request.get("state"), gateway=request["gateway"]
+    )
 
 
 def main() -> int:
