@@ -217,6 +217,16 @@ in
             empty = "{}";
             jqOperation = ''
               $dynamic
+              | if (.agents | type) == "object" then
+                  .agents |= with_entries(select(
+                    .key as $name
+                    | (${builtins.toJSON (lib.attrNames codexAgentRoles)} | index($name)) != null
+                      or ((.value | if type == "object" then .config_file else null end) as $file
+                          | if ($file | type) == "string" then
+                              ($file | test("^/nix/store/[a-z0-9]{32}-codex-agent-[a-zA-Z0-9_-]+$") and endswith("-codex-agent-" + $name)) | not
+                            else true end)
+                  ))
+                else . end
               | if (.model_catalog_json // "" | startswith(${builtins.toJSON gateway.catalogPrefix})) then
                 del(.model_catalog_json)
               else
@@ -226,7 +236,7 @@ in
             path = "${codexConfigPath}/config.toml";
             staticSettings = tomlFormat.generate "codex-no-settings" { };
             mode = "600";
-            verboseMsg = "Removing the managed model catalog from Codex settings";
+            verboseMsg = "Pruning retired managed Codex agents and catalogs";
           }
         );
       }
