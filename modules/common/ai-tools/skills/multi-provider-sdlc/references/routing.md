@@ -334,6 +334,17 @@ no-op when the pool is not exhausted. Record the next attempt normally. A new
 quota failure blocks the pool again; another recovery requires a newly confirmed
 reset. Keep the existing state file rather than erasing failures.
 
+### Native CLI selection
+
+For authorized CLI work outside T3, use `ai-subscriptions --task "<need>"` (or
+`python3 <skill-root>/scripts/subscriptions.py` with the same arguments) to
+select a native CLI using live login and catalog checks. Pass `--state` and
+`--task-id` together for retries; claim before launch and record outcomes as
+below. `--subscription` pins one plan. Treat `argv_prefix` as an argument array,
+not a shell command. Add the job's sandbox, tool restrictions and prompt; never
+rerun a started job automatically. Without `--task`, only check availability.
+Catalog presence does not prove inference or remaining quota.
+
 ### T3 native dispatch
 
 `route-model.py` accepts the live `orchestrator_capabilities` result in the
@@ -344,12 +355,13 @@ unsupported effort values are not dispatched. Multiple matching account
 instances require narrowing the catalog. Keep quota state scoped to the accounts
 represented in that catalog; model identity alone does not establish billing.
 
-Subscription constraints and task-state claims work without a gateway. A native
-local CLI remains on its configured semantic profile; a different subscription
-requires T3 capabilities or an explicitly configured gateway invocation. T3
-targets do not use local model-named agent registrations, and native success
-does not reopen a failed local named-agent surface. Claim revisions, provider
-quota failures, and categorical outcomes retain the same protections.
+Subscription constraints and task-state claims work without a gateway. Inside
+`route-model.py`, a native local CLI stays on its configured semantic profile
+unless T3 capabilities or an explicit gateway invocation is active; outside T3,
+`ai-subscriptions --task` selects across native CLIs directly. T3 targets do not
+use local model-named agent registrations, and native success does not reopen a
+failed local named-agent surface. Claim revisions, provider quota failures, and
+categorical outcomes retain the same protections.
 
 - Google: Opus and Sonnet share `claude-gpt`; Gemini Carbon, Neon, Hydrogen and
   Flash share `gemini`. Legacy Argon accounts retain `gemini-argon` when
