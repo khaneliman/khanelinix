@@ -13,11 +13,11 @@ by `route-model.py` and its JSON contract.
 
 <!-- BEGIN GENERATED SUBSCRIPTIONS -->
 
-| Subscription         | Model agents                                                                                                                                                            |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OpenAI (Codex)       | `gpt-6-luna`, `gpt-5-6-terra`, `gpt-6-3-astra`, `gpt-6-2-sol`, `gpt-6-2-astra`, `gpt-6-1-sol`, `gpt-6-astra`                                                            |
-| Anthropic            | `opus-5-5`, `fable-5-2`, `sonnet-5-5`, `haiku-5-5`                                                                                                                      |
-| Google (Antigravity) | `gpt-oss-120b`, `google-opus-5-5`, `google-sonnet-5-5`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-argon`, `gemini-4-hydrogen`, `gemini-3-8-flash`, `gemini-3-1-pro` |
+| Subscription         | Model agents                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| OpenAI (Codex)       | `gpt-6-luna`, `gpt-5-6-terra`, `gpt-6-3-astra`, `gpt-6-2-sol`, `gpt-6-2-astra`, `gpt-6-1-sol`, `gpt-6-astra`        |
+| Anthropic            | `opus-5-5`, `fable-5-2`, `sonnet-5-5`, `haiku-5-5`                                                                  |
+| Google (Antigravity) | `google-opus-5-5`, `google-sonnet-5-5`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3-8-flash` |
 
 <!-- END GENERATED SUBSCRIPTIONS -->
 
@@ -43,8 +43,8 @@ These are routing preferences, not head-to-head guarantees:
 Use the smaller models for settled, narrow work: Luna for mechanical changes and
 reproductions, Haiku for focused checks, and Hydrogen for noisy test runs. See
 the [Hydrogen](routing-evidence-2026-11.md) and
-[Neon versus Carbon](routing-evidence-2026-12.md) comparisons. Carbon, Argon and
-Gemini 3.8 Flash remain explicit-only.
+[Neon versus Carbon](routing-evidence-2026-12.md) comparisons. Carbon and Gemini
+3.8 Flash remain explicit-only.
 
 Antigravity's Orchestrator modes pair a planner model, which explores, writes
 the plan, and reviews progress, with a faster executor that searches, edits,
@@ -353,9 +353,9 @@ targets do not use local model-named agent registrations, and native success
 does not reopen a failed local named-agent surface. Claim revisions, provider
 quota failures, and categorical outcomes retain the same protections.
 
-- Google: Opus, Sonnet, and GPT-OSS share `claude-gpt`; Gemini Carbon, Neon,
-  Hydrogen, Flash, and Pro share `gemini`. Legacy Argon accounts retain
-  `gemini-argon` when Antigravity reports that separate weekly window. Run
+- Google: Opus and Sonnet share `claude-gpt`; Gemini Carbon, Neon, Hydrogen and
+  Flash share `gemini`. Legacy Argon accounts retain `gemini-argon` when
+  Antigravity reports that separate weekly window. Run
   [check-google-quota](../scripts/check-google-quota.sh) once before Google
   dispatch when `codexbar` is available.
 - OpenAI: Luna, Terra, Sol, and Astra share `general` conservatively. Do not
@@ -398,8 +398,7 @@ quota failures, and categorical outcomes retain the same protections.
 A quota fallback must still fit the task: Luna or Haiku is suitable for a narrow
 mechanical packet, not a silent downgrade for an unresolved cross-cutting
 design. Rescope or let the parent continue if no capable route remains. Keep
-Terra explicit-only and GPT-OSS as a legacy validation fallback, not a preferred
-use of Google quota. Prefer a reviewer from another model family when available
+Terra explicit-only. Prefer a reviewer from another model family when available
 and useful; do not duplicate routine work merely to balance subscriptions or
 manufacture diversity.
 

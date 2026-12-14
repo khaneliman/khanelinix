@@ -17,15 +17,12 @@
 		"google": {
 			"label": "Google (Antigravity)",
 			"model_agents": [
-				"gpt-oss-120b",
 				"google-opus-5-5",
 				"google-sonnet-5-5",
 				"gemini-4-carbon",
 				"gemini-4-neon",
-				"gemini-4-argon",
 				"gemini-4-hydrogen",
-				"gemini-3-8-flash",
-				"gemini-3-1-pro"
+				"gemini-3-8-flash"
 			]
 		},
 		"anthropic": {
@@ -160,20 +157,6 @@
 			"workspace_write": true,
 			"publish_alias": true
 		},
-		"gemini-4-argon": {
-			"subscription": "google",
-			"model_family": "google-gemini",
-			"quota_pool": "gemini-argon",
-			"upstream_provider": "antigravity",
-			"upstream_model": "gemini-4-argon-high",
-			"gateway_alias": "claude-gemini-4-argon",
-			"display_name": "Google · Gemini 4 Argon",
-			"description": "Google Gemini 4 Argon gateway worker for explicit legacy requests.",
-			"reasoning_effort": null,
-			"write": true,
-			"workspace_write": true,
-			"publish_alias": true
-		},
 		"gemini-4-hydrogen": {
 			"subscription": "google",
 			"model_family": "google-gemini",
@@ -202,20 +185,6 @@
 			"workspace_write": true,
 			"publish_alias": true
 		},
-		"gemini-3-1-pro": {
-			"subscription": "google",
-			"model_family": "google-gemini",
-			"quota_pool": "gemini",
-			"upstream_provider": "antigravity",
-			"upstream_model": "gemini-pro-agent",
-			"gateway_alias": "claude-gemini-3.1-pro",
-			"display_name": "Google · Gemini 3.1 Pro",
-			"description": "Google Gemini 3.1 Pro gateway worker for explicit legacy proxy requests.",
-			"reasoning_effort": null,
-			"write": false,
-			"workspace_write": false,
-			"publish_alias": true
-		},
 		"google-sonnet-5-5": {
 			"subscription": "google",
 			"model_family": "anthropic-claude",
@@ -242,20 +211,6 @@
 			"reasoning_effort": null,
 			"write": false,
 			"workspace_write": false,
-			"publish_alias": true
-		},
-		"gpt-oss-120b": {
-			"subscription": "google",
-			"model_family": "openai-gpt",
-			"quota_pool": "claude-gpt",
-			"upstream_provider": "antigravity",
-			"upstream_model": "gpt-oss-120b-medium",
-			"gateway_alias": "claude-gpt-oss-120b",
-			"display_name": "Google · GPT-OSS 120B",
-			"description": "Google GPT-OSS 120B gateway worker for noisy test execution, validation summaries, and inexpensive independent checks.",
-			"reasoning_effort": null,
-			"write": false,
-			"workspace_write": true,
 			"publish_alias": true
 		},
 		"opus-5-5": {
@@ -325,13 +280,10 @@
 		"gpt-6-luna",
 		"gemini-4-carbon",
 		"gemini-4-neon",
-		"gemini-4-argon",
 		"gemini-4-hydrogen",
 		"gemini-3-8-flash",
-		"gemini-3-1-pro",
 		"google-sonnet-5-5",
-		"google-opus-5-5",
-		"gpt-oss-120b"
+		"google-opus-5-5"
 	],
 	"gateway_defaults": {
 		"claude": "opus-5-5",

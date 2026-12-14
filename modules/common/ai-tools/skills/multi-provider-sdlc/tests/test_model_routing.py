@@ -147,7 +147,6 @@ class ModelRoutingTests(unittest.TestCase):
             "gpt-6-2-astra",
             "gpt-6-astra",
             "gemini-4-carbon",
-            "gemini-4-argon",
             "gemini-3-8-flash",
         ):
             with self.subTest(model=model):
