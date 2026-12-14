@@ -490,6 +490,12 @@ class ModelRoutingTests(unittest.TestCase):
                             )
                             if native:
                                 expected_model = gateway_model["upstream_model"]
+                            self.assertEqual(
+                                agent.get("features", {}).get("apps"),
+                                False
+                                if name in ("google-opus-5-5", "google-sonnet-5-5")
+                                else None,
+                            )
                             self.assertEqual(agent["name"], name)
                             self.assertEqual(agent["model"], expected_model)
                             self.assertEqual(

@@ -78,6 +78,7 @@ let
         opencode = "cliproxyapi/${alias}";
       };
       model_provider.codex = if provider == "codex" then "openai" else "cliproxyapi";
+      disableApps = provider == "antigravity" && lib.hasPrefix "claude-" nativeModel;
       model_reasoning_effort = {
         codex = reasoningEffort;
       }
@@ -314,6 +315,9 @@ let
     }
     // lib.optionalAttrs (modelReasoningEffort != null) {
       model_reasoning_effort = requireSafeText "Codex reasoning effort" modelReasoningEffort;
+    }
+    // lib.optionalAttrs (agent.disableApps or false) {
+      features.apps = false;
     }
     // lib.optionalAttrs (modelProvider != null) {
       model_provider = requireSafeText "Codex provider ID" modelProvider;
