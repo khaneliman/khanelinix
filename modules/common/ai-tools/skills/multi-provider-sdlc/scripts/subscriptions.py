@@ -8,6 +8,7 @@ import os
 import runpy
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 router = runpy.run_path(str(Path(__file__).with_name("route-model.py")))
@@ -128,10 +129,32 @@ def select(registry, state, task, status, subscription=None):
     return None
 
 
+def notify(status, path):
+    # Never persist command output, credentials or account identifiers.
+    issues = {
+        k: v
+        for k, v in status.items()
+        if v not in ("listed", "authenticated", "gateway-only")
+    }
+    previous = json.loads(path.read_text()) if path.exists() else {}
+    if issues == previous:
+        return
+    message = ", ".join(sorted(issues)) if issues else "Native catalogs recovered"
+    subprocess.run(
+        ["notify-send", "AI subscription preflight", message], check=True, timeout=10
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
+        json.dump(issues, f)
+    os.replace(f.name, path)
+
+
 def main():
     registry, digest = capability.load_registry_context()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--notify", action="store_true")
+    mode.add_argument(
         "--task", choices=[route["need"] for route in registry["task_routes"]]
     )
     parser.add_argument("--subscription", choices=registry["subscription_order"])
@@ -179,6 +202,9 @@ def main():
             )
         result = router["finalize_resolution"](result, state_request, gateway=False)
         print(json.dumps(result))
+    elif args.notify:
+        cache = Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache"))
+        notify(status, cache / "ai-subscriptions" / "issues.json")
     else:
         print(json.dumps({"native": status, "inference": "not-tested"}))
     return 0
