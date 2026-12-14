@@ -360,9 +360,11 @@ in
             btop = enabled;
             cava = enabled;
             delta = enabled;
-            firefox.profiles.${config.khanelinix.user.name} = {
-              enable = config.khanelinix.programs.graphical.browsers.firefox.enable;
-              force = true;
+            firefox.profiles = mkIf config.khanelinix.programs.graphical.browsers.firefox.enable {
+              ${config.khanelinix.user.name} = {
+                enable = true;
+                force = true;
+              };
             };
             fish = enabled;
             # Static local settings avoid upstream generated palette imports during eval.
