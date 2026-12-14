@@ -250,7 +250,7 @@
 			"upstream_model": "claude-sonnet-5-5",
 			"gateway_alias": "claude-sonnet-5-5",
 			"display_name": "Anthropic · Sonnet 5.5",
-			"description": "Anthropic Sonnet 5.5 gateway worker for provisional bounded implementation, UI iteration, and routine review trials.",
+			"description": "Anthropic Sonnet 5.5 gateway worker for explicit bounded implementation, UI iteration, and routine tasks.",
 			"reasoning_effort": null,
 			"write": true,
 			"workspace_write": true,
@@ -480,13 +480,6 @@
 			"fallbacks": ["gemini-4-neon", "opus-5-5", "gpt-6-2-sol"],
 			"semantic_role": "reviewer",
 			"write_policy": "read-only"
-		},
-		{
-			"need": "bounded Sonnet trial",
-			"preferred": ["sonnet-5-5"],
-			"fallbacks": ["gpt-6-2-sol", "opus-5-5"],
-			"semantic_role": "implementer",
-			"write_policy": "workspace write"
 		},
 		{
 			"need": "multimodal analysis",

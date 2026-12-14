@@ -141,7 +141,6 @@ class RouteModelTests(unittest.TestCase):
             "ambiguous diagnosis": ("gpt-6-3-astra", "read-only"),
             "routine code review": ("gpt-6-3-astra", "read-only"),
             "plan or code review": ("opus-5-5", "read-only"),
-            "bounded Sonnet trial": ("sonnet-5-5", "workspace write"),
             "multimodal analysis": ("gemini-4-neon", "read-only"),
             "obvious lookup or mechanical one-file edit": (
                 "gpt-6-luna",

@@ -77,23 +77,20 @@ read-only probe on that client. For an unsupported Astra route, record
 `route-unavailable` and replan. Sol can still serve that task. For a shared
 OpenAI quota failure, use an independent pool instead.
 
-Sonnet 5.5 is a provisional candidate, not a blanket replacement for Opus. Use
-`bounded Sonnet trial` for an intentional implementation or UI experiment; keep
-review trials read-only even when the selected model can write. Compare against
-the current default on representative local tasks before promotion. Sol 6.1 also
-has limited independent evidence at this snapshot date. See the
-[September 2026 evidence and adoption criteria](routing-evidence-2026-09.md).
-The
-[October 2026 Artificial Analysis snapshot](aa-intelligence-index-2026-10.md)
-places each model by general capability and cost per task: Luna is the cheapest,
-Sol is the best value above 50, and Opus at xhigh is the strongest at
+Sonnet 5.5 stays explicit-only rather than holding an automatic task route; keep
+review calls read-only even when the selected model can write. See the
+[September 2026 evidence](routing-evidence-2026-09.md) and the
+[October 2026 Artificial Analysis snapshot](aa-intelligence-index-2026-10.md),
+which places each model by general capability and cost per task: Luna is the
+cheapest, Sol is the best value above 50, and Opus at xhigh is the strongest at
 Astra-level cost. Use it for tiering, not to override review-specific evidence.
 
 The named task preferences below apply to T3 and gateway selection. Local native
 dispatch uses provider-specific semantic-role profiles, not the named-model
 ranking: for example, both review needs use the native `reviewer` profile. Do
-not claim a trial or multimodal route ran unless the actual model and harness
-support it. Every subscription requires a live route and current authentication.
+not claim a multimodal or explicit model route ran unless the actual model and
+harness support it. Every subscription requires a live route and current
+authentication.
 
 ## Preferred routes
 
@@ -111,7 +108,6 @@ support it. Every subscription requires a live route and current authentication.
 | ambiguous diagnosis                        | `gpt-6-3-astra`                              | `opus-5-5`, `gemini-4-neon`, `gpt-6-2-sol`                                                 | `debugger`     | read-only                         |
 | plan or code review                        | `opus-5-5`, `gpt-6-3-astra`, `gemini-4-neon` | `gpt-6-2-sol`, `fable-5-2`, `google-opus-5-5`                                              | `reviewer`     | read-only                         |
 | routine code review                        | `gpt-6-3-astra`                              | `gemini-4-neon`, `opus-5-5`, `gpt-6-2-sol`                                                 | `reviewer`     | read-only                         |
-| bounded Sonnet trial                       | `sonnet-5-5`                                 | `gpt-6-2-sol`, `opus-5-5`                                                                  | `implementer`  | workspace write                   |
 | multimodal analysis                        | `gemini-4-neon`                              | `gpt-6-3-astra`, `opus-5-5`, `gemini-4-hydrogen`                                           | `explorer`     | read-only                         |
 
 For explicit three-provider deliberation, use Anthropic `opus-5-5`, Google

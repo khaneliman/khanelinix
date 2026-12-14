@@ -167,6 +167,12 @@ class ModelRoutingTests(unittest.TestCase):
                     self.assertNotIn(model, models, surface)
                 self.assertTrue(self.registry["models"][model]["publish_alias"])
                 self.assertIn(model, self.registry["cliproxy_alias_order"])
+        for surface, models in automatic.items():
+            self.assertNotIn("sonnet-5-5", models, surface)
+        self.assertNotIn(
+            "bounded Sonnet trial",
+            {route["need"] for route in self.registry["task_routes"]},
+        )
 
     def test_astra_gateway_effort_tracks_generation(self) -> None:
         self.assertEqual(
