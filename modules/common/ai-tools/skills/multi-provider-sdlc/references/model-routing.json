@@ -176,7 +176,7 @@
 			"model_family": "google-gemini",
 			"quota_pool": "gemini",
 			"upstream_provider": "antigravity",
-			"upstream_model": "gemini-3.8-flash-high",
+			"upstream_model": "gemini-3.8-flash-tiered",
 			"gateway_alias": "claude-gemini-3.8-flash",
 			"display_name": "Google · Gemini 3.8 Flash",
 			"description": "Google Gemini 3.8 Flash gateway worker for explicit model-selected tasks.",
