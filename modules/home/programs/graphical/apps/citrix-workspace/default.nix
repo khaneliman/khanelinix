@@ -96,6 +96,10 @@ in
     home = {
       packages = [ pkgs.citrix-workspace ];
 
+      # The HDX Teams media engine can keep the webcam and its self-view window
+      # after the remote call ends; wfica respawns it without the device.
+      shellAliases.citrix-release-camera = "pkill -x HdxRtcEngine";
+
       # Generate wfclient.ini configuration file
       file.".ICAClient/wfclient.ini" = {
         text = ''
