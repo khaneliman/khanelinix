@@ -14,6 +14,10 @@ _: _final: prev: {
     patches = [ ];
     prePatch = "";
     postPatch = ''
+      # Qt 6.12 cannot distinguish a single record from a QList here.
+      substituteInPlace src/helper/FilesystemBackend.cpp \
+        --replace-fail 'filesystems.append({uuid, label, {}});' \
+          'filesystems.append(FilesystemInfo{uuid, label, {}});'
       substituteInPlace src/main.cpp \
         --replace-fail \
           /usr/share/btrfs-assistant/translations \

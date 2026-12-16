@@ -130,7 +130,13 @@ in
             ;
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          inherit (pkgs.yaziPlugins) restore;
+          # Keep one-key trash recovery at the last revision packaged by nixpkgs.
+          restore = pkgs.fetchFromGitHub {
+            owner = "boydaihungst";
+            repo = "restore.yazi";
+            rev = "864dd054e0c8029dc90e8a62067945cf053d6533";
+            hash = "sha256-HRnHjCTvcuX0R2uDQQRqCF8sWtIquSyt8veSgk7MTqk=";
+          };
         };
 
         # Yazi configuration

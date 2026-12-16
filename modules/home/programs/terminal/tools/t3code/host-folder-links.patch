@@ -1,21 +1,12 @@
 diff --git a/apps/web/src/components/files/filePath.test.ts b/apps/web/src/components/files/filePath.test.ts
-index ca30f7f5..9481aab9 100644
+index 5d76143..2cd5360 100644
 --- a/apps/web/src/components/files/filePath.test.ts
 +++ b/apps/web/src/components/files/filePath.test.ts
-@@ -1,6 +1,6 @@
- import { describe, expect, it } from "vite-plus/test";
- 
--import { fileBreadcrumbChildren, fileBreadcrumbs } from "./filePath";
-+import { fileBreadcrumbChildren, fileBreadcrumbs, joinHostPath } from "./filePath";
- 
- describe("fileBreadcrumbs", () => {
-   it("starts host paths outside the workspace at the filesystem root", () => {
-@@ -41,3 +41,23 @@ describe("fileBreadcrumbChildren", () => {
-     ]);
+@@ -47,4 +47,22 @@ describe("joinHostPath", () => {
+     expect(joinHostPath("C:/", "src/index.ts")).toBe("C:\\src\\index.ts");
+     expect(joinHostPath("/home/a\\b", "c.ts")).toBe("/home/a\\b/c.ts");
    });
- });
 +
-+describe("joinHostPath", () => {
 +  it.each(["/other/scratch\\", "/other/C:\\archive"])(
 +    "preserves literal backslashes in the POSIX root %s",
 +    (root) => {
@@ -33,7 +24,7 @@ index ca30f7f5..9481aab9 100644
 +      "C:\\Users\\me\\other\\docs\\readme.md",
 +    );
 +  });
-+});
+ });
 diff --git a/apps/web/src/components/files/fileTreeDragMention.test.ts b/apps/web/src/components/files/fileTreeDragMention.test.ts
 index 30c8ccb9..2b3b1d3a 100644
 --- a/apps/web/src/components/files/fileTreeDragMention.test.ts
