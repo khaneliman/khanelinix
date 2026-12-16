@@ -31,5 +31,9 @@ in
       unzip
       wget
     ];
+
+    # The Home Manager zsh module runs compinit itself, after it has extended
+    # fpath. A second system-wide run only slows every shell start.
+    programs.zsh.enableGlobalCompInit = false;
   };
 }

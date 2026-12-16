@@ -18,7 +18,11 @@ in
   ];
 
   config = mkIf cfg.enable {
-    programs.zsh.enable = mkDefault true;
+    programs.zsh = {
+      enable = mkDefault true;
+      # The Home Manager zsh module loads bashcompinit itself.
+      enableBashCompletion = false;
+    };
 
     homebrew = {
       brews = [
