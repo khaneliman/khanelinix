@@ -12,6 +12,17 @@ let
 in
 {
   config = mkIf cfg.enable {
+    services.swaync.style = mkIf config.khanelinix.programs.graphical.addons.swaync.enable (
+      import (lib.getFile "modules/home/programs/graphical/addons/swaync/style.nix") {
+        inherit config;
+        overrides = {
+          surface = palette.nord0.hex;
+          hover = palette.nord3.hex;
+          secondary = palette.nord8.hex;
+        };
+      }
+    );
+
     programs = {
       alacritty.settings.general.import = [
         "${pkgs.alacritty-theme}/share/alacritty-theme/nord.toml"
