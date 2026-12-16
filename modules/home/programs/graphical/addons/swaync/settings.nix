@@ -7,6 +7,10 @@
 let
   inherit (lib) getExe getExe';
 
+  network = import (lib.getFile "modules/home/programs/graphical/network-action.nix") {
+    inherit lib osConfig pkgs;
+  };
+
   launch = label: command: {
     inherit label;
     command = "${getExe' config.services.swaync.package "swaync-client"} -cp -sw && exec ${command}";
@@ -124,7 +128,7 @@ in
     buttons-grid = {
       buttons-per-row = 2;
       actions = [
-        (launch "   Network settings   ↗" (getExe' pkgs.networkmanagerapplet "nm-connection-editor"))
+        (launch "   ${network.label}   ↗" network.command)
         (launch "   Bluetooth   ↗" (getExe' pkgs.blueman "blueman-manager"))
       ];
     };
