@@ -1,3 +1,69 @@
+let
+  onCleanBranch = action: /* Bash */ ''
+    !f() {
+        if [ "$#" -gt 1 ]; then
+            echo 'Expected at most one branch name.' >&2
+            return 1
+        fi
+        current=$(git branch --show-current) || return 1
+        branch=$(git check-ref-format --branch "''${1-$current}") || return 1
+        check_worktree() {
+            if [ "$(git branch --show-current)" != "$current" ] ||
+                    ! git diff --quiet -- || ! git diff --cached --quiet --; then
+                echo 'Check your branch and commit or stash your changes first.' >&2
+                return 1
+            fi
+        }
+        confirm_and_fetch() {
+            printf '%s [y/N]: ' "$1"
+            IFS= read -r response || return 1
+            case "$response" in
+                y|Y|yes|YES) git fetch origin "$2" && check_worktree;;
+                *) echo 'Cancelled.'; return 1;;
+            esac
+        }
+        check_worktree || return 1
+        ${action}
+    }; f'';
+
+  refreshBranch = tracking: /* Bash */ ''
+    confirm_and_fetch "Replace local commits on $branch with origin/$branch and switch to it?" \
+        "+refs/heads/$branch:refs/remotes/origin/$branch" &&
+    git -c branch.autoSetupMerge=${tracking} switch --no-overwrite-ignore -C "$branch" "refs/remotes/origin/$branch"
+  '';
+
+  rebaseOnto =
+    base:
+    onCleanBranch /* Bash */ ''
+      base=${base} || return 1
+      confirm_and_fetch "Rebase $branch onto $base?" "refs/heads/$base" &&
+      git switch --no-overwrite-ignore -- "$base" &&
+      git merge --no-overwrite-ignore --ff-only FETCH_HEAD &&
+      git switch --no-overwrite-ignore -- "$branch" || return
+      # Rebase can overwrite ignored files tracked only in intermediate commits.
+      collisions=$(
+          set -o pipefail
+          git log --format= --name-only --no-renames -z "refs/heads/$base..HEAD" -- |
+          while IFS= read -r -d "" file; do
+              # A file or directory symlink can block any ancestor.
+              parent=$file
+              while [ "$parent" != "''${parent%/*}" ]; do
+                  parent=''${parent%/*}
+                  if [ -L "$parent" ] || [ ! -d "$parent" ]; then
+                      file=$parent
+                  fi
+              done
+              printf '%s\0' "$file"
+          done |
+              xargs -0 -r git --literal-pathspecs ls-files --others --directory --
+      ) || return 1
+      if [ -n "$collisions" ]; then
+          printf 'Move untracked files before rebasing:\n%s\n' "$collisions" >&2
+          return 1
+      fi
+      git rebase --no-autostash "refs/heads/$base"
+    '';
+in
 {
   aliases = {
     a = "add";
@@ -90,12 +156,7 @@
     ### Push current to remote
     po = "!echo 'Ah push it' && git push origin && echo 'PUSH IT REAL GOOD'";
     ### Merge Test
-    mergetest = /* Bash */ ''
-      !f() {
-          git merge --no-commit --no-ff "$1";
-          git merge --abort;
-          echo "Merge aborted";
-      }; f'';
+    mergetest = "merge-tree --write-tree -- HEAD";
     ### Rebase interactive against default branch and dev
     ria = "!git rebase -i $(git merge-base HEAD $(git default-branch))";
     rid = "!git rebase -i $(git merge-base HEAD develop)";
@@ -121,38 +182,17 @@
     ### Random dad joke if typo on git add
     dad = "!curl https://icanhazdadjoke.com/ && echo";
 
-    # Fix corrupt git repo
-    fix = /* Bash */ ''
-      !f() {
-        echo "Cleaning empty objects...";
-        find .git/objects/ -type f -empty -delete;
+    # Check repository integrity without pruning recovery data.
+    fix = "fsck --full";
 
-        echo "Fetching from remote...";
-        git fetch -p;
-
-        echo "Checking for corruption...";
-        git fsck --full;
-
-        echo "Attempting to recover from reflog...";
-        git reflog expire --expire=now --all;
-        git gc --prune=now --aggressive;
-
-        echo "Re-checking...";
-        git fsck --full;
-      }; f'';
-
-    ### Forced Pull:
-    #> You have a local branch (e.g. for reviewing), but someone else did a forced push update on the remote branch. A regular git pull will fail, but this will just set the local branch to match the remote branch. BEWARE: this will overwrite any local commits you have made on this branch that haven't been pushed.
-    pullf = /* Bash */ ''
-      !f() {
-          local b=''${1:-$(git rev-parse --abbrev-ref HEAD)};
-          printf 'Reset %s hard to origin/%s? [y/N]: ' "$b" "$b";
-          IFS= read -r response;
-          case "$response" in
-              y|Y|yes|YES) git fetch origin "$b" && git reset --hard "origin/$b";;
-              *) echo 'Not resetting.'; return 1;;
-          esac;
-      }; f'';
+    ### Forced refresh of the current branch only
+    pullf = onCleanBranch ''
+      if [ "$branch" != "$current" ]; then
+          echo 'Check out the requested branch before running pullf.' >&2
+          return 1
+      fi
+      ${refreshBranch "false"}
+    '';
 
     ### Pull only the current branch and dont update refs of all remotes
     pullhead = /* Bash */ ''
@@ -161,58 +201,12 @@
           git pull origin $b;
       }; f'';
 
-    ### Blow up local branch and repull from remote
-    smash = /* Bash */ ''
-      !f() {
-          local b=''${1:-$(git rev-parse --abbrev-ref HEAD)};
-          local base=$(git default-branch);
-          printf 'Delete local branch %s and recreate it from origin/%s? [y/N]: ' "$b" "$b";
-          IFS= read -r response;
-          case "$response" in
-              y|Y|yes|YES)
-                  git checkout "$base";
-                  git branch -D "$b";
-                  git fetch origin "$b";
-                  git checkout "$b";
-                  ;;
-              *) echo 'Not deleting branch.'; return 1;;
-          esac;
-      }; f'';
+    ### Forced refresh and switch to the requested branch
+    smash = onCleanBranch (refreshBranch "true");
 
-    ### Rebase current branch off default branch
-    rbm = /* Bash */ ''
-      !f() {
-          local b=''${1:-$(git rev-parse --abbrev-ref HEAD)};
-          local base=$(git default-branch);
-          printf 'Rebase %s onto %s? [y/N]: ' "$b" "$base";
-          IFS= read -r response;
-          case "$response" in
-              y|Y|yes|YES)
-                  git checkout "$base";
-                  git pull --ff-only origin "$base";
-                  git checkout "$b";
-                  git rebase "$base";
-                  ;;
-              *) echo 'Not rebasing.'; return 1;;
-          esac;
-      }; f'';
-
-    ### Rebase current branch off develop
-    rbd = /* Bash */ ''
-      !f() {
-          local b=''${1:-$(git rev-parse --abbrev-ref HEAD)};
-          printf 'Rebase %s onto develop? [y/N]: ' "$b";
-          IFS= read -r response;
-          case "$response" in
-              y|Y|yes|YES)
-                  git checkout develop;
-                  git pull --ff-only origin develop;
-                  git checkout "$b";
-                  git rebase develop;
-                  ;;
-              *) echo 'Not rebasing.'; return 1;;
-          esac;
-      }; f'';
+    ### Rebase onto the updated default branch or develop
+    rbm = rebaseOnto "$(git default-branch)";
+    rbd = rebaseOnto "develop";
 
     # Sort branch by date
     # Usage: git bd [-a] [-<line_limit>]

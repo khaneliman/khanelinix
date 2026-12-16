@@ -8,8 +8,8 @@ Temporary files stay under $XDG_CACHE_HOME (default: ~/.cache); no host or
 whole-flake evaluation, desktop notification, activation or lock update occurs.
 Codex/OpenCode/editor doubles record argv and status; Git check-ignore and cd
 repository discovery use real Git in a temporary, uncommitted repository.
-Grep and !alias expansion use locked Git; nested alias commands are recorded
-with GIT_EXEC_PATH isolated and all Git network protocols denied.
+Git aliases use disposable repositories with file-only remotes or an argv
+recorder with all protocols denied.
 Darwin window settings are rendered on Linux, not tested on a Darwin runtime.
 llm-gpu uses a fake curl binary that records requests without using the network.
 """
@@ -70,10 +70,12 @@ render = json.loads(r.stdout)
 build = run(["nix-store", "--realise", *render["notifyDrvs"]])
 assert build.returncode == 0, build.stderr
 fish = render["fish"]
+checks = []
 failures = []
 
 
 def check(name, test):
+    checks.append(name)
     try:
         test()
         print("PASS", name, flush=True)
@@ -639,6 +641,9 @@ with tempfile.TemporaryDirectory(prefix="runtime-", dir=cache) as directory:
 
     check("Fish grep native match/no-match/error status and truncation", grep_status)
 
+    # Newlines in caller arguments must remain data, not shell commands.
+    multiline_arg = "topic with spaces\nsecond line"
+
     def command_aliases():
         # Git itself expands !aliases. Its nested git commands hit a recorder,
         # never a real fetch/reset/pull. All protocols are also denied.
@@ -660,7 +665,7 @@ with tempfile.TemporaryDirectory(prefix="runtime-", dir=cache) as directory:
             "GIT_EXEC_PATH": str(recorder),
         }
 
-        def invoke(name, arguments, expected, stdin=None):
+        def invoke(name, arguments, expected):
             calls.unlink(missing_ok=True)
             result = run(
                 [
@@ -672,27 +677,18 @@ with tempfile.TemporaryDirectory(prefix="runtime-", dir=cache) as directory:
                 ],
                 cwd=repository,
                 env=alias_env,
-                input=stdin,
             )
             assert result.returncode == 0, (name, result.stderr)
             actual = [json.loads(line) for line in calls.read_text().splitlines()]
             assert actual == expected, (name, actual, expected)
 
-        # Newlines in caller arguments must remain data, not shell commands.
-        argument = "topic with spaces\nsecond line"
         invoke("pullhead", ["topic"], [["pull", "origin", "topic"]])
-        invoke(
-            "mergetest",
-            [argument],
-            [["merge", "--no-commit", "--no-ff", argument], ["merge", "--abort"]],
-        )
-        invoke(
-            "pullf",
-            [argument],
-            [["fetch", "origin", argument], ["reset", "--hard", "origin/" + argument]],
-            "y\n",
-        )
-        for remote, number in (("origin", "42"), ("origin", ""), ("upstream", "731")):
+        for remote, number in (
+            ("origin", "42"),
+            ("origin", ""),
+            ("upstream", "731"),
+            ("origin", multiline_arg),
+        ):
             invoke(
                 "fetch-pr",
                 [remote] + ([number] if number else []),
@@ -709,6 +705,195 @@ with tempfile.TemporaryDirectory(prefix="runtime-", dir=cache) as directory:
     check(
         "Git native multiline !alias argv and inert fetch-pr refspec", command_aliases
     )
+
+    def branch_aliases():
+        remote = work / "origin"
+        local = work / "checkout"
+        git_env = {
+            "HOME": env["HOME"],
+            "PATH": str(Path(render["git"]).parent) + ":" + env["PATH"],
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_ALLOW_PROTOCOL": "file",
+            "GIT_TERMINAL_PROMPT": "0",
+        }
+
+        def git(*args, cwd=local, succeeds=True, answer="y"):
+            result = run(
+                [
+                    render["git"],
+                    "-c",
+                    "core.hooksPath=/dev/null",
+                    "-c",
+                    "credential.helper=",
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.invalid",
+                    *args,
+                ],
+                cwd=cwd,
+                env=git_env,
+                input=answer + "\n",
+            )
+            assert (result.returncode == 0) == succeeds, (args, result.stderr)
+            return result.stdout.strip() if succeeds else result.returncode
+
+        git("init", "-b", "main", str(remote), cwd=work)
+        (remote / "file").write_text("initial\n")
+        git("add", "file", cwd=remote)
+        git("commit", "-m", "initial", cwd=remote)
+        git("branch", "topic", cwd=remote)
+        git("branch", "develop", cwd=remote)
+        git("clone", remote.as_uri(), str(local), cwd=work)
+        git("config", "fetch.prune", "true")
+        git("config", "rebase.autoStash", "true")
+        for name in [
+            "default-branch",
+            "pullf",
+            "smash",
+            "rbm",
+            "rbd",
+            "fix",
+            "mergetest",
+        ]:
+            git("config", f"alias.{name}", render["commandAliases"][name])
+
+        git("switch", "topic")
+        file = local / "file"
+        file.write_text("local\n")
+        git("commit", "-am", "local")
+        old = git("rev-parse", "HEAD")
+        git("remote", "set-url", "origin", (work / "missing").as_uri())
+        updates = ("pullf", "smash", "rbm", "rbd")
+        fetch_error = git("fetch", "origin", succeeds=False)
+        for name in updates:
+            assert git(name, succeeds=False) == fetch_error
+            assert git("branch", "--show-current") == "topic"
+            assert git("rev-parse", "HEAD") == old
+        git("remote", "set-url", "origin", remote.as_uri())
+        git("pullf", multiline_arg, succeeds=False)
+        git("mergetest", multiline_arg, succeeds=False)
+        git("pullf", "main", succeeds=False)
+        git("pullf", "topic", "main", succeeds=False)
+        git("switch", "--detach")
+        git("pullf", "topic", succeeds=False)
+        assert not git("branch", "--show-current")
+        git("switch", "topic")
+        for name in updates:
+            git(name, "-", succeeds=False)
+            git(name, answer="n", succeeds=False)
+            file.unlink()
+            git(name, succeeds=False)
+            assert not file.exists()
+            file.write_text("staged\n")
+            git("add", "file")
+            git(name, succeeds=False)
+            file.write_text("unstaged\n")
+            git(name, succeeds=False)
+            assert git("show", ":file") == "staged"
+            assert file.read_text() == "unstaged\n"
+            assert git("branch", "--show-current") == "topic"
+            assert git("rev-parse", "topic") == old
+            git("restore", "--staged", "--worktree", "file")
+
+        (remote / "file").write_text("upstream\n")
+        git("commit", "-am", "upstream", cwd=remote)
+        git("fetch", "origin")
+        git("mergetest", "main")
+        git("mergetest", "missing", succeeds=False)
+        git("merge", "origin/main", succeeds=False)
+        file.write_text("resolved\n")
+        git("add", "file")
+        assert git("mergetest", "origin/main", succeeds=False) == 1
+        assert git("rev-parse", "MERGE_HEAD") == git("rev-parse", "origin/main")
+        assert git("show", ":file") == "resolved"
+        assert file.read_text() == "resolved\n"
+        git("merge", "--abort")
+
+        git("branch", "-u", "origin/main")
+        git("pullf")
+        assert git("rev-parse", "topic") == git("rev-parse", "origin/topic")
+        assert git("rev-parse", "--abbrev-ref", "@{u}") == "origin/main"
+        git("fix")
+        assert old in git("reflog", "show", "--format=%H", "topic")
+        assert git("show", f"{old}:file") == "local"
+        git("switch", "main")
+        git("branch", "-m", "topic", "previous-topic")
+        git("switch", "topic", cwd=remote)
+        (remote / "work").write_text("feature\n")
+        git("add", "work", cwd=remote)
+        git("commit", "-m", "fresh", cwd=remote)
+        restricted = work / "single-branch"
+        git(
+            "clone",
+            "--single-branch",
+            "-b",
+            "develop",
+            remote.as_uri(),
+            str(restricted),
+            cwd=work,
+        )
+        git("config", "alias.smash", render["commandAliases"]["smash"], cwd=restricted)
+        git("smash", "topic", cwd=restricted)
+        assert git("branch", "--show-current", cwd=restricted) == "topic"
+        assert git("rev-parse", "HEAD", cwd=restricted) == git(
+            "rev-parse", "HEAD", cwd=remote
+        )
+        assert not git("status", "--porcelain", cwd=restricted)
+
+        git("smash", "topic")
+        assert git("branch", "--show-current") == "topic"
+        assert git("rev-parse", "--abbrev-ref", "@{u}") == "origin/topic"
+        assert git("rev-parse", "HEAD") == git("rev-parse", "HEAD", cwd=remote)
+
+        # Replay can overwrite ignored files even when neither tip tracks them.
+        cache = local / "build cache"
+        artifact = cache / "bin" / "result\nfile"
+        (local / ".git/info/exclude").write_text("build cache\n")
+        artifact.parent.mkdir(parents=True)
+        artifact.write_text("temporary")
+        git("add", "-f", cache.name)
+        git("commit", "-m", "add build output")
+        git("rm", "-r", cache.name)
+        git("commit", "-m", "remove build output")
+        destination = work / "output"
+        (destination / "bin").mkdir(parents=True)
+        for name, base in (("rbm", "main"), ("rbd", "develop")):
+            git("switch", base, cwd=remote)
+            git("commit", "--allow-empty", "-m", base, cwd=remote)
+            git(name, "missing", succeeds=False)
+            git("switch", "topic")
+            tip = git("rev-parse", "HEAD")
+            cache.symlink_to(destination)
+            git(name, "topic", succeeds=False)
+            assert git("rev-parse", "topic") == tip
+            assert cache.readlink() == destination
+            cache.unlink()
+            for path in (cache, artifact, artifact / "local"):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("private")
+                git(name, "topic", succeeds=False)
+                assert git("rev-parse", "topic") == tip
+                assert path.read_text() == "private"
+                path.unlink()
+            artifact.rmdir()
+            artifact.parent.rmdir()
+            cache.rmdir()
+            git(name, "topic")
+            assert git("branch", "--show-current") == "topic"
+            assert git("rev-parse", base) == git("rev-parse", base, cwd=remote)
+            git("merge-base", "--is-ancestor", base, "topic")
+            assert git("show", "topic:work") == "feature"
+            tip = git("rev-parse", "topic")
+            git("switch", base)
+            git("commit", "--allow-empty", "-m", "local base")
+            git("commit", "--allow-empty", "-m", "remote base", cwd=remote)
+            git("switch", "topic")
+            git(name, succeeds=False)
+            assert git("rev-parse", "topic") == tip
+
+    check("Git branch refresh, rebase, recovery and merge state", branch_aliases)
 
     def git_status():
         Path(env["ARGS_FILE"]).unlink(missing_ok=True)
@@ -734,5 +919,7 @@ with tempfile.TemporaryDirectory(prefix="runtime-", dir=cache) as directory:
 
     check("Fish git saved exit status, without invoking code", git_status)
 
-print(f"{17 - len(failures)}/17 groups passed; failures: {failures}")
+print(
+    f"{len(checks) - len(failures)}/{len(checks)} groups passed; failures: {failures}"
+)
 raise SystemExit(bool(failures))
