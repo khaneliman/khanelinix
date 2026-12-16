@@ -38,7 +38,7 @@ CHECKS = {
             "--scratch",
             "{scratch}",
         ),
-        ("jq",),
+        ("jq", "util-linux"),
     ),
     "graphical-workflows": Check(
         ("--scratch", "{scratch}", "--lua", "lua"), ("lua5_4", "file")

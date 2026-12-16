@@ -38,6 +38,10 @@ let
     khanelinix = {
       codexbar-cli = pkgsBase.hello;
       codexbar-waybar = pkgsBase.hello;
+      record-screen = pkgsBase.callPackage (root + "/packages/record_screen/package.nix") {
+        writeShellApplication =
+          args: (pkgsBase.writeShellApplication args) // { renderedText = args.text; };
+      };
     };
   };
   launchers = builtins.listToAttrs (
@@ -56,19 +60,21 @@ let
   );
   graphical = root + "/modules/home/programs/graphical";
   hm = import (homeManager + "/lib") { inherit lib; };
-  evaluate =
-    swayEnabled: hyprEnabled: satty: wallpapers:
+  evaluateWithTools =
+    desktopTools: swayEnabled: hyprEnabled: satty: wallpapers:
     (hm.homeManagerConfiguration {
       inherit pkgs;
       extraSpecialArgs = {
         inherit lib pkgs;
         inputs.self = repo;
+        osConfig.services.power-profiles-daemon.enable = desktopTools;
       };
       modules = [
         (graphical + "/wms/niri/binds.nix")
         (graphical + "/wms/sway/apps.nix")
         (graphical + "/wms/sway/binds.nix")
         (graphical + "/wms/hyprland/binds.nix")
+        (graphical + "/addons/swaync")
         (graphical + "/addons/wlogout")
         (repo + "/modules/home/programs/graphical/screenlockers/swaylock")
         (root + "/modules/home/services/niri-wallpaper-watch")
@@ -108,6 +114,7 @@ let
               suites = {
                 social.enable = false;
                 business.enable = false;
+                wlroots.enable = true;
               };
               programs.graphical = {
                 inherit launchers;
@@ -118,7 +125,8 @@ let
                 };
                 addons = {
                   satty.enable = satty;
-                  wlogout.enable = true;
+                  swaync.enable = true;
+                  wlogout.enable = desktopTools;
                 };
                 screenlockers.swaylock.enable = swayEnabled;
                 bars.waybar.resetTimeFormat = "local";
@@ -137,6 +145,7 @@ let
               };
               theme.wallpaper.lock = "fixture";
             };
+            services.swaync.style = lib.mkForce null;
             programs = {
               hyprlock.enable = hyprEnabled;
               waybar = {
@@ -164,7 +173,16 @@ let
         }
       ];
     }).config;
+  evaluate = evaluateWithTools true;
   cfg = evaluate true true true [ ];
+  swaync = {
+    inherit (cfg.services.swaync) settings;
+    inherit (cfg.home) profileDirectory;
+    inherit (cfg.systemd.user.services.swaync.Service) Environment;
+    start = builtins.head cfg.systemd.user.services.swaync.Service.ExecStart;
+    fallback =
+      (evaluateWithTools false true true true [ ]).services.swaync.settings.widget-config.menubar;
+  };
   wallpaperExec =
     (evaluate true true true [
       "/fixture/first wallpaper.png"
@@ -187,9 +205,13 @@ in
     emptyWallpaperUnit = cfg.systemd.user.services ? niri-wallpaper-watch;
     inherit wallpaperExec;
   };
+  inherit swaync;
+  recorder = pkgs.khanelinix.record-screen.renderedText;
   shellDerivations = builtins.attrNames (
     builtins.getContext (
-      cfg.xdg.configFile."sway/config".source.renderedText + lib.concatStrings wallpaperExec
+      cfg.xdg.configFile."sway/config".source.renderedText
+      + lib.concatStrings wallpaperExec
+      + builtins.toJSON swaync
     )
   );
   sway = {
@@ -251,5 +273,18 @@ in
     swaybg = lib.getExe pkgs.swaybg;
     tailscale = lib.getExe pkgs.tailscale;
     wayvnc = lib.getExe pkgs.wayvnc;
+    swaync = lib.getExe cfg.services.swaync.package;
+    swaync-client = lib.getExe' cfg.services.swaync.package "swaync-client";
+    wlogout = lib.getExe cfg.programs.wlogout.package;
+    powerprofilesctl = lib.getExe' pkgs.power-profiles-daemon "powerprofilesctl";
+    systemctl = lib.getExe' pkgs.systemd "systemctl";
+    nm-connection-editor = lib.getExe' pkgs.networkmanagerapplet "nm-connection-editor";
+    blueman-manager = lib.getExe' pkgs.blueman "blueman-manager";
+    zenity = lib.getExe pkgs.zenity;
+    grim = lib.getExe pkgs.grim;
+    slurp = lib.getExe pkgs.slurp;
+    grimblast = lib.getExe pkgs.grimblast;
+    wl-copy = lib.getExe' pkgs.wl-clipboard "wl-copy";
+    record_screen = lib.getExe pkgs.khanelinix.record-screen;
   };
 }

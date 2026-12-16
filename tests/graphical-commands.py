@@ -73,6 +73,8 @@ with open(os.environ["CALL_LOG"], "a") as out:
                              display=os.environ.get("WAYLAND_DISPLAY"))) + "\\n")
 if name == "pkill":
     sys.exit(int(os.environ.get("PKILL_RESULT", "1")))
+elif name in ("niri", "swaymsg", "hyprctl") and "MONITORS" in os.environ:
+    print(os.environ["MONITORS"])
 elif name == "niri" and sys.argv[1:] == ["msg", "--json", "event-stream"]:
     for _ in range(200):
         if '"swaybg"' in Path(os.environ["CALL_LOG"]).read_text():
@@ -90,9 +92,25 @@ elif name == "tailscale":
 elif name == "swaymsg":
     print(json.dumps({"nodes": [{"focused": not os.environ.get("NO_FOCUS"), "name": "spaces and " + chr(34) + "quotes", "rect": {"x": 1, "y": 2, "width": 30, "height": 40}}]}))
 elif name == "slurp":
+    if os.environ.get("CANCEL"):
+        sys.exit(1)
     print("1,2 30x40")
 elif name == "grim":
-    print("image")
+    if os.environ.get("CAPTURE_ERROR"):
+        sys.exit(1)
+    if sys.argv[-1] == "-":
+        print("image")
+    else:
+        Path(sys.argv[-1]).write_text("image")
+elif name == "wl-screenrec":
+    Path(sys.argv[sys.argv.index("-f") + 1]).write_text("video")
+elif name == "zenity":
+    if "--file-selection" in sys.argv:
+        print(Path.home() / "capture.mp4")
+    elif "CHOICE" in os.environ:
+        print(os.environ["CHOICE"])
+    else:
+        sys.exit(1)
 elif name == "cliphist":
     print("42\\tpreview\\x01\\x7f", end="") if sys.argv[1] == "list" else print("decoded:" + payload.split("\\t")[0], end="")
 elif name == "rofi":
@@ -100,34 +118,28 @@ elif name == "rofi":
 """
 )
 stub.chmod(0o755)
-for name in (
+for name in set(data["packages"]) - {"jq"} | {
     "kitty",
-    "swaync-client",
     "cliphist",
     "rofi",
-    "wl-copy",
-    "niri",
     "magick",
     "notify-send",
-    "slurp",
-    "grim",
     "satty",
     "swappy",
     "killall",
     "swaymsg",
+    "hyprctl",
+    "wl-screenrec",
+    "wayland-session-stop",
     "pkill",
-    "swaylock",
-    "hyprlock",
     "loginctl",
-    "brightnessctl",
-    "tailscale",
-    "wayvnc",
-    "swaybg",
-):
+}:
     path = bin_dir / name
     if not path.exists():
         path.symlink_to(stub.name)
-env = os.environ | {
+env = {
+    "HOME": str(scratch),
+    "XDG_RUNTIME_DIR": str(scratch),
     "PATH": str(bin_dir) + ":" + os.environ["PATH"],
     "CALL_LOG": str(log),
     "WAYLAND_DISPLAY": "wayland-test",
@@ -307,6 +319,136 @@ assert [c["argv"] for c in calls if c["name"] == "swaybg"] == [
     ["-o", "DP-3", "-i", path, "-o", "DP-1", "-i", path, "-m", "fill"]
     for path in ("/fixture/first wallpaper.png", '/fixture/second "wallpaper".png')
 ]
+panel = data["swaync"]
+service_env = dict(entry.split("=", 1) for entry in panel["Environment"])
+assert {panel["profileDirectory"] + "/bin", "/run/current-system/sw/bin"} <= set(
+    service_env["PATH"].split(":")
+)
+widgets = panel["settings"]["widget-config"]
+keyboard = widgets["backlight#KB"]
+replacements["keyboard-led"] = (
+    f"/sys/class/{keyboard['subsystem']}/{keyboard['device']}/brightness"
+)
+start = load_script("start-swaync", panel["start"], ("swaync",))
+led = bin_dir / "keyboard-led"
+led.unlink(missing_ok=True)
+_, calls = run(start)
+assert calls[0]["argv"][0] == "--config" and calls[0]["argv"][1].endswith(
+    "-swaync-no-keyboard.json"
+)
+led.touch()
+_, calls = run(start)
+assert calls[0]["name"] == "swaync" and not calls[0]["argv"]
+
+menus = widgets["menubar"]
+fallback = panel["fallback"]
+session = fallback["buttons#session"]["actions"][0]
+screen, area, *recording = menus["menu#screenshot-buttons"]["actions"]
+load_script(
+    "swaync-screenshot",
+    screen["command"].split()[-2],
+    ("grimblast", "grim", "slurp", "wl-copy"),
+)
+load_script("swaync-session", session["command"].split()[-1], ("zenity", "systemctl"))
+
+
+def launch(action, **extra):
+    command = action["command"]
+    assert "/nix/store/" not in relocate(command), command
+    _, calls = run(command, extra)
+    assert (calls[0]["name"], calls[0]["argv"]) == ("swaync-client", ["-cp", "-sw"])
+    return calls[1:]
+
+
+for action, name in zip(
+    widgets["buttons-grid"]["actions"] + menus["buttons#session"]["actions"],
+    ("nm-connection-editor", "blueman-manager", "wlogout"),
+    strict=True,
+):
+    assert [c["name"] for c in launch(action)] == [name]
+assert [c["name"] for c in launch(session)] == ["zenity"]
+for choice, name, argv in (
+    ("Lock", "swaylock", ["-defF"]),
+    ("Log out", "wayland-session-stop", []),
+    ("Restart", "systemctl", ["reboot"]),
+    ("Shut down", "systemctl", ["poweroff"]),
+):
+    chooser, selected = launch(session, CHOICE=choice, XDG_CURRENT_DESKTOP="niri")
+    assert chooser["name"] == "zenity" and choice in chooser["argv"]
+    assert (selected["name"], selected["argv"]) == (name, argv)
+
+assert "menu#powermode-buttons" not in fallback
+for action, mode in zip(
+    menus["menu#powermode-buttons"]["actions"],
+    ("performance", "balanced", "power-saver"),
+    strict=True,
+):
+    assert action["command"] == data["packages"]["powerprofilesctl"] + " set " + mode
+
+for action, mode in zip(recording, ("area", "screen", "stop"), strict=True):
+    (call,) = launch(action)
+    assert (call["name"], call["argv"]) == ("record_screen", [mode])
+for action, mode, options in ((area, "area", ["--freeze"]), (screen, "screen", [])):
+    (call,) = launch(action, XDG_CURRENT_DESKTOP="Hyprland:wlroots")
+    assert call["name"] == "grimblast" and call["argv"] == [
+        "--notify",
+        *options,
+        "save",
+        mode,
+    ]
+    for desktop in ("sway", "niri"):
+        calls = launch(
+            action, XDG_CURRENT_DESKTOP=desktop, HYPRLAND_INSTANCE_SIGNATURE="stale"
+        )
+        capture, copy = calls[-2:]
+        assert capture["name"] == "grim"
+        assert capture["argv"][:-1] == (["-g", "1,2 30x40"] if mode == "area" else [])
+        assert not Path(capture["argv"][-1]).exists()
+        assert copy["name"] == "wl-copy" and copy["stdin"] == "image"
+assert [c["name"] for c in launch(area, CANCEL="1")] == ["slurp"]
+result, calls = run(screen["command"], {"CAPTURE_ERROR": "1"}, check=False)
+assert result.returncode and [c["name"] for c in calls] == ["swaync-client", "grim"]
+
+# Run the recorder body with a private state directory and stubbed recording/save tools.
+recorder = scratch / "recorder.sh"
+recorder.write_text(data["recorder"])
+record = ["bash", "-euo", "pipefail", str(recorder), "screen"]
+size = {"width": 1920, "height": 1080}
+for desktop, reply, tool in (
+    ("niri", {"name": "DP-1", "current_mode": 1, "modes": [None, size]}, "niri"),
+    (
+        "sway",
+        [{"focused": False}, {"name": "DP-1", "focused": True, "current_mode": size}],
+        "swaymsg",
+    ),
+    ("Hyprland", [{"name": "DP-1", "focused": True, **size}], "hyprctl"),
+):
+    _, calls = run(
+        record,
+        {
+            "XDG_CURRENT_DESKTOP": desktop,
+            "MONITORS": json.dumps(reply),
+            "NIRI_SOCKET": "stale",
+        },
+    )
+    assert calls[0]["name"] == tool
+    assert next(c for c in calls if c["name"] == "wl-screenrec")["argv"][-2:] == [
+        "-o",
+        "DP-1",
+    ]
+_, calls = run(record + ["HDMI-1", "1920", "1080"])
+assert not any(c["name"] in ("niri", "swaymsg", "hyprctl") for c in calls)
+assert next(c for c in calls if c["name"] == "wl-screenrec")["argv"][-2:] == [
+    "-o",
+    "HDMI-1",
+]
+for reply in ("[]", "invalid", '[{"name":"DP-1","focused":true,"current_mode":{}}]'):
+    result, calls = run(record, {"SWAYSOCK": "test", "MONITORS": reply}, check=False)
+    assert result.returncode and [c["name"] for c in calls] == [
+        "swaymsg",
+        "notify-send",
+    ]
+
 # Native Wlogout layout is newline-separated objects, not a JSON array.
 layout = [json.loads(line) for line in data["wlogout"].splitlines()]
 assert (
@@ -412,5 +554,5 @@ assert(commands[2]:match("^hyprctl hyprpaper wallpaper DP%-2,"))
     )
 
 print(
-    "PASS: native graphical renders, brightness, Sway workspace and command flow, Niri wallpaper service, locker menu matrix and flag parsing"
+    "PASS: native graphical renders, brightness, Sway workspace and command flow, Niri wallpaper service, SwayNC actions, recorder outputs, locker menu matrix and flag parsing"
 )
