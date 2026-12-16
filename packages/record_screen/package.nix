@@ -114,10 +114,10 @@ writeShellApplication {
     		return 1
     	fi
 
-    	# Copy to clipboard
-    	if ! wl-copy -t "$mime_type" <"$save_path"; then
-    		notify "Warning" "Failed to copy to clipboard"
-    	fi
+        # The clipboard process outlives the recorder. Don't pass it the lock.
+        if ! wl-copy -t "$mime_type" <"$save_path" 9>&-; then
+            notify "Warning" "Failed to copy to clipboard"
+        fi
 
     	echo "$save_path"
     	return 0
