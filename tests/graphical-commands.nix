@@ -67,6 +67,7 @@ let
       extraSpecialArgs = {
         inherit lib pkgs;
         inputs.self = repo;
+        osConfig.networking.networkmanager.enable = desktopTools;
         osConfig.services.power-profiles-daemon.enable = desktopTools;
       };
       modules = [
@@ -175,13 +176,15 @@ let
     }).config;
   evaluate = evaluateWithTools true;
   cfg = evaluate true true true [ ];
+  fallbackWidgets =
+    (evaluateWithTools false true true true [ ]).services.swaync.settings.widget-config;
   swaync = {
     inherit (cfg.services.swaync) settings;
     inherit (cfg.home) profileDirectory;
     inherit (cfg.systemd.user.services.swaync.Service) Environment;
     start = builtins.head cfg.systemd.user.services.swaync.Service.ExecStart;
-    fallback =
-      (evaluateWithTools false true true true [ ]).services.swaync.settings.widget-config.menubar;
+    fallback = fallbackWidgets.menubar;
+    networkStatus = builtins.head fallbackWidgets.buttons-grid.actions;
   };
   wallpaperExec =
     (evaluate true true true [
@@ -278,6 +281,8 @@ in
     wlogout = lib.getExe cfg.programs.wlogout.package;
     powerprofilesctl = lib.getExe' pkgs.power-profiles-daemon "powerprofilesctl";
     systemctl = lib.getExe' pkgs.systemd "systemctl";
+    networkctl = lib.getExe' pkgs.systemd "networkctl";
+    ip = lib.getExe' pkgs.iproute2 "ip";
     nm-connection-editor = lib.getExe' pkgs.networkmanagerapplet "nm-connection-editor";
     blueman-manager = lib.getExe' pkgs.blueman "blueman-manager";
     zenity = lib.getExe pkgs.zenity;

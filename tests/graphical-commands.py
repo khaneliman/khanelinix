@@ -68,6 +68,8 @@ import json, os, sys, time
 from pathlib import Path
 name = Path(sys.argv[0]).name
 payload = sys.stdin.read() if name in ("rofi", "cliphist", "wl-copy", "satty", "swappy") else ""
+if name == "zenity" and "LINKS" in os.environ and "--info" not in sys.argv:
+    payload = sys.stdin.read()
 call = dict(name=name, argv=sys.argv[1:], stdin=payload, display=os.environ.get("WAYLAND_DISPLAY"))
 if name == "wl-copy":
     lock = Path(os.environ["XDG_RUNTIME_DIR"]) / "record_screen" / "lock"
@@ -107,12 +109,24 @@ elif name == "grim":
         Path(sys.argv[-1]).write_text("image")
 elif name == "wl-screenrec":
     Path(sys.argv[sys.argv.index("-f") + 1]).write_text("video")
+elif name == "networkctl":
+    if not os.environ["LINKS"]:
+        sys.exit(1)
+    print(os.environ["LINKS"])
+elif name == "ip":
+    print("eth0 UP 192.0.2.2/24")
 elif name == "zenity":
     if "--file-selection" in sys.argv:
         print(Path.home() / "capture.mp4")
+    elif "DIALOGS" in os.environ:
+        with open(os.environ["CALL_LOG"]) as calls:
+            step = sum(json.loads(line)["name"] == name for line in calls) - 1
+        response, code = json.loads(os.environ["DIALOGS"])[step]
+        print(response)
+        sys.exit(code)
     elif "CHOICE" in os.environ:
         print(os.environ["CHOICE"])
-    else:
+    elif "--info" not in sys.argv:
         sys.exit(1)
 elif name == "cliphist":
     print("42\\tpreview\\x01\\x7f", end="") if sys.argv[1] == "list" else print("decoded:" + payload.split("\\t")[0], end="")
@@ -369,6 +383,47 @@ for action, name in zip(
     strict=True,
 ):
     assert [c["name"] for c in launch(action)] == [name]
+
+network = panel["networkStatus"]
+assert "Network status" in network["label"]
+load_script(
+    "network-status",
+    network["command"].split()[-1],
+    ("networkctl", "ip", "zenity", "jq"),
+)
+links = [
+    {"Index": 1, "Name": "lo", "Type": "loopback"},
+    {"Index": 2, "Name": "eth0", "OperationalState": "no-carrier"},
+    {
+        "Index": 3,
+        "Name": "eth1",
+        "OperationalState": "routable",
+        "AdministrativeState": "configured",
+        "Addresses": [
+            {"AddressString": "fe80::1", "Scope": 253, "PrefixLength": 64},
+            {"AddressString": "192.0.2.2", "Scope": 0, "PrefixLength": 24},
+        ],
+        "Routes": [{"DestinationPrefixLength": 0, "GatewayString": "192.0.2.1"}],
+        "DNS": [{"AddressString": "192.0.2.53"}],
+    },
+]
+# Zenity returns extra buttons with a nonzero status. Refresh, select, go back, close.
+query, chooser, refresh, updated, details, back, reopened = launch(
+    network,
+    LINKS=json.dumps({"Interfaces": links}),
+    DIALOGS=json.dumps([("Refresh", 1), ("3", 0), ("", 0), ("", 1)]),
+)
+assert query == refresh == back and chooser == updated == reopened
+assert query["name"] == "networkctl" and query["argv"] == ["--json=short", "list"]
+assert chooser["stdin"] == "3\neth1\nConnected\n192.0.2.2\n2\neth0\nNo carrier\n-\n"
+assert details["name"] == "zenity" and "eth0" not in details["stdin"]
+for value in ("eth1", "192.0.2.2/24", "fe80::1/64", "192.0.2.1", "192.0.2.53"):
+    assert value in details["stdin"]
+_, empty = launch(network, LINKS=json.dumps({"Interfaces": links[:1]}))
+assert "--info" in empty["argv"]
+_, fallback_query, summary = launch(network, LINKS="")
+assert fallback_query["name"] == "ip" and "192.0.2.2" in summary["stdin"]
+
 assert [c["name"] for c in launch(session)] == ["zenity"]
 for choice, name, argv in (
     ("Lock", "swaylock", ["-defF"]),
