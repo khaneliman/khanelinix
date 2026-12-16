@@ -23,6 +23,11 @@ in
             float = true;
           }
           {
+            match.class = "^zenity$";
+            match.title = "^(Network status|Connection details)$";
+            float = true;
+          }
+          {
             match.class = "^(wdisplays)$";
             size = "1100 600";
           }
