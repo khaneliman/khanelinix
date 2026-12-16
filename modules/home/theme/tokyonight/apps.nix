@@ -49,6 +49,17 @@ let
 in
 {
   config = mkIf cfg.enable {
+    services.swaync.style = mkIf config.khanelinix.programs.graphical.addons.swaync.enable (
+      import (lib.getFile "modules/home/programs/graphical/addons/swaync/style.nix") {
+        inherit config;
+        overrides = {
+          # The gutter is too dark for text on hover in Day.
+          border = if variant == "day" then colors.bg_dark1 else colors.fg_gutter;
+          track = colors.dark5;
+        };
+      }
+    );
+
     programs = {
       #          ╭──────────────────────────────────────────────────────────╮
       #          │   Available application configurations from tokyonight   │
