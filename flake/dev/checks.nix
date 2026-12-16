@@ -245,6 +245,7 @@
         );
       }
       // lib.optionalAttrs (system == "x86_64-linux") {
+        khanelinix-snapper = import ./khanelinix-snapper.nix { inherit pkgs; };
         khanelilab-cutover = import ./khanelilab-cutover.nix {
           inherit pkgs;
           host = rootFlake.nixosConfigurations.khanelilab.config;
