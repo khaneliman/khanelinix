@@ -24,7 +24,7 @@ in
           }
           {
             match.class = "^zenity$";
-            match.title = "^(Network status|Connection details)$";
+            match.title = "^(Network settings|Connection details)$";
             float = true;
           }
           {

@@ -29,7 +29,7 @@ in
           {
             match._props = {
               app-id = "^zenity$";
-              title = "^(Network status|Connection details)$";
+              title = "^(Network settings|Connection details)$";
             };
           }
           { open-floating = true; }

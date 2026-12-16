@@ -67,8 +67,11 @@ let
       extraSpecialArgs = {
         inherit lib pkgs;
         inputs.self = repo;
-        osConfig.networking.networkmanager.enable = desktopTools;
-        osConfig.services.power-profiles-daemon.enable = desktopTools;
+        osConfig = {
+          networking.networkmanager.enable = desktopTools;
+          services.resolved.enable = !desktopTools;
+          services.power-profiles-daemon.enable = desktopTools;
+        };
       };
       modules = [
         (graphical + "/wms/niri/binds.nix")
@@ -184,7 +187,7 @@ let
     inherit (cfg.systemd.user.services.swaync.Service) Environment;
     start = builtins.head cfg.systemd.user.services.swaync.Service.ExecStart;
     fallback = fallbackWidgets.menubar;
-    networkStatus = builtins.head fallbackWidgets.buttons-grid.actions;
+    networkd = builtins.head fallbackWidgets.buttons-grid.actions;
   };
   wallpaperExec =
     (evaluate true true true [
@@ -282,6 +285,7 @@ in
     powerprofilesctl = lib.getExe' pkgs.power-profiles-daemon "powerprofilesctl";
     systemctl = lib.getExe' pkgs.systemd "systemctl";
     networkctl = lib.getExe' pkgs.systemd "networkctl";
+    resolvectl = lib.getExe' pkgs.systemd "resolvectl";
     ip = lib.getExe' pkgs.iproute2 "ip";
     nm-connection-editor = lib.getExe' pkgs.networkmanagerapplet "nm-connection-editor";
     blueman-manager = lib.getExe' pkgs.blueman "blueman-manager";

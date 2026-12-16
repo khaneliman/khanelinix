@@ -183,13 +183,17 @@ def relocate(command):
     return command.replace("/tmp/color.png", str(scratch / "color.png"))
 
 
-def load_script(name, executable, dependencies=()):
+def load_script(name, executable, dependencies=(), *, runtime_inputs=()):
     drv = next(p for p in data["shellDerivations"] if p.endswith(f"-{name}.drv"))
     output = json.loads(subprocess.check_output(["nix", "derivation", "show", drv]))
     definition = next(iter(output.get("derivations", output).values()))
     text = definition.get("structuredAttrs", definition["env"])["text"]
     for dependency in dependencies:
         assert data["packages"][dependency] in text, dependency
+    # writeShellApplication prefixes PATH with its runtime inputs.
+    for directory in {Path(data["packages"][tool]).parent for tool in runtime_inputs}:
+        assert f"{directory}:" in text, directory
+        text = text.replace(f"{directory}:", f"{bin_dir}:")
     script = bin_dir / name
     script.write_text(relocate(text))
     script.chmod(0o755)
@@ -384,19 +388,24 @@ for action, name in zip(
 ):
     assert [c["name"] for c in launch(action)] == [name]
 
-network = panel["networkStatus"]
-assert "Network status" in network["label"]
+network = panel["networkd"]
+assert "Network settings" in network["label"]
 load_script(
-    "network-status",
+    "network-settings",
     network["command"].split()[-1],
-    ("networkctl", "ip", "zenity", "jq"),
+    runtime_inputs=("networkctl", "resolvectl", "ip", "zenity"),
 )
 links = [
     {"Index": 1, "Name": "lo", "Type": "loopback"},
-    {"Index": 2, "Name": "eth0", "OperationalState": "no-carrier"},
+    {"Index": 2, "Name": "eth0", "Type": "ether", "OperationalState": "no-carrier"},
     {
         "Index": 3,
         "Name": "eth1",
+        "Type": "ether",
+        "NetworkFile": "/etc/systemd/network/wired.network",
+        "FlagsString": "up,broadcast,running,lower-up",
+        "ActivationPolicy": "up",
+        "DHCPv4Client": {"ClientIdentifier": [1]},
         "OperationalState": "routable",
         "AdministrativeState": "configured",
         "Addresses": [
@@ -404,7 +413,7 @@ links = [
             {"AddressString": "192.0.2.2", "Scope": 0, "PrefixLength": 24},
         ],
         "Routes": [{"DestinationPrefixLength": 0, "GatewayString": "192.0.2.1"}],
-        "DNS": [{"AddressString": "192.0.2.53"}],
+        "DNS": [{"AddressString": "192.0.2.53", "ConfigSource": "DHCPv4"}],
     },
 ]
 # Zenity returns extra buttons with a nonzero status. Refresh, select, go back, close.
@@ -415,7 +424,10 @@ query, chooser, refresh, updated, details, back, reopened = launch(
 )
 assert query == refresh == back and chooser == updated == reopened
 assert query["name"] == "networkctl" and query["argv"] == ["--json=short", "list"]
-assert chooser["stdin"] == "3\neth1\nConnected\n192.0.2.2\n2\neth0\nNo carrier\n-\n"
+assert (
+    chooser["stdin"]
+    == "3\neth1\nConnected\n192.0.2.2\nManage\n2\neth0\nNo carrier\n-\nView only\n"
+)
 assert details["name"] == "zenity" and "eth0" not in details["stdin"]
 for value in ("eth1", "192.0.2.2/24", "fe80::1/64", "192.0.2.1", "192.0.2.53"):
     assert value in details["stdin"]

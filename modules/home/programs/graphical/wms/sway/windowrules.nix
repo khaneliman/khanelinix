@@ -105,7 +105,7 @@ in
             { class = "nm-connection-editor"; }
             {
               app_id = "^zenity$";
-              title = "^(Network status|Connection details)$";
+              title = "^(Network settings|Connection details)$";
             }
             { title = "^(floatterm)$"; }
           ];
