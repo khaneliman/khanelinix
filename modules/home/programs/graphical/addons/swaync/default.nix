@@ -12,19 +12,6 @@ let
 
   cfg = config.khanelinix.programs.graphical.addons.swaync;
 
-  dependencies = with pkgs; [
-    bash
-    config.wayland.windowManager.hyprland.package
-    coreutils
-    grim
-    grimblast
-    hyprpicker
-    jq
-    libnotify
-    slurp
-    wl-clipboard
-  ];
-
   settings = import ./settings.nix {
     inherit
       config
@@ -34,7 +21,18 @@ let
       ;
   };
 
-  style = import ./style.nix { inherit config lib; };
+  swaync = config.services.swaync;
+  keyboard = swaync.settings.widget-config."backlight#KB";
+  withoutKeyboard = (pkgs.formats.json { }).generate "swaync-no-keyboard.json" (
+    swaync.settings // { widgets = lib.remove "backlight#KB" swaync.settings.widgets; }
+  );
+  # SwayNC logs a critical error at every open if a configured LED is absent.
+  start = pkgs.writeShellScript "start-swaync" ''
+    if [[ -r ${lib.escapeShellArg "/sys/class/${keyboard.subsystem}/${keyboard.device}/brightness"} ]]; then
+      exec ${lib.getExe swaync.package}
+    fi
+    exec ${lib.getExe swaync.package} --config ${withoutKeyboard}
+  '';
 in
 {
   options.khanelinix.programs.graphical.addons.swaync = {
@@ -52,17 +50,16 @@ in
     })
     (mkIf (cfg.enable && isLinux) {
       services.swaync = {
-        # SwayNC configuration
-        # See: https://github.com/ErikReider/SwayNotificationCenter
         enable = true;
-        package = pkgs.swaynotificationcenter;
-
         inherit settings;
-        inherit (style) style;
+        style = lib.mkDefault (import ./style.nix { inherit config; });
       };
 
-      systemd.user.services.swaync.Service.Environment =
-        "PATH=/run/wrappers/bin:${lib.makeBinPath dependencies}";
+      systemd.user.services.swaync.Service = {
+        ExecStart = lib.mkForce "${start}";
+        # The recorder and wlogout use the active compositor's tools and wayland-session-stop.
+        Environment = "PATH=/run/wrappers/bin:${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
+      };
     })
   ];
 }

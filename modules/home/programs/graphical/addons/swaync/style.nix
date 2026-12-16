@@ -1,530 +1,265 @@
-{ config, lib }:
-let
-  catppuccin = config.khanelinix.theme.catppuccin;
-  catppuccinColors =
-    if catppuccin.enable then
-      (lib.importJSON "${config.catppuccin.sources.palette}/palette.json").${catppuccin.flavor}.colors
-    else
-      (import (lib.getFile "modules/home/theme/catppuccin/colors.nix")).colors;
-  tokyonight = import (lib.getFile "modules/home/theme/tokyonight/colors.nix");
-  nord = import (lib.getFile "modules/home/theme/nord/colors.nix");
-
-  tokyonightColors = tokyonight.getVariant config.khanelinix.theme.tokyonight.variant;
-
-  palette =
-    if config.khanelinix.theme.tokyonight.enable then
-      {
-        base = tokyonightColors.bg;
-        mantle = tokyonightColors.bg_dark;
-        crust = tokyonightColors.bg_dark1;
-        text = tokyonightColors.fg;
-        # fg_gutter and dark3 are line-number and border tones; text needs
-        # fg_dark, and fg needs a hover surface it clears 4.5:1 on. Day's
-        # gutter tone is too dark for its text, so its hover steps lighter.
-        subtext0 = tokyonightColors.fg_dark;
-        subtext1 = tokyonightColors.fg_dark;
-        surface0 = tokyonightColors.bg_highlight;
-        surface1 =
-          if config.khanelinix.theme.tokyonight.variant == "day" then
-            tokyonightColors.bg_dark1
-          else
-            tokyonightColors.fg_gutter;
-        surface2 = tokyonightColors.dark5;
-        overlay0 = tokyonightColors.blue0;
-        overlay1 = tokyonightColors.blue1;
-        overlay2 = tokyonightColors.blue2;
-        inherit (tokyonightColors) blue;
-        lavender = tokyonightColors.purple;
-        sapphire = tokyonightColors.blue6;
-        sky = tokyonightColors.cyan;
-        inherit (tokyonightColors) teal;
-        inherit (tokyonightColors) green;
-        inherit (tokyonightColors) yellow;
-        peach = tokyonightColors.orange;
-        maroon = tokyonightColors.red1;
-        inherit (tokyonightColors) red;
-        mauve = tokyonightColors.magenta;
-        pink = tokyonightColors.magenta2;
-        flamingo = tokyonightColors.red1;
-        rosewater = tokyonightColors.blue7;
-      }
-    else if config.khanelinix.theme.nord.enable then
-      {
-        base = nord.palette.nord0.hex;
-        mantle = nord.palette.nord1.hex;
-        crust = nord.palette.nord0.hex;
-        text = nord.palette.nord6.hex;
-        subtext0 = nord.palette.nord5.hex;
-        subtext1 = nord.palette.nord4.hex;
-        surface0 = nord.palette.nord1.hex;
-        surface1 = nord.palette.nord2.hex;
-        surface2 = nord.palette.nord3.hex;
-        overlay0 = nord.palette.nord3.hex;
-        overlay1 = nord.palette.nord3.hex;
-        overlay2 = nord.palette.nord3.hex;
-        blue = nord.palette.nord10.hex;
-        lavender = nord.palette.nord9.hex;
-        sapphire = nord.palette.nord8.hex;
-        sky = nord.palette.nord8.hex;
-        teal = nord.palette.nord7.hex;
-        green = nord.palette.nord14.hex;
-        yellow = nord.palette.nord13.hex;
-        peach = nord.palette.nord12.hex;
-        maroon = nord.palette.nord11.hex;
-        red = nord.palette.nord11.hex;
-        mauve = nord.palette.nord15.hex;
-        pink = nord.palette.nord15.hex;
-        flamingo = nord.palette.nord12.hex;
-        rosewater = nord.palette.nord6.hex;
-      }
-    else
-      lib.mapAttrs (_: color: color.hex) catppuccinColors;
-in
 {
-  style = lib.mkDefault /* css */ ''
-    @define-color base   ${palette.base};
-    @define-color mantle ${palette.mantle};
-    @define-color crust  ${palette.crust};
-
-    @define-color text     ${palette.text};
-    @define-color subtext0 ${palette.subtext0};
-    @define-color subtext1 ${palette.subtext1};
-
-    @define-color surface0 ${palette.surface0};
-    @define-color surface1 ${palette.surface1};
-    @define-color surface2 ${palette.surface2};
-
-    @define-color overlay0 ${palette.overlay0};
-    @define-color overlay1 ${palette.overlay1};
-    @define-color overlay2 ${palette.overlay2};
-
-    @define-color blue      ${palette.blue};
-    @define-color lavender  ${palette.lavender};
-    @define-color sapphire  ${palette.sapphire};
-    @define-color sky       ${palette.sky};
-    @define-color teal      ${palette.teal};
-    @define-color green     ${palette.green};
-    @define-color yellow    ${palette.yellow};
-    @define-color peach     ${palette.peach};
-    @define-color maroon    ${palette.maroon};
-    @define-color red       ${palette.red};
-    @define-color mauve     ${palette.mauve};
-    @define-color pink      ${palette.pink};
-    @define-color flamingo  ${palette.flamingo};
-    @define-color rosewater ${palette.rosewater};
-
-    @define-color noti-border-color @surface0;
-    @define-color noti-close-bg @surface0;
-    @define-color noti-close-bg-hover @surface1;
-    @define-color noti-bg-hover alpha(@blue, 0.18);
-    @define-color noti-bg-focus alpha(@blue, 0.3);
-    @define-color noti-urgent #BF616A;
-
-    @define-color bg-selected @blue;
-    @define-color glass @surface0;
-    @define-color glass-strong @surface1;
-    @define-color panel-border @surface0;
-    @define-color panel-border-strong @surface1;
-
-    * {
-      color: @text;
-      font-family: "Iosevka Aile", "Iosevka", "JetBrains Mono", monospace;
-    }
-
-    .notification-row {
-      outline: none;
-    }
-
-    .notification-row:focus,
-    .notification-row:hover {
-      background: transparent;
-    }
-
-    .notification {
-      background: linear-gradient(180deg, @base, @mantle);
-      background-color: @base;
-      border-radius: 14px;
-      border: 1px solid alpha(@blue, 0.4);
-      margin: 8px 12px;
-      box-shadow: 0 0 0 1px alpha(@overlay2, 0.28), 0 16px 36px rgba(0, 0, 0, 0.6),
-        inset 0 1px 0 alpha(@overlay2, 0.3);
-      padding: 0;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-    }
-
-    .notification-row:hover .notification {
-      background: linear-gradient(180deg, @mantle, @base);
-      background-color: @base;
-      border-color: alpha(@blue, 0.55);
-      box-shadow: 0 0 0 1px alpha(@blue, 0.45), 0 18px 40px rgba(0, 0, 0, 0.65),
-        inset 0 1px 0 alpha(@overlay2, 0.36);
-      transform: translateY(-1px);
-    }
-
-    /* Uncomment to enable specific urgency colors */
-    /* .low {
-      background: yellow;
-      padding: 6px;
-      border-radius: 12px;
-    }
-    .normal {
-      background: green;
-      padding: 6px;
-      border: 2px solid @surface1;
-    } */
-
-    .critical {
-      background: alpha(@red, 0.18);
-      border-left: 3px solid @red;
-      padding: 2px;
-    }
-
-    .notification-content {
-      background: transparent;
-      padding: 10px;
-    }
-
-    .close-button {
-      background: @glass;
-      color: @text;
-      text-shadow: none;
-      padding: 0;
-      border-radius: 999px;
-      margin-top: 8px;
-      margin-right: 12px;
-      box-shadow: none;
-      border: 1px solid @panel-border;
-      min-width: 26px;
-      min-height: 26px;
-    }
-
-    .close-button:hover {
-      box-shadow: none;
-      background: @noti-close-bg-hover;
-      transition: all 0.15s ease-in-out;
-      border: 1px solid @glass-strong;
-    }
-
-    .notification-default-action,
-    .notification-action {
-      padding: 6px;
-      margin: 0;
-      box-shadow: none;
-      color: @text;
-    }
-
-    .notification-default-action {
-      background: transparent;
-      border: none;
-    }
-
-    .notification-default-action:hover {
-      background: linear-gradient(90deg, alpha(@blue, 0.18), alpha(@sky, 0.1));
-    }
-
-    .notification-action {
-      background: alpha(@surface1, 0.9);
-      border: 1px solid @panel-border-strong;
-    }
-
-    .notification-action:hover {
-      background: linear-gradient(90deg, alpha(@blue, 0.28), alpha(@sky, 0.18));
-    }
-
-    .notification-default-action {
-      border-radius: 12px;
-    }
-
-    /* When alternative actions are visible */
-    .notification-default-action:not(:only-child) {
-      border-bottom-left-radius: 0px;
-      border-bottom-right-radius: 0px;
-    }
-
-    .notification-action {
-      border-radius: 0px;
-      border-top: none;
-      border-right: none;
-    }
-
-    /* add bottom border radius to eliminate clipping */
-    .notification-action:first-child {
-      border-bottom-left-radius: 10px;
-    }
-
-    .notification-action:last-child {
-      border-bottom-right-radius: 10px;
-      border-right: 1px solid @noti-border-color;
-    }
-
-    .image {
-    }
-
-    .body-image {
-      margin-top: 6px;
-      background-color: @crust;
-      border-radius: 14px;
-    }
-
-    .summary {
-      font-size: 15px;
-      font-weight: 700;
-      background: transparent;
-      color: @text;
-      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
-    }
-
-    .time {
-      font-size: 13px;
-      font-weight: 600;
-      background: transparent;
-      color: @subtext1;
-      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
-      margin-right: 14px;
-    }
-
-    .body {
-      font-size: 14px;
-      font-weight: normal;
-      background: transparent;
-      color: @subtext1;
-      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
-    }
-
-    /* The "Notifications" and "Do Not Disturb" text widget */
-    .top-action-title {
-      color: @subtext0;
-      text-shadow: none;
-    }
-
-    .control-center {
-      background: linear-gradient(180deg, @base, @mantle);
-      border: 1px solid @panel-border-strong;
-      border-radius: 18px;
-      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 alpha(@overlay2, 0.2);
-      padding: 6px 0 10px 0;
-    }
-
-    .control-center-list {
-      background: transparent;
-    }
-
-    .floating-notifications {
-      background: transparent;
-    }
-
-    /* Window behind control center and on all other monitors */
-    .blank-window {
-      background: transparent;
-    }
-
-    /*** Widgets ***/
-
-    /* Title widget */
-    .widget-title {
-      margin: 10px 12px 6px 12px;
-      font-size: 1.4rem;
-    }
-
-    .widget-title > button {
-      font-size: initial;
-      color: @text;
-      text-shadow: none;
-      background: alpha(@surface0, 0.9);
-      border: 1px solid @panel-border-strong;
-      box-shadow: none;
-      border-radius: 10px;
-    }
-
-    .widget-title > button:hover {
-      background: linear-gradient(90deg, alpha(@blue, 0.22), alpha(@sky, 0.14));
-      border-color: @panel-border-strong;
-    }
-
-    /* DND widget */
-    .widget-dnd {
-      margin: 6px 12px 12px 12px;
-      font-size: 1.05rem;
-    }
-
-    .widget-dnd > switch {
-      font-size: initial;
-      border-radius: 999px;
-      background: alpha(@surface0, 0.9);
-      border: 1px solid @panel-border-strong;
-      box-shadow: none;
-    }
-
-    .widget-dnd > switch:checked {
-      background: @bg-selected;
-    }
-
-    .widget-dnd > switch slider {
-      background: @text;
-      border-radius: 999px;
-    }
-
-    /* Label widget */
-    .widget-label {
-      margin: 12px 12px 6px 12px;
-    }
-
-    .widget-label > label {
-      font-size: 1.45rem;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-    }
-
-    /* Mpris widget */
-    .widget-mpris {
-      /* The parent to all players */
-    }
-
-    .widget-mpris-player {
-      background: @mantle;
-      border: 1px solid @panel-border-strong;
-      border-radius: 14px;
-      padding: 10px;
-      margin: 10px 12px 12px 12px;
-    }
-
-    .widget-mpris-title {
-      font-weight: 600;
-      font-size: 1.15rem;
-    }
-
-    .widget-mpris-subtitle {
-      font-size: 1rem;
-      color: @subtext0;
-    }
-
-    /* Volume and Brightness Widget*/
-
-    .widget-volume {
-      background-color: @mantle;
-      padding: 8px 10px 10px 10px;
-      margin: 0px 12px 12px 12px;
-      border-radius: 14px;
-      border: 1px solid @panel-border-strong;
-    }
-
-    .widget-backlight {
-      background-color: @mantle;
-      padding: 10px 10px 8px 10px;
-      margin: 12px 12px 0px 12px;
-      border-radius: 14px;
-      border: 1px solid @panel-border-strong;
-    }
-
-    .KB {
-      padding: 6px 10px 8px 10px;
-      margin: 0px 12px 0px 12px;
-      border-radius: 0;
-    }
-
-    .power-buttons {
-      background-color: @mantle;
-      padding: 8px;
-      margin: 8px 12px;
-      border-radius: 14px;
-      border: 1px solid @panel-border-strong;
-    }
-
-    .power-buttons > button {
-      background: transparent;
-      border: none;
-    }
-
-    .power-buttons > button:hover {
-      background: linear-gradient(90deg, alpha(@blue, 0.22), alpha(@sky, 0.14));
-    }
-
-
-    .widget-menubar {
-      border: none;
-      background: @mantle;
-      margin: 0 12px 8px 12px;
-      padding: 10px;
-      border-radius: 14px;
-      border: 1px solid @panel-border-strong;
-    }
-
-    .widget-menubar > box > .menu-button-bar > button {
-      border: none;
-      background: transparent;
-    }
-
-    .screenshot-buttons > button {
-      border: none;
-      background: transparent;
-    }
-
-    .widget-buttons-grid {
-      padding: 10px;
-      margin: 8px 12px;
-      border-radius: 14px;
-      background-color: @mantle;
-      border: 1px solid @panel-border-strong;
-    }
-
-    .widget-buttons-grid > flowbox > flowboxchild > button {
-      background: alpha(@base, 0.88);
-      border-radius: 12px;
-      border: 1px solid @panel-border-strong;
-    }
-
-    .widget-buttons-grid > flowbox > flowboxchild > button:hover {
-      background: linear-gradient(90deg, alpha(@blue, 0.2), alpha(@sky, 0.12));
-      border-color: @panel-border-strong;
-    }
-
-    .powermode-buttons, .screenshot-buttons {
-      background-color: @mantle;
-      padding: 8px;
-      margin: 8px 12px;
-      border-radius: 14px;
-      border: 1px solid @panel-border-strong;
-    }
-
-    .powermode-buttons > button {
-      background: transparent;
-      border: none;
-    }
-
-    .powermode-buttons > button:hover {
-      background: linear-gradient(90deg, alpha(@blue, 0.22), alpha(@sky, 0.14));
-    }
-
-    .powermode-buttons > button:active {
-      background: linear-gradient(90deg, alpha(@blue, 0.3), alpha(@sky, 0.2));
-    }
-
-    .screenshot-buttons > button {
-      background: transparent;
-      border: none;
-    }
-
-    .screenshot-buttons > button:hover {
-      background: linear-gradient(90deg, alpha(@blue, 0.22), alpha(@sky, 0.14));
-    }
-
-    scale trough {
-      background: alpha(@surface2, 0.55);
-      border-radius: 999px;
-      min-height: 6px;
-    }
-
-    scale trough highlight {
-      background: linear-gradient(90deg, alpha(@sky, 0.95), alpha(@blue, 0.95));
-      border-radius: 999px;
-    }
-
-    scale slider {
-      background: @text;
-      border-radius: 999px;
-      min-width: 14px;
-      min-height: 14px;
-      box-shadow: 0 0 0 2px alpha(@base, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
-    }
+  config,
+  overrides ? { },
+}:
+let
+  colors = config.khanelinix.theme.active // overrides;
+
+  emptyInbox = builtins.toFile "empty-inbox.svg" ''
+    <svg xmlns="http://www.w3.org/2000/svg" width="224" height="168" viewBox="0 0 112 84" fill="none"
+         stroke-linejoin="round" stroke-linecap="round">
+      <g stroke="${colors.accent}" stroke-width="1.6">
+        <path d="M15 20v8m-4-4h8m78 13v5m-2.5-2.5h5M86 9v6m-3-3h6"/>
+        <path d="M27 21l-4-5m8 51-5 4m61-14 6 3" opacity=".5"/>
+      </g>
+      <circle cx="94" cy="24" r="1.5" fill="${colors.tertiary}"/>
+      <circle cx="21" cy="47" r="1.7" fill="${colors.tertiary}"/>
+      <g stroke="${colors.accent}" stroke-width="2.25">
+        <path d="M27 51l8-23a5 5 0 0 1 5-4h32a5 5 0 0 1 5 4l8 23v13a6 6 0 0 1-6 6H33a6 6 0 0 1-6-6Z" fill="${colors.surface}"/>
+        <path d="M27 51h17l4 6h16l4-6h17v13a6 6 0 0 1-6 6H33a6 6 0 0 1-6-6Z" fill="${colors.surfaceRaised}"/>
+      </g>
+      <circle cx="56" cy="26" r="17" fill="${colors.background}" stroke="${colors.secondary}" stroke-width="2.25"/>
+      <path d="m49 26 5 5 10-11" stroke="${colors.secondary}" stroke-width="3"/>
+    </svg>
   '';
-}
+in
+/* css */ ''
+  @define-color base ${colors.background};
+  @define-color controls ${
+    if colors.surface == colors.surfaceRaised then colors.shadow else colors.surface
+  };
+  @define-color contrast ${colors.accentForeground};
+  @define-color text ${colors.foreground};
+  @define-color muted ${colors.muted};
+  @define-color on-raised ${colors.onRaised or "@muted"};
+  @define-color raised ${colors.surfaceRaised};
+  @define-color border ${colors.border};
+  @define-color hover ${colors.hover or "mix(@raised, @border, 0.56)"};
+  @define-color track ${colors.track or "mix(@controls, @text, 0.70)"};
+  @define-color accent ${colors.accent};
+  @define-color indicator ${colors.secondary};
+  @define-color alert ${colors.danger};
+
+  :root {
+    --mpris-album-art-icon-size: 44px;
+    --mpris-album-art-shadow: none;
+    --notification-icon-size: 34px;
+    --notification-group-icon-size: 22px;
+    --notification-shadow: none;
+    --noti-bg-hover: @raised;
+    --noti-bg-focus: transparent;
+    --text-color: @text;
+    --noti-bg-darker: @controls;
+  }
+
+  .control-center *, .floating-notifications * {
+    font-family: "Inter", "Symbols Nerd Font", sans-serif;
+    color: @text;
+  }
+
+  .control-center {
+    background: @base;
+    border: none;
+    padding: 0;
+    border-radius: 20px;
+    outline: 1px solid @border;
+    outline-offset: -1px;
+  }
+
+  /* Only the inner column has a minimum so short displays can scroll the window. */
+  .control-center .widgets { min-height: 640px; }
+  .control-center .widget { margin: 0; padding: 0; border-radius: 0; }
+
+  .control-center button, .floating-notifications .notification-action button {
+    background: @raised;
+    color: @text;
+    border: none;
+    border-radius: 10px;
+    box-shadow: none;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .control-center button label { color: inherit; }
+  .control-center button:hover,
+  .control-center .widget-mpris button:hover,
+  .floating-notifications .notification-action button:hover { background: @hover; }
+  .control-center button:checked {
+    background: alpha(@accent, 0.12);
+    box-shadow: inset 0 0 0 1px @accent;
+  }
+  .control-center button:focus-visible, .control-center scale:focus-visible {
+    outline: 2px solid @indicator;
+    outline-offset: -2px;
+  }
+
+  .control-center .widget-title { padding: 15px 20px 5px; }
+  .widget-title > label { font: bold 22px "${config.khanelinix.fonts.monaspace.families.neon}"; }
+  .control-center .widget-title > button, .control-center .notification-action button {
+    font-size: 13px;
+    min-height: 32px;
+  }
+  .widget-title > button:disabled {
+    background: alpha(@raised, 0.65);
+    color: @muted;
+    opacity: 1;
+  }
+  .widget-title > button:disabled label { filter: none; opacity: 1; }
+
+  .control-center .widget-dnd { padding: 7px 20px 15px; }
+  .widget-dnd label { font-size: 15px; color: @muted; }
+  .widget-dnd switch, .widget-dnd switch slider {
+    border-radius: 999px;
+    border: none;
+    box-shadow: none;
+  }
+  .widget-dnd switch {
+    background: @border;
+    min-height: 24px;
+    min-width: 42px;
+    padding: 1px;
+  }
+  .widget-dnd switch slider, .control-center scale slider {
+    min-width: 18px;
+    min-height: 18px;
+    background: @text;
+  }
+  .widget-dnd switch slider { margin: 2px; }
+  .widget-dnd switch:checked { background: @accent; }
+  .widget-dnd switch:checked slider { background: @contrast; }
+  .widget-dnd switch:not(:checked) { box-shadow: inset 0 0 0 1px @track; }
+
+  .control-center .widget-notifications {
+    border-top: 1px solid @raised;
+    margin: 0 12px;
+    padding: 4px 0;
+  }
+  .control-center-list-placeholder { opacity: 1; }
+  .control-center-list-placeholder label { color: @muted; font-size: 15px; font-weight: 500; }
+  .control-center-list-placeholder image {
+    color: transparent;
+    background-image: url("${emptyInbox}");
+    background-position: center;
+    background-size: 72px 54px;
+    background-repeat: no-repeat;
+    margin: -22px 0 -30px;
+  }
+
+  /* Shared by the feed and floating notifications. */
+  .notification .notification-default-action:hover { background: mix(@base, @accent, 0.08); }
+  .notification .image { margin: 0 12px 0 0; border-radius: 0; }
+  .notification .summary { font-size: 15px; font-weight: 650; color: @text; }
+  .notification .body { font-size: 14px; color: @muted; margin-top: 3px; }
+  .notification .time { font-size: 12px; color: @muted; font-weight: 400; }
+  .notification progressbar trough { background: @raised; }
+  .notification progressbar progress { background: @accent; }
+
+  .floating-notifications .notification-row .notification-background { padding: 6px 12px; }
+  .floating-notifications .notification {
+    background: @base;
+    border: 1px solid @border;
+    border-radius: 14px;
+  }
+  .floating-notifications .notification.critical { border-left: 4px solid @alert; }
+  .floating-notifications .notification-default-action { padding: 13px 15px; }
+  .floating-notifications .notification .image { -gtk-icon-size: 36px; }
+  .floating-notifications .notification-alt-actions { padding: 0 7px 7px; }
+  .floating-notifications .notification-action button {
+    min-height: 34px;
+    padding: 0;
+    border-radius: 9px;
+  }
+  .floating-notifications .close-button { background: @raised; color: @text; }
+
+  .notification-group .notification-background { padding: 2px 0; }
+  .control-center .notification { background: @base; border-radius: 12px; border: none; }
+  .control-center .notification.critical {
+    background: alpha(@alert, 0.08);
+    border-left: 3px solid @alert;
+  }
+  .control-center-list .notification-default-action { padding: 5px 9px; }
+  .control-center-list .time { margin: 2px 24px 0 6px; }
+  .control-center .notification-alt-actions { padding: 0 4px 4px; }
+  .control-center .notification-group .close-button {
+    min-height: 24px;
+    min-width: 24px;
+    margin: 7px 4px 0 0;
+    padding: 0;
+    border-radius: 99px;
+  }
+
+  .notification-group-headers { margin: 0 8px; }
+  .notification-group-header { color: @text; font-size: 14px; }
+  .notification-group:not(.collapsed) .notification-group-buttons { margin: 3px 8px; }
+  .control-center .notification-group-buttons button { padding: 0; min-width: 32px; min-height: 32px; }
+  .notification-group:not(.collapsed) .notification { background: transparent; }
+  .notification-group:not(.collapsed):focus-within {
+    outline: 2px solid @accent;
+    outline-offset: -2px;
+    border-radius: 12px;
+  }
+  .notification-group.collapsed.not-expanded { opacity: 1; }
+  .notification-group.collapsed:focus-within .notification {
+    background: alpha(@accent, 0.12);
+    box-shadow: inset 0 0 0 2px @accent;
+  }
+  .notification-group.collapsed .notification-row:not(:only-child) .notification { background: @raised; }
+  .notification-group.collapsed .notification-row:not(:last-child) .notification {
+    background: @border;
+    box-shadow: none;
+  }
+  .notification-group.collapsed .notification-row:not(:only-child) .body,
+  .notification-group.collapsed .notification-row:not(:only-child) .time { color: @on-raised; }
+
+  .control-center .widget-mpris,
+  .control-center .widget-volume,
+  .control-center .widget-backlight,
+  .control-center .widget-buttons-grid,
+  .control-center .widget-menubar { background: @controls; }
+
+  .control-center .widget-mpris { padding: 10px 12px 0; }
+  .widget-mpris-player, .widget-mpris-player .mpris-overlay {
+    background: @raised;
+    border-radius: 12px;
+  }
+  .widget-mpris-player { padding: 0; margin: 0 6px; }
+  .widget-mpris-player .mpris-background { filter: none; opacity: 0; }
+  .widget-mpris-player .mpris-overlay { padding: 10px 12px 6px; }
+  .widget-mpris-album-art { border-radius: 7px; }
+  .widget-mpris-title { font-size: 15px; font-weight: 600; color: @text; }
+  .widget-mpris-subtitle { font-size: 13px; color: @on-raised; }
+  .control-center .widget-mpris button {
+    padding: 0;
+    min-height: 34px;
+    min-width: 36px;
+    border-radius: 18px;
+    background: transparent;
+  }
+  .widget-mpris .mpris-overlay button:nth-child(3) image { color: @indicator; }
+  .widget-mpris > box > button image { -gtk-icon-style: symbolic; color: @text; }
+  .widget-mpris > box > button:disabled { opacity: 0.45; }
+
+  .control-center .widget-volume { padding: 10px 19px 6px; }
+  .widget-volume label { font-size: 14px; font-weight: 500; }
+  .control-center .widget-volume > box > button { min-height: 34px; border-radius: 9px; }
+  .control-center .widget-backlight { padding: 0 19px; }
+  .control-center scale { margin: 0 6px; }
+  .control-center scale trough { border-radius: 12px; background: @track; min-height: 5px; }
+  .control-center scale trough highlight { background: @accent; border-radius: 12px; }
+  .control-center scale slider { border-radius: 12px; box-shadow: 0 0 0 2px @controls; }
+  .per-app-volume { background: @base; margin: 6px 0 0; border-radius: 10px; padding: 4px 8px; }
+  .per-app-volume label { margin-left: 6px; font-size: 13px; }
+  .per-app-volume row { padding: 0 0 0 2px; min-height: 36px; }
+
+  .control-center .widget-buttons-grid { padding: 3px 15px 4px; }
+  .widget-buttons-grid flowboxchild { padding: 0 4px; }
+  .control-center .widget-buttons-grid flowboxchild > button { min-height: 40px; font-weight: 550; }
+  .control-center .widget-menubar { padding: 4px 15px 14px; }
+  .widget-menubar .widget-menubar-container { margin: 0; }
+  .widget-menubar .widget-menubar-container button { border-radius: 9px; margin: 0 4px; padding: 0 16px; }
+  .widget-menubar > revealer * { margin: 0; }
+  .control-center .widget-menubar > revealer button { margin: 3px 4px 0; min-height: 32px; }
+  .control-center .widget-menubar .session > button { margin: 0 4px; padding: 0 14px; }
+''
