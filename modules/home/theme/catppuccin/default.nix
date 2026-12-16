@@ -318,6 +318,19 @@ in
             };
           };
 
+          services.swaync.style = mkIf config.khanelinix.programs.graphical.addons.swaync.enable (
+            import (lib.getFile "modules/home/programs/graphical/addons/swaync/style.nix") {
+              inherit config;
+              overrides = {
+                surface = colors.mantle.hex;
+                muted = colors.subtext1.hex;
+                secondary = if isLatte then colors.blue.hex else colors.sky.hex;
+                # Stacked notices and player subtitles sit on a raised surface.
+                onRaised = if isLatte || cfg.flavor == "frappe" then colors.text.hex else colors.subtext1.hex;
+              };
+            }
+          );
+
           programs = {
             thunderbird.profiles.${config.khanelinix.user.name}.settings."extensions.autoDisableScopes" =
               mkIf config.khanelinix.programs.graphical.apps.thunderbird.enable 0;
