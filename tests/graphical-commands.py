@@ -68,9 +68,12 @@ import json, os, sys, time
 from pathlib import Path
 name = Path(sys.argv[0]).name
 payload = sys.stdin.read() if name in ("rofi", "cliphist", "wl-copy", "satty", "swappy") else ""
+call = dict(name=name, argv=sys.argv[1:], stdin=payload, display=os.environ.get("WAYLAND_DISPLAY"))
+if name == "wl-copy":
+    lock = Path(os.environ["XDG_RUNTIME_DIR"]) / "record_screen" / "lock"
+    call["recorder_lock"] = any(fd.resolve() == lock for fd in Path("/proc/self/fd").iterdir())
 with open(os.environ["CALL_LOG"], "a") as out:
-    out.write(json.dumps(dict(name=name, argv=sys.argv[1:], stdin=payload,
-                             display=os.environ.get("WAYLAND_DISPLAY"))) + "\\n")
+    out.write(json.dumps(call) + "\\n")
 if name == "pkill":
     sys.exit(int(os.environ.get("PKILL_RESULT", "1")))
 elif name in ("niri", "swaymsg", "hyprctl") and "MONITORS" in os.environ:
@@ -436,6 +439,8 @@ for desktop, reply, tool in (
         "-o",
         "DP-1",
     ]
+    copy = next(c for c in calls if c["name"] == "wl-copy")
+    assert copy["stdin"] == "video" and not copy["recorder_lock"], copy
 _, calls = run(record + ["HDMI-1", "1920", "1080"])
 assert not any(c["name"] in ("niri", "swaymsg", "hyprctl") for c in calls)
 assert next(c for c in calls if c["name"] == "wl-screenrec")["argv"][-2:] == [
