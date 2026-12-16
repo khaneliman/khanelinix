@@ -13,6 +13,10 @@ let
   colors = config.khanelinix.theme.active;
   isNiri = config.khanelinix.programs.graphical.wms.niri.enable;
 
+  network = import (lib.getFile "modules/home/programs/graphical/network-action.nix") {
+    inherit lib osConfig pkgs;
+  };
+
   helpers = import ./helpers.nix {
     inherit
       config
@@ -195,8 +199,8 @@ in
             lock_cmd = "${lib.getExe helpers.lockScript}";
             audio_sinks_more_cmd = "${lib.getExe pkgs.pavucontrol} -t 3";
             audio_sources_more_cmd = "${lib.getExe pkgs.pavucontrol} -t 4";
-            wifi_more_cmd = "${lib.getExe' pkgs.networkmanagerapplet "nm-connection-editor"}";
-            vpn_more_cmd = "${lib.getExe' pkgs.networkmanagerapplet "nm-connection-editor"}";
+            wifi_more_cmd = network.command;
+            vpn_more_cmd = network.command;
             bluetooth_more_cmd = "${lib.getExe' pkgs.blueman "blueman-manager"}";
           };
 
