@@ -13,6 +13,7 @@ in
     ./disks.nix
     ./hardware.nix
     ./network.nix
+    ./snapper.nix
     ./specializations.nix
   ];
 
@@ -174,8 +175,6 @@ in
       sunshine = {
         enable = true;
       };
-
-      snapper = enabled;
 
       openssh = {
         enable = true;
