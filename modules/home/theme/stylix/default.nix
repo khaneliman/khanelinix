@@ -249,6 +249,7 @@ in
         ashell.enable = lib.mkIf graphical.bars.ashell.enable false;
         rofi.enable = lib.mkIf graphical.launchers.rofi.enable false;
         swaylock.enable = lib.mkIf graphical.screenlockers.swaylock.enable false;
+        swaync.enable = lib.mkIf graphical.addons.swaync.enable false;
         waybar.enable = lib.mkIf graphical.bars.waybar.enable false;
         wofi.enable = lib.mkIf graphical.launchers.wofi.enable false;
       };
@@ -416,9 +417,6 @@ in
           hyprlock.enable = false;
           qt.enable = !(isThemedBy "qt");
           sway.enable = !(isThemedBy "sway");
-          # TODO: Very custom styling, integrate with their variables
-          # Currently setup only for catppuccin/nix
-          swaync.enable = false;
         }
         // lib.optionalAttrs (!isLinux) {
           gtk.enable = false;
