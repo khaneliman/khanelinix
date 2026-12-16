@@ -42,9 +42,9 @@ when user asks for draft state. After creating a PR, start
 
 Default to one short paragraph, usually one or two sentences, explaining what
 changes and why in the user's voice. This applies with or without a repository
-template. Before using a closing keyword, compare the verified behavior with
-the issue's requested outcome. If the PR only addresses a symptom or part of
-the request, link the issue without closing it and say what remains.
+template. Before using a closing keyword, compare the verified behavior with the
+issue's requested outcome. If the PR only addresses a symptom or part of the
+request, link the issue without closing it and say what remains.
 
 Add detail when it affects the reviewer's decision: a breaking change,
 migration, dependency, meaningful limitation, or specific question. Include an
