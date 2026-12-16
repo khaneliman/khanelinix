@@ -78,27 +78,7 @@ let
       screenshot "screenshot-screen --write-to-disk false" "-m output -m active" "grim - | wl-copy"
     ))
     (mkScript "record-area" "Record Area" "exec ${runSeparately}${recordScreen} area")
-    (mkScript "record-screen" "Record Screen" ''
-      ${lib.optionalString wms.niri.enable ''
-        if [[ -n ''${NIRI_SOCKET:-} ]]; then
-          monitor=$(niri msg --json focused-output | ${jq} -er '
-            select(.current_mode != null) | [.name, (.modes[.current_mode] | .width, .height)] | @tsv
-          ')
-        fi
-      ''}
-      ${lib.optionalString wms.sway.enable ''
-        if [[ -n ''${SWAYSOCK:-} ]]; then
-          monitor=$(swaymsg -t get_outputs | ${jq} -er '
-            .[] | select(.focused and .current_mode != null) | [.name, (.current_mode | .width, .height)] | @tsv
-          ')
-        fi
-      ''}
-      if [[ -n ''${monitor:-} ]]; then
-        IFS=$'\t' read -r output width height <<< "$monitor"
-        exec ${runSeparately}${recordScreen} screen "$output" "$width" "$height"
-      fi
-      exec ${runSeparately}${recordScreen} screen
-    '')
+    (mkScript "record-screen" "Record Screen" "exec ${runSeparately}${recordScreen} screen")
     (mkScript "record-stop" "Stop Recording" "exec ${runSeparately}${recordScreen} stop")
   ];
 
