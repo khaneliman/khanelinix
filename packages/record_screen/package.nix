@@ -124,27 +124,28 @@ writeShellApplication {
     }
 
     get_monitor_state() {
-        local output_arg="''${1:-}"
-        local width_arg="''${2:-}"
-        local height_arg="''${3:-}"
-
-        if [[ -n "$output_arg" && -n "$width_arg" && -n "$height_arg" ]]; then
-            if [[ ! "$width_arg" =~ ^[0-9]+$ || ! "$height_arg" =~ ^[0-9]+$ ]]; then
-                notify "Error" "Invalid monitor dimensions: ''${width_arg}x''${height_arg}"
-                return 1
+        # A user service can retain the previous compositor's socket variables.
+        local desktop="''${XDG_CURRENT_DESKTOP:-}"
+        if [[ -z "$desktop" ]]; then
+            if [[ -n ''${NIRI_SOCKET:-} ]]; then
+                desktop=niri
+            elif [[ -n ''${SWAYSOCK:-} ]]; then
+                desktop=sway
             fi
-
-            printf '%s\t%s\t%s\n' "$output_arg" "$width_arg" "$height_arg"
-            return 0
         fi
-
-        local state
-        state=$(hyprctl -j monitors | jq -r '.[] | select(.focused == true) | [.name, .width, .height] | @tsv')
-        if [[ -z "$state" ]]; then
-    		notify "Error" "Failed to detect active monitor"
-    		return 1
-    	fi
-        echo "$state"
+        case ":''${desktop,,}:" in
+            *:niri:*)
+                niri msg --json focused-output | jq -er '
+                    select(.current_mode != null) | [.name, (.modes[.current_mode] | .width, .height)] | @tsv'
+                ;;
+            *:sway:*)
+                swaymsg -t get_outputs | jq -er '
+                    .[] | select(.focused and .current_mode != null) | [.name, (.current_mode | .width, .height)] | @tsv'
+                ;;
+            *)
+                hyprctl -j monitors | jq -er '.[] | select(.focused) | [.name, .width, .height] | @tsv'
+                ;;
+        esac
     }
 
     get_scale_factor() {
@@ -169,9 +170,18 @@ writeShellApplication {
     screen() {
 
     	debug_log "Starting screen recording"
-        local output width height monitor_state
-        monitor_state=$(get_monitor_state "''${1:-}" "''${2:-}" "''${3:-}") || return 1
-        IFS=$'\t' read -r output width height <<<"$monitor_state"
+        local output="''${1:-}" width="''${2:-}" height="''${3:-}" monitor_state
+        if [[ -z $output || -z $width || -z $height ]]; then
+            if ! monitor_state=$(get_monitor_state); then
+                notify "Error" "Failed to detect active monitor"
+                return 1
+            fi
+            IFS=$'\t' read -r output width height <<<"$monitor_state"
+        fi
+        if [[ -z $output || ! $width =~ ^[1-9][0-9]*$ || ! $height =~ ^[1-9][0-9]*$ ]]; then
+            notify "Error" "Invalid monitor dimensions: ''${width}x''${height}"
+            return 1
+        fi
     	debug_log "Active monitor: $output"
     	debug_log "Screen dimensions: ''${width}x''${height}"
         local audio_device="''${RECORD_SCREEN_AUDIO_DEVICE:-alsa_output.pci-0000_0c_00.4.analog-stereo.monitor}"
