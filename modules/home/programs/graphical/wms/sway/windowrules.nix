@@ -103,6 +103,10 @@ in
             { class = "wdisplays"; }
             { class = "blueman-manager"; }
             { class = "nm-connection-editor"; }
+            {
+              app_id = "^zenity$";
+              title = "^(Network status|Connection details)$";
+            }
             { title = "^(floatterm)$"; }
           ];
 
