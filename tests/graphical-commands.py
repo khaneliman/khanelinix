@@ -109,10 +109,17 @@ elif name == "grim":
         Path(sys.argv[-1]).write_text("image")
 elif name == "wl-screenrec":
     Path(sys.argv[sys.argv.index("-f") + 1]).write_text("video")
-elif name == "networkctl":
+elif name == "networkctl" and sys.argv[1] == "--json=short":
     if not os.environ["LINKS"]:
         sys.exit(1)
-    print(os.environ["LINKS"])
+    if sys.argv[2] == "list":
+        print(os.environ["LINKS"])
+    else:
+        links = json.loads(os.environ["LINKS"])["Interfaces"]
+        link = next(item for item in links if str(item["Index"]) == sys.argv[3])
+        print(os.environ.get("LINK_STATUS", json.dumps(link)))
+elif name in ("networkctl", "resolvectl") and "NETWORK_ERROR" in os.environ:
+    sys.exit(os.environ["NETWORK_ERROR"])
 elif name == "ip":
     print("eth0 UP 192.0.2.2/24")
 elif name == "zenity":
@@ -435,6 +442,88 @@ _, empty = launch(network, LINKS=json.dumps({"Interfaces": links[:1]}))
 assert "--info" in empty["argv"]
 _, fallback_query, summary = launch(network, LINKS="")
 assert fallback_query["name"] == "ip" and "192.0.2.2" in summary["stdin"]
+
+
+def connection(link, *responses, **extra):
+    calls = launch(
+        network,
+        LINKS=json.dumps({"Interfaces": [link]}),
+        DIALOGS=json.dumps([(str(link["Index"]), 0), *responses, ("", 1)]),
+        **extra,
+    )
+    dialogs = [c for c in calls if c["name"] == "zenity"]
+    writes = [
+        [c["name"], *c["argv"]]
+        for c in calls
+        if c["name"] != "zenity" and c["argv"][0] != "--json=short"
+    ]
+    return dialogs, writes
+
+
+active = links[-1]
+offline = active | {"OperationalState": "off", "FlagsString": None}
+override = active | {
+    "DNS": [{"AddressString": "192.0.2.99", "ConfigSource": "runtime"}]
+}
+secure = {"AddressString": "2001:db8::53", "Port": 853, "ServerName": "dns.example"}
+endpoint = "[2001:db8::53]:853#dns.example"
+cancel, accept = ("", 1), ("", 0)
+edit, reset, disconnect = ("Edit DNS", 1), ("Reset DNS", 1), ("Disconnect", 1)
+for link, steps, expected in (
+    (offline, [("Connect", 1)], ["networkctl", "up", "3"]),
+    (active, [disconnect, accept], ["networkctl", "down", "3"]),
+    (active, [("Renew DHCP", 1)], ["networkctl", "renew", "3"]),
+    (
+        active,
+        [edit, ("192.0.2.54, 2001:db8::53", 0)],
+        ["resolvectl", "dns", "3", "192.0.2.54", "2001:db8::53"],
+    ),
+    (
+        active | {"DNS": [secure]},
+        [edit, (f"{endpoint} 192.0.2.54", 0)],
+        ["resolvectl", "dns", "3", endpoint, "192.0.2.54"],
+    ),
+    (override, [edit, reset, accept], ["resolvectl", "revert", "3"]),
+):
+    dialogs, writes = connection(link, *steps)
+    assert writes == [expected], (steps, writes)
+    assert "--text-info" in dialogs[-1]["argv"]
+    for prompt in dialogs:
+        if "--question" in prompt["argv"]:
+            assert "--default-cancel" in prompt["argv"]
+
+for steps in (
+    [disconnect, cancel],
+    [edit, cancel],
+    [edit, reset, cancel],
+    [edit, ("192.0.2.99", 0)],
+):
+    assert not connection(override, *steps)[1]
+for link in (
+    active | {"AdministrativeState": "unmanaged"},
+    active | {"NetworkFile": None},
+):
+    dialogs, writes = connection(link, disconnect)
+    assert not writes and not any(
+        a.startswith("--extra-button") for a in dialogs[1]["argv"]
+    )
+for changed in ({"Name": "other"}, {"AdministrativeState": "unmanaged"}, {"DNS": []}):
+    dialogs, writes = connection(
+        active,
+        edit,
+        ("192.0.2.42", 0),
+        accept,
+        LINK_STATUS=json.dumps(active | changed),
+    )
+    assert not writes and "--error" in dialogs[-2]["argv"]
+for invalid in ("", "--help", "192.0.2.1 300.0.0.1"):
+    dialogs, writes = connection(active, edit, (invalid, 0), accept, cancel)
+    assert not writes and "--error" in dialogs[3]["argv"]
+    assert f"--entry-text={invalid}" in dialogs[4]["argv"]
+dialogs, writes = connection(
+    active, ("Renew DHCP", 1), accept, NETWORK_ERROR="Permission denied"
+)
+assert "--text=Permission denied" in dialogs[-2]["argv"]
 
 assert [c["name"] for c in launch(session)] == ["zenity"]
 for choice, name, argv in (
