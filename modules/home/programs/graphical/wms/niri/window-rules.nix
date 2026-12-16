@@ -26,6 +26,12 @@ in
         window-rule._children = [
           { match._props.app-id = "^pavucontrol$"; }
           { match._props.app-id = "^pwvucontrol$"; }
+          {
+            match._props = {
+              app-id = "^zenity$";
+              title = "^(Network status|Connection details)$";
+            };
+          }
           { open-floating = true; }
         ];
       }
