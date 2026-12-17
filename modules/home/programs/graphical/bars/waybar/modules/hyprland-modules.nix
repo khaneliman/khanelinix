@@ -164,13 +164,15 @@ in
         temp=$(${hyprctl} hyprsunset temperature 2>/dev/null)
         temp=$(echo "$temp" | tr -d '[:space:]')
 
-        if [ "$temp" -ge 5000 ]; then
-            icon="🌞"
+        if [ "''${temp:-6500}" -ge 5000 ] 2>/dev/null; then
+            icon=""
+            class="day"
         else
-            icon="🌙"
+            icon=""
+            class="night"
         fi
 
-        echo "{\"text\": \"$icon\", \"alt\": \"$temp\"}"
+        echo "{\"text\": \"$icon\", \"alt\": \"$temp\", \"class\": \"$class\"}"
       ''
     );
     exec-on-event = true;

@@ -2,19 +2,40 @@
 
 import html
 import json
+import os
 import select
 import subprocess
 import sys
 from pathlib import Path
 
+ICON_MIC = "󰍬"
+ICON_AUDIO_UNKNOWN = "󰍮"
+ICON_CAM = "󰕧"
+ICON_CAM_UNCONFIRMED = "󰯜"
+ICON_SCREEN = "󱒃"
+
 LABELS = {
-    "Mic": "Microphone",
-    "Cam": "Camera",
-    "Screen": "Screen sharing or capture",
-    "Audio?": "Audio capture (unknown source)",
-    "Video?": "Video capture (unknown source)",
-    "Cam?": "Video device open (capture unconfirmed)",
+    "Mic": ("Microphone", ICON_MIC, "danger"),
+    "Cam": ("Camera", ICON_CAM, "danger"),
+    "Screen": ("Screen sharing or capture", ICON_SCREEN, "danger"),
+    "Audio?": ("Audio capture (unknown source)", ICON_AUDIO_UNKNOWN, "warning"),
+    "Video?": ("Video capture (unknown source)", ICON_CAM_UNCONFIRMED, "warning"),
+    "Cam?": (
+        "Video device open (capture unconfirmed)",
+        ICON_CAM_UNCONFIRMED,
+        "warning",
+    ),
 }
+
+
+def theme_colors():
+    """Return theme colors from environment with Tokyo Night-compatible fallbacks."""
+    return {
+        "danger": os.environ.get("WAYBAR_THEME_DANGER", "#f7768e"),
+        "warning": os.environ.get("WAYBAR_THEME_WARNING", "#e0af68"),
+    }
+
+
 SCREEN_NODES = (
     "xdpw_",
     "wayland-share",
@@ -113,13 +134,20 @@ def build_payload(graph, direct):
             client = graph.get(stream.get("client.id"), {}).get("props", {})
             apps[kind].add(app_name(stream, client))
 
+    palette = theme_colors()
+    seen_icons = set()
     text, tooltip = [], []
     for label, names in apps.items():
         if names:
-            text.append(label)
+            description, icon, tone = LABELS[label]
+            key = (icon, tone)
+            if key not in seen_icons:
+                seen_icons.add(key)
+                color = html.escape(palette[tone], quote=True)
+                text.append(f"<span color='{color}'>{icon}</span>")
             safe_names = ", ".join(safe_name(n) for n in sorted(names))
-            tooltip.append(f"<b>{LABELS[label]}:</b> {safe_names}")
-    return {"text": "  ".join(text), "tooltip": "\n".join(tooltip)}
+            tooltip.append(f"<b>{description}:</b> {safe_names}")
+    return {"text": " ".join(text), "tooltip": "\n".join(tooltip)}
 
 
 def camera_users(watcher, fuser):

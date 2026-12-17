@@ -20,7 +20,12 @@ let
     inherit config lib pkgs;
   };
   privacy-module = import ../modules/privacy.nix {
-    inherit lib osConfig pkgs;
+    inherit
+      config
+      lib
+      osConfig
+      pkgs
+      ;
   };
   tailscale-module = import ../modules/tailscale.nix {
     inherit

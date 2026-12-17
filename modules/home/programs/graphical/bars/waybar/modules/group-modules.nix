@@ -26,10 +26,12 @@
         "gamemode"
         "idle_inhibitor"
         "systemd-failed-units"
+        "custom/control-center-divider"
         "custom/codexbar"
         "custom/notification"
       ]
       ++ lib.optionals (config.khanelinix.services.sops.enable or false) [ "custom/github" ]
+      ++ [ "custom/control-center-divider" ]
       ++ lib.optionals tailscaleEnabled [ "custom/tailscale" ]
       ++ lib.optionals (config.services.swaync.enable && config.khanelinix.suites.wlroots.enable) [
         "custom/meeting"
@@ -38,6 +40,7 @@
         "custom/recording"
         "custom/privacy"
         "bluetooth"
+        "custom/control-center-divider"
         "group/audio"
       ];
   };

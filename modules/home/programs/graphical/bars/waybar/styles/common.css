@@ -111,6 +111,16 @@ box {
   padding: 0 6px;
 }
 
+#custom-hyprsunset {
+  font-size: 19px;
+}
+
+#custom-control-center-divider {
+  font-size: 14px;
+  font-weight: 400;
+  padding: 0 2px;
+}
+
 #idle_inhibitor,
 #systemd-failed-units {
   font-size: 20px;
@@ -264,6 +274,36 @@ label:focus {
   color: @theme_orange;
   background-color: @theme_surfaceRaised;
   border: 2px solid @theme_border;
+}
+
+#custom-control-center-divider {
+  color: alpha(@theme_subtle, 0.45);
+}
+
+#custom-hyprsunset,
+#custom-hyprsunset.day {
+  color: @theme_warning;
+}
+
+#custom-hyprsunset.night {
+  color: @theme_accent;
+}
+
+#custom-codexbar,
+#custom-codexbar.ok {
+  color: @theme_secondary;
+}
+
+#custom-codexbar.warning {
+  color: @theme_warning;
+}
+
+#custom-codexbar.critical {
+  color: @theme_danger;
+}
+
+#custom-codexbar.stale {
+  color: @theme_muted;
 }
 
 #idle_inhibitor {

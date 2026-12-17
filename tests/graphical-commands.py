@@ -559,7 +559,7 @@ meeting_cmd = [
     "-eu",
     str(root / "modules/home/programs/graphical/addons/swaync/meeting-mode.sh"),
 ]
-for active, action, label in (("false", "start", ""), ("true", "stop", "Meeting")):
+for active, action, label in (("false", "start", ""), ("true", "stop", "")):
     state = {"MEETING_ACTIVE": active}
     for query, expected_text in (("status", active), ("waybar", label)):
         result, calls = run([*meeting_cmd, query], state)
@@ -960,15 +960,25 @@ def check_privacy():
     )
     payload = privacy["build_payload"]
     update = privacy["update_graph"]
+    palette = privacy["theme_colors"]()
+    danger = palette["danger"]
+    warning = palette["warning"]
+    mic = f"<span color='{danger}'>{privacy['ICON_MIC']}</span>"
+    audio_unknown = f"<span color='{warning}'>{privacy['ICON_AUDIO_UNKNOWN']}</span>"
+    cam = f"<span color='{danger}'>{privacy['ICON_CAM']}</span>"
+    cam_unconfirmed = (
+        f"<span color='{warning}'>{privacy['ICON_CAM_UNCONFIRMED']}</span>"
+    )
+    screen = f"<span color='{danger}'>{privacy['ICON_SCREEN']}</span>"
     hidden = {"text": "", "tooltip": ""}
     for media, source, role, expected in (
-        ("Audio", {"media.class": "Audio/Source"}, "", "Mic"),
+        ("Audio", {"media.class": "Audio/Source"}, "", mic),
         ("Audio", {"media.class": "Audio/Sink"}, "", ""),
         ("Audio", {"node.name": "speaker.monitor"}, "", ""),
-        ("Audio", {"node.virtual": True}, "", "Audio?"),
-        ("Video", {"node.name": "xdpw_1"}, "Camera", "Screen"),
-        ("Video", {"device.api": "v4l2"}, "Screen", "Cam"),
-        ("Video", {}, "", "Video?"),
+        ("Audio", {"node.virtual": True}, "", audio_unknown),
+        ("Video", {"node.name": "xdpw_1"}, "Camera", screen),
+        ("Video", {"device.api": "v4l2"}, "Screen", cam),
+        ("Video", {}, "", cam_unconfirmed),
     ):
         stream = {
             "media.class": f"Stream/Input/{media}",
@@ -993,6 +1003,38 @@ def check_privacy():
         assert payload(graph, set()) == active
         update(graph, [{"id": 3, "info": None}])
         assert payload(graph, set()) == hidden
+
+    # Confirmed mic + unconfirmed /dev/video open renders both distinct glyphs;
+    # overlapping unconfirmed video sources deduplicate the bar icon.
+    mic_graph = {
+        1: {"state": "running", "props": {"media.class": "Audio/Source"}},
+        2: {
+            "state": "running",
+            "props": {"media.class": "Stream/Input/Audio", "application.name": "Meet"},
+        },
+        3: {"state": "active", "output-node-id": 1, "input-node-id": 2},
+    }
+    combined = payload(mic_graph, {"firefox"})
+    assert combined["text"] == f"{mic} {cam_unconfirmed}", combined
+    assert "<b>Microphone:</b> Meet" in combined["tooltip"]
+    assert (
+        "<b>Video device open (capture unconfirmed):</b> firefox" in combined["tooltip"]
+    )
+
+    unknown_video_graph = {
+        1: {"state": "running", "props": {}},
+        2: {
+            "state": "running",
+            "props": {"media.class": "Stream/Input/Video", "application.name": "Obs"},
+        },
+        3: {"state": "active", "output-node-id": 1, "input-node-id": 2},
+    }
+    deduped = payload(unknown_video_graph, {"firefox"})
+    assert deduped["text"] == cam_unconfirmed, deduped
+    assert "<b>Video capture (unknown source):</b> Obs" in deduped["tooltip"]
+    assert (
+        "<b>Video device open (capture unconfirmed):</b> firefox" in deduped["tooltip"]
+    )
 
 
 check_privacy()

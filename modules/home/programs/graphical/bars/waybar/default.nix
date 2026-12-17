@@ -94,16 +94,13 @@ in
 
         style =
           let
-            codexbarStyle = ''
-              @import url("${pkgs.khanelinix.codexbar-waybar}/share/codexbar-waybar/codexbar.css");
-            '';
             colors = lib.concatStrings (
               lib.mapAttrsToList (
                 name: color: "@define-color theme_${name} ${color};\n"
               ) config.khanelinix.theme.active
             );
           in
-          codexbarStyle + colors + builtins.readFile ./styles/common.css;
+          colors + builtins.readFile ./styles/common.css;
       };
 
       home.packages = [

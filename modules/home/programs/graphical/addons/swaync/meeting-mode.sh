@@ -7,7 +7,7 @@ status)
     exit
     ;;
 waybar)
-    if [[ $active == true ]]; then echo Meeting; fi
+    if [[ $active == true ]]; then echo ""; fi
     exit 0
     ;;
 on | true) action=start ;;

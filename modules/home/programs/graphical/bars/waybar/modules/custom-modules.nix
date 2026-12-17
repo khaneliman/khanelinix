@@ -15,6 +15,7 @@ let
   codexbarEnv = "CODEXBAR_RESET_TIME_FORMAT=${codexbarResetTimeFormat}";
   codexbarWaybarCommand = "CODEXBAR_BIN=${getExe codexbar} ${codexbarEnv} ${getExe codexbarWaybar}";
   codexbarPopupCommand = "CODEXBAR_BIN=${getExe codexbar} ${codexbarEnv} ${getExe' codexbarWaybar "codexbar-waybar-popup"}";
+  notificationDot = "<span foreground='${config.khanelinix.theme.active.danger}'><sup></sup></span>";
 
   enabledDmenuLaunchers =
     let
@@ -255,6 +256,11 @@ let
   '';
 in
 {
+  "custom/control-center-divider" = {
+    format = "│";
+    tooltip = false;
+  };
+
   "custom/ellipses" = {
     format = "";
     tooltip = false;
@@ -305,13 +311,13 @@ in
     tooltip = true;
     format = "{icon} {text}";
     format-icons = {
-      notification = "<span foreground='red'><sup></sup></span>";
+      notification = "${notificationDot}";
       none = "";
-      dnd-notification = "<span foreground='red'><sup></sup></span>";
+      dnd-notification = "${notificationDot}";
       dnd-none = "";
-      inhibited-notification = "<span foreground='red'><sup></sup></span>";
+      inhibited-notification = "${notificationDot}";
       inhibited-none = "";
-      dnd-inhibited-notification = "<span foreground='red'><sup></sup></span>";
+      dnd-inhibited-notification = "${notificationDot}";
       dnd-inhibited-none = "";
     };
     return-type = "json";
