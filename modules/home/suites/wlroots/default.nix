@@ -71,6 +71,7 @@ in
       home.packages = with pkgs; [
         waylandSessionStop
         (import ./audio.nix { inherit pkgs; })
+        (import ./capture.nix { inherit config lib pkgs; })
         (import ./levels.nix { inherit pkgs; })
         wdisplays
         wl-clipboard
