@@ -18,7 +18,7 @@
 			},
 			"displayName": "AI Tools Architect",
 			"description": "Design and audit portable AI-tool configuration.",
-			"version": "0.1.21",
+			"version": "0.2.0",
 			"category": "Developer Tools"
 		},
 		{
@@ -148,7 +148,7 @@
 			},
 			"displayName": "Engineering Workflow",
 			"description": "Run routine software changes through a complete lifecycle.",
-			"version": "0.1.27",
+			"version": "0.1.28",
 			"category": "Developer Tools"
 		},
 		{
@@ -348,7 +348,7 @@
 			},
 			"displayName": "Requirements Interview",
 			"description": "Resolve material product choices through bounded questions.",
-			"version": "0.1.4",
+			"version": "0.1.5",
 			"category": "Developer Tools"
 		},
 		{

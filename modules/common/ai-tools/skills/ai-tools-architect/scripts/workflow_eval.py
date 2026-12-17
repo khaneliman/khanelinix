@@ -344,7 +344,7 @@ def read_tasks(
     run_id: str,
     task_count: int,
     expected_blind_ids: set[str],
-) -> None:
+) -> dict[str, str]:
     try:
         raw = path.read_bytes()
     except OSError as error:
@@ -356,7 +356,7 @@ def read_tasks(
     except UnicodeDecodeError as error:
         raise EvaluationError(f"invalid UTF-8 in {path}: {error}") from error
 
-    task_ids: set[str] = set()
+    prompts: dict[str, str] = {}
     lines = text.splitlines()
     for number, line in enumerate(lines, start=1):
         context = f"tasks[{number}]"
@@ -387,15 +387,15 @@ def read_tasks(
         if task_run_id != run_id:
             raise EvaluationError(f"{context}.run_id does not match manifest")
         blind = require_string(task["blind_id"], f"{context}.blind_id")
-        if blind in task_ids:
+        if blind in prompts:
             raise EvaluationError(f"duplicate task blind ID: {blind}")
-        task_ids.add(blind)
-        require_string(task["prompt"], f"{context}.prompt")
+        prompts[blind] = require_string(task["prompt"], f"{context}.prompt")
 
-    if len(task_ids) != task_count:
+    if len(prompts) != task_count:
         raise EvaluationError("task count does not match manifest")
-    if task_ids != expected_blind_ids:
+    if prompts.keys() != expected_blind_ids:
         raise EvaluationError("task blind IDs do not match answer key")
+    return prompts
 
 
 def optional_count(value: Any, context: str) -> int | None:
@@ -601,6 +601,8 @@ def score(
             raise EvaluationError(f"{context}.expected must be an object")
         require_keys(expected, {"selection", "must_not_select"}, f"{context}.expected")
         expected_by_id[blind] = {
+            "explicit": "explicit-positive"
+            in require_names(case["tags"], f"{context}.tags"),
             "selection": validate_selection(
                 expected["selection"], f"{context}.expected.selection"
             ),
@@ -609,7 +611,7 @@ def score(
             ),
         }
 
-    read_tasks(
+    prompts = read_tasks(
         manifest_path.parent / "tasks.jsonl",
         manifest["tasks_sha256"],
         manifest_suite_id,
@@ -712,6 +714,7 @@ def score(
         overlay_matches = 0
         route_matches = 0
         forbidden_violations = 0
+        explicit_records = explicit_hits = unwanted = 0
         task_passes = 0
         task_judged = 0
         input_tokens = []
@@ -734,14 +737,20 @@ def score(
             overlay_matches += overlays_ok
             route_matches += owner_ok and methods_ok and overlays_ok
             selected = {
-                item
-                for item in [
-                    observed["owner"],
-                    *observed["methods"],
-                    *observed["overlays"],
-                ]
-                if item is not None
-            }
+                observed["owner"],
+                *observed["methods"],
+                *observed["overlays"],
+            } - {None}
+            target = expected["selection"]
+            wanted = {target["owner"], *target["methods"], *target["overlays"]} - {None}
+            unwanted += bool(selected - wanted)
+            if expected["explicit"]:
+                named = wanted.intersection(
+                    re.findall(r"[a-z0-9-]+", prompts[record["blind_id"]].lower())
+                )
+                if named:
+                    explicit_records += 1
+                    explicit_hits += named <= selected
             forbidden_violations += bool(
                 selected.intersection(expected["must_not_select"])
             )
@@ -772,6 +781,11 @@ def score(
                 "overlays_exact": overlay_matches,
                 "overlays_exact_rate": overlay_matches / len(candidate_records),
                 "forbidden_route_violations": forbidden_violations,
+                "unwanted_selection_rate": unwanted / len(candidate_records),
+                "explicit_records": explicit_records,
+                "explicit_selection_rate": explicit_hits / explicit_records
+                if explicit_records
+                else None,
                 "task_passes": task_passes,
                 "task_judged": task_judged,
                 "task_pass_rate": task_passes / task_judged if task_judged else None,

@@ -14,7 +14,7 @@ from typing import Any
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = SKILL_ROOT / "references" / "model-routing.json"
-REFERENCE_PATH = SKILL_ROOT / "references" / "routing.md"
+REFERENCE_PATH = SKILL_ROOT.parents[1] / "model-routing" / "routing.md"
 SUBSCRIPTIONS_BEGIN = "<!-- BEGIN GENERATED SUBSCRIPTIONS -->"
 SUBSCRIPTIONS_END = "<!-- END GENERATED SUBSCRIPTIONS -->"
 ROUTES_BEGIN = "<!-- BEGIN GENERATED ROUTES -->"

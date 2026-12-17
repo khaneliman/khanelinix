@@ -1,8 +1,8 @@
 {
 	"schema_version": 1,
 	"suite_id": "workflow-routing-baseline",
-	"frozen_at": "2026-08-26",
-	"source_revision": "23563624e835316938751c164a073b321d5df934",
+	"frozen_at": "2026-12-16",
+	"source_revision": "914aad8eb547fdef15a0efd08b8dd4dc0abadccf",
 	"cases": [
 		{
 			"id": "routine-bug-fix",
@@ -698,6 +698,258 @@
 					"overlays": []
 				},
 				"must_not_select": ["burn", "swarm", "multi-provider-sdlc"]
+			}
+		},
+		{
+			"id": "single-client-migration",
+			"prompt": "We're migrating off the old HTTP client. Switch just the invoice exporter to the existing wrapper and run its tests. Leave the rest for later.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "engineering-workflow",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["figure-it-out"]
+			}
+		},
+		{
+			"id": "unattended-client-migration",
+			"prompt": "I'm away until Monday. Finish switching all services and workers to the existing HTTP wrapper, verify each batch and leave me a record of exceptions and decisions.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "figure-it-out",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["engineering-workflow"]
+			}
+		},
+		{
+			"id": "cursor-design-and-build",
+			"prompt": "Sketch the cursor state and interface for resuming an interrupted export, then implement that design in the exporter and verify resume behavior.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "architect",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["software-engineering"]
+			}
+		},
+		{
+			"id": "cursor-ownership-plan",
+			"prompt": "Should the exporter or the job scheduler own resume cursors? Compare failure modes and recommend a subsystem boundary and rollout plan. Stop before implementation.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "software-engineering",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["architect"]
+			}
+		},
+		{
+			"id": "retry-limit-failure",
+			"prompt": "Why does the uploader still retry after the configured limit? Reproduce the extra attempt and trace the cause without changing code.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "diagnosing-bugs",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["why"]
+			}
+		},
+		{
+			"id": "retry-limit-history",
+			"prompt": "Why did we cap upload retries instead of retrying until cancellation? Find the incident or discussion that motivated the limit.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "why",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["diagnosing-bugs"]
+			}
+		},
+		{
+			"id": "redirect-upstream-contract",
+			"prompt": "How does curl handle an Authorization header on a redirect to another host? Cite the upstream manual, independent of our wrapper.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "research",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["how"]
+			}
+		},
+		{
+			"id": "redirect-local-flow",
+			"prompt": "How does our wrapper configure curl for redirects? Trace the config flag to the arguments we pass, using only this checkout.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "how",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["research"]
+			}
+		},
+		{
+			"id": "export-test-first",
+			"prompt": "Add CSV export to the CLI. Start with a failing example in the existing suite, make it pass with the smallest change, then clean up and rerun it.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"method-positive",
+				"method-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "engineering-workflow",
+					"methods": ["tdd"],
+					"overlays": []
+				},
+				"must_not_select": ["verification-harness"]
+			}
+		},
+		{
+			"id": "export-repeatable-check",
+			"prompt": "Add CSV export to the CLI. We have no repeatable CLI checks, so include a local smoke command with fixed input that fails if the exported rows differ from the fixture.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"method-positive",
+				"method-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "engineering-workflow",
+					"methods": ["verification-harness"],
+					"overlays": []
+				},
+				"must_not_select": ["tdd"]
+			}
+		},
+		{
+			"id": "retry-diff-challenge",
+			"prompt": "Have independent reviewers try to disprove the claim that this local retry diff prevents duplicate writes. Reconcile conflicting findings into one verdict, no edits.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"overlay-positive",
+				"overlay-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "git-toolkit",
+					"methods": [],
+					"overlays": ["interrogate"]
+				},
+				"must_not_select": ["multi-provider-sdlc"]
+			}
+		},
+		{
+			"id": "retry-diff-provider-fallback",
+			"prompt": "The reviewer for this local retry diff hit a provider quota limit. Route the same correctness review to one available fallback provider and report its findings, no edits.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"overlay-positive",
+				"overlay-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "git-toolkit",
+					"methods": [],
+					"overlays": ["multi-provider-sdlc"]
+				},
+				"must_not_select": ["interrogate"]
+			}
+		},
+		{
+			"id": "unresolved-invite-policy",
+			"prompt": "We need team invites. Neither the spec nor existing behavior settles whether guests can invite others or whether invites require admin approval. Help me decide both before we design it.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "requirements-interview",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["engineering-workflow"]
+			}
+		},
+		{
+			"id": "recorded-invite-policy",
+			"prompt": "Add team invites. I forget whether guests can invite others or whether admins must approve, but the accepted permissions matrix in the repo specifies both. Follow it and verify both cases.",
+			"tags": [
+				"provider-parity",
+				"borderline",
+				"owner-positive",
+				"owner-negative"
+			],
+			"expected": {
+				"selection": {
+					"owner": "engineering-workflow",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["requirements-interview"]
 			}
 		}
 	]

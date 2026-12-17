@@ -95,6 +95,7 @@ class SkillRecord:
     implicit_invocation: bool
     invocation_mode: str
     resources: int
+    distribution: str
 
 
 @dataclass(frozen=True)
@@ -616,85 +617,53 @@ def resource_files(skill_dir: Path) -> list[Path]:
     return sorted(resources, key=lambda path: path.as_posix())
 
 
-def mentions_static_dependency(content: str, relative: str, name: str) -> bool:
-    if relative in content:
-        return True
-    pattern = re.compile(rf"(?<![A-Za-z0-9_.-]){re.escape(name)}(?![A-Za-z0-9_.-])")
-    return pattern.search(content) is not None
-
-
-def referenced_resources(skill_dir: Path) -> set[Path]:
-    skill_file = skill_dir / "SKILL.md"
-    reachable_markdown = {skill_file.resolve()}
+def referenced_resources(skill_dir: Path, resources: list[Path]) -> set[Path]:
     referenced: set[Path] = set()
-    queue: deque[Path] = deque([skill_file])
+    queue = deque([skill_dir / "SKILL.md"])
+    metadata = skill_dir / "agents" / "openai.yaml"
+    if metadata.is_file():
+        queue.append(metadata)
+
+    def follow(path: Path) -> None:
+        path = path.resolve()
+        if (
+            path in referenced
+            or not path.is_relative_to(skill_dir)
+            or not path.is_file()
+        ):
+            return
+        referenced.add(path)
+        if path.suffix.lower() == ".md" or path.is_relative_to(skill_dir / "scripts"):
+            queue.append(path)
+
+    by_name: dict[str, list[Path]] = defaultdict(list)
+    for resource in resources:
+        by_name[resource.name].append(resource)
 
     while queue:
         source = queue.popleft()
-        if not source.is_file():
-            continue
         content = read_text(source)
-        for link in iter_markdown_links(content):
-            resolved = resolve_local_link(source, link.target)
-            if resolved is None:
-                continue
-            try:
-                resolved.relative_to(skill_dir.resolve())
-            except ValueError:
-                continue
-            if resolved.is_file():
-                referenced.add(resolved)
-                if (
-                    resolved.suffix.lower() == ".md"
-                    and resolved not in reachable_markdown
-                ):
-                    reachable_markdown.add(resolved)
-                    queue.append(resolved)
-
         for match in RESOURCE_MENTION_RE.finditer(content):
-            candidate = (skill_dir / match.group(1).rstrip(".,;:)]}>`'\"")).resolve()
-            if candidate.is_file():
-                referenced.add(candidate)
-                if (
-                    candidate.suffix.lower() == ".md"
-                    and candidate not in reachable_markdown
-                ):
-                    reachable_markdown.add(candidate)
-                    queue.append(candidate)
-
-    metadata = skill_dir / "agents" / "openai.yaml"
-    if metadata.is_file():
-        content = read_text(metadata)
-        for match in RESOURCE_MENTION_RE.finditer(content):
-            candidate = (skill_dir / match.group(1).rstrip(".,;:)]}>`'\"")).resolve()
-            if candidate.is_file():
-                referenced.add(candidate)
-
-    dependency_queue = deque(
-        resource
-        for resource in referenced
-        if resource.parent.name == "scripts" or "scripts" in resource.parts
-    )
-    inspected_dependencies: set[Path] = set()
-    all_resources = resource_files(skill_dir)
-    while dependency_queue:
-        source = dependency_queue.popleft()
-        if source in inspected_dependencies or not source.is_file():
+            follow(skill_dir / match.group(1).rstrip(".,;:)]}>`'\""))
+        if source.suffix.lower() == ".md":
+            for link in iter_markdown_links(content):
+                resolved = resolve_local_link(source, link.target)
+                if resolved is not None:
+                    follow(resolved)
+        if not source.is_relative_to(skill_dir / "scripts"):
             continue
-        inspected_dependencies.add(source)
-        content = read_text(source)
 
-        for candidate in all_resources:
-            if candidate == source or candidate in referenced:
+        # Path joins often spell the directory and filename as separate literals.
+        for name, matches in by_name.items():
+            if len(matches) != 1 or name not in content:
                 continue
-            relative = candidate.relative_to(skill_dir).as_posix()
-            top_level = Path(relative).parts[0]
-            if top_level not in {"assets", "scripts"}:
+            candidate = matches[0]
+            if candidate.relative_to(skill_dir).parts[0] in {"refs", "references"}:
+                if f'"{name}"' not in content and f"'{name}'" not in content:
+                    continue
+            elif not re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])", content):
                 continue
-            if mentions_static_dependency(content, relative, candidate.name):
-                referenced.add(candidate)
-                if "scripts" in candidate.parts:
-                    dependency_queue.append(candidate)
+            follow(candidate)
 
         if source.suffix.lower() != ".py":
             continue
@@ -723,14 +692,7 @@ def referenced_resources(skill_dir: Path) -> set[Path]:
         for module_path in module_candidates:
             candidates = (module_path.with_suffix(".py"), module_path / "__init__.py")
             for candidate in candidates:
-                candidate = candidate.resolve()
-                try:
-                    candidate.relative_to(skill_dir.resolve())
-                except ValueError:
-                    continue
-                if candidate.is_file() and candidate not in referenced:
-                    referenced.add(candidate)
-                    dependency_queue.append(candidate)
+                follow(candidate)
     return referenced
 
 
@@ -875,6 +837,7 @@ def audit_skill(
     root: Path,
     line_budget: int,
     repository: Path | None = None,
+    distribution: str = "unknown",
 ) -> tuple[SkillRecord, list[Finding]]:
     findings: list[Finding] = []
     skill_file = skill_dir / "SKILL.md"
@@ -1038,7 +1001,7 @@ def audit_skill(
                     )
                 )
 
-    if repository is not None:
+    if repository is not None and distribution != "host-only":
         for markdown, line_number, reference in host_repository_references(
             skill_dir, repository
         ):
@@ -1054,7 +1017,7 @@ def audit_skill(
             )
 
     resources = resource_files(skill_dir)
-    referenced = referenced_resources(skill_dir)
+    referenced = referenced_resources(skill_dir, resources)
     for path, line_number in iter_user_home_paths(
         [*markdown_files(skill_dir), *resources]
     ):
@@ -1115,9 +1078,113 @@ def audit_skill(
             implicit_invocation=implicit_invocation,
             invocation_mode=invocation_mode,
             resources=len(resources),
+            distribution=distribution,
         ),
         findings,
     )
+
+
+def catalog_distributions(root: Path) -> dict[Path, str]:
+    skills = root.parent if root.is_file() else root
+    if (skills / "SKILL.md").is_file():
+        skills = skills.parent
+    catalog = skills.parent / "marketplace" / "catalog.json"
+    if skills.name != "skills" or not catalog.is_file():
+        return {}
+    data = json.loads(read_text(catalog))
+    return {
+        **{skills / name: "host-only" for name in data.get("excluded", {})},
+        **{skills / plugin["name"]: "portable" for plugin in data.get("plugins", [])},
+    }
+
+
+def installed_root(value: str) -> tuple[str, str, Path]:
+    label, _, directory = value.partition("=")
+    provider, separator, plugin = label.partition(":")
+    path = Path(directory).expanduser().absolute()
+    if not provider or (separator and not plugin) or not directory or not path.is_dir():
+        raise argparse.ArgumentTypeError(
+            "expected PROVIDER[:PLUGIN]=existing-directory"
+        )
+    return provider, plugin, path
+
+
+def installed_manifests(root: Path) -> Iterable[Path]:
+    # Retain installed paths, not resolved store paths, including linked skills.
+    if (root / "SKILL.md").is_file():
+        yield root / "SKILL.md"
+        return
+    for child in root.iterdir():
+        if child.is_dir() and child.name not in IGNORED_PARTS:
+            for manifest in child.rglob("SKILL.md"):
+                if not IGNORED_PARTS.intersection(manifest.relative_to(root).parts):
+                    yield manifest
+
+
+def installed_discovery(
+    roots: Sequence[tuple[str, str, Path]],
+) -> dict[str, dict[str, int]]:
+    """Estimate field lengths, not provider formatting, truncation or token counts."""
+    if not roots:
+        return {}
+    # External plugins use general YAML, not the canonical authoring subset.
+    try:
+        import yaml
+    except ImportError as error:
+        raise SystemExit("--installed-root requires PyYAML") from error
+
+    totals: dict[str, dict[str, int]] = {}
+    for provider, plugin, root in roots:
+        cost = totals.setdefault(
+            provider,
+            {
+                "skills": 0,
+                "excluded": 0,
+                "unparsed": 0,
+                "name_characters": 0,
+                "path_characters": 0,
+                "description_characters": 0,
+            },
+        )
+        for manifest in installed_manifests(root):
+            try:
+                lines = read_text(manifest).splitlines()
+                if not lines or lines[0] != "---":
+                    raise ValueError("missing frontmatter")
+                fields = yaml.safe_load("\n".join(lines[1 : lines.index("---", 1)]))
+                if not isinstance(fields, dict) or not isinstance(
+                    fields.get("description"), str
+                ):
+                    raise TypeError("invalid metadata")
+                policy = manifest.parent / "agents" / "openai.yaml"
+                implicit = True
+                if provider == "codex" and policy.is_file():
+                    sidecar = yaml.safe_load(read_text(policy))
+                    implicit = sidecar.get("policy", {}).get(
+                        "allow_implicit_invocation", True
+                    )
+                    if not isinstance(implicit, bool):
+                        raise ValueError("invalid invocation policy")
+            except (yaml.YAMLError, ValueError, TypeError, AttributeError, OSError):
+                cost["unparsed"] += 1
+                continue
+            if not implicit or (
+                provider in {"claude", "claude-code", "claudeCode"}
+                and fields.get("disable-model-invocation")
+            ):
+                cost["excluded"] += 1
+                continue
+            name = fields.get("name") or manifest.parent.name
+            cost["skills"] += 1
+            cost["name_characters"] += len(f"{plugin}:{name}" if plugin else str(name))
+            cost["path_characters"] += len(str(manifest))
+            cost["description_characters"] += len(str(fields.get("description", "")))
+    for cost in totals.values():
+        cost["without_descriptions"] = cost["name_characters"] + cost["path_characters"]
+        cost["with_descriptions"] = (
+            cost["without_descriptions"] + cost["description_characters"]
+        )
+    return totals
 
 
 def audit_root(
@@ -1126,6 +1193,7 @@ def audit_root(
     line_budget: int = 100,
     minimum_duplicate_characters: int = 120,
     implicit_description_budget: int = DEFAULT_IMPLICIT_DESCRIPTION_BUDGET,
+    installed_roots: Sequence[tuple[str, str, Path]] = (),
 ) -> dict[str, object]:
     root = root.resolve()
     if not (root / "SKILL.md").is_file() and (root / "skills").is_dir():
@@ -1147,8 +1215,15 @@ def audit_root(
     duplicate_blocks: dict[str, list[ProseBlock]] = defaultdict(list)
     block_skills: dict[Path, Path] = {}
     repository = find_repository_root(root)
+    distributions = catalog_distributions(root)
     for skill_dir in skills:
-        record, skill_findings = audit_skill(skill_dir, root, line_budget, repository)
+        record, skill_findings = audit_skill(
+            skill_dir,
+            root,
+            line_budget,
+            repository,
+            distributions.get(skill_dir, "unknown"),
+        )
         records.append(record)
         findings.extend(skill_findings)
         for markdown in markdown_files(skill_dir):
@@ -1206,6 +1281,7 @@ def audit_root(
     )
     return {
         "root": str(root),
+        "installed_discovery": installed_discovery(installed_roots),
         "summary": {
             "skills": len(records),
             "errors": errors,
@@ -1249,6 +1325,20 @@ def render_markdown(report: dict[str, object]) -> str:
         ),
         "",
     ]
+    discovery = report.get("installed_discovery")
+    if discovery:
+        lines.append("## Installed discovery (estimated characters)")
+        lines.append("")
+        for provider, cost in discovery.items():
+            lines.append(
+                f"- {provider}: {cost['skills']} skills, {cost['excluded']} excluded, "
+                f"{cost['unparsed']} unparsed; names {cost['name_characters']}, "
+                f"paths {cost['path_characters']}, "
+                f"descriptions {cost['description_characters']}; "
+                f"{cost['without_descriptions']} without / {cost['with_descriptions']} "
+                "with descriptions"
+            )
+        lines.append("")
     findings = report["findings"]
     assert isinstance(findings, list)
     if not findings:
@@ -1301,6 +1391,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="maximum characters for implicitly invocable descriptions",
     )
     parser.add_argument(
+        "--installed-root",
+        action="append",
+        type=installed_root,
+        default=[],
+        metavar="PROVIDER[:PLUGIN]=PATH",
+        help="estimate listing costs for each supplied skills directory (repeatable); "
+        "codex and claude apply native invocation policy, other providers count all; "
+        "use e.g. codex:my-plugin=/path/to/plugin/skills for namespaced skills",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="return nonzero when warnings exist as well as errors",
@@ -1321,6 +1421,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         line_budget=args.line_budget,
         minimum_duplicate_characters=args.minimum_duplicate_characters,
         implicit_description_budget=args.implicit_description_budget,
+        installed_roots=args.installed_root,
     )
     if args.format == "json":
         json.dump(report, sys.stdout, indent=2, sort_keys=True)

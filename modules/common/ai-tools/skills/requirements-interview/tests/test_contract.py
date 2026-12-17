@@ -39,6 +39,7 @@ class RequirementsInterviewContractTests(unittest.TestCase):
             "explicit interview request",
             "material product choice",
             "frontier",
+            "do not use for routine clarification",
         ):
             self.assertIn(phrase, description)
 

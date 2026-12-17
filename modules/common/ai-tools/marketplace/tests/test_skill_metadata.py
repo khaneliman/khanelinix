@@ -33,7 +33,6 @@ CODEX_CALLER_ONLY_SKILLS = {
     "playwright-interactive",
     "recall",
     "reflect",
-    "requirements-interview",
 }
 
 

@@ -396,6 +396,110 @@ class AuditAiToolsTests(unittest.TestCase):
             self.assertIn("modules/tools/gh.nix", references[0]["message"])
             self.assertEqual(references[0]["severity"], "warning")
 
+    def test_catalog_scopes_only_host_repository_warnings(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / ".git").mkdir()
+            (root / "modules/tools").mkdir(parents=True)
+            (root / "modules/tools/tool.nix").touch()
+            (root / "marketplace").mkdir()
+            (root / "marketplace/catalog.json").write_text(
+                '{"plugins":[{"name":"public"}],"excluded":{"local":"host tooling"}}',
+                encoding="utf-8",
+            )
+            for name in ("public", "local", "unknown"):
+                write_skill(root / "skills", name, "Edit `modules/tools/tool.nix`.")
+            local = root / "skills/local"
+            (local / "refs").mkdir()
+            (local / "refs/unused.md").touch()
+
+            report = audit_ai_tools.audit_root(root)
+            self.assertEqual(
+                {row["name"]: row["distribution"] for row in report["skills"]},
+                {"public": "portable", "local": "host-only", "unknown": "unknown"},
+            )
+            self.assertEqual(
+                {row["path"] for row in report["findings"]},
+                {"local/refs/unused.md", "public/SKILL.md", "unknown/SKILL.md"},
+            )
+            self.assertEqual(audit_ai_tools.audit_root(local)["summary"]["warnings"], 1)
+
+    def test_script_references_route_linked_resources_only_when_reachable(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            skill = write_skill(Path(temporary), "router", "Run `scripts/run.py`.")
+            scripts = skill / "scripts"
+            scripts.mkdir()
+            (scripts / "run.py").write_text(
+                'guide = root / "refs" / "guide.md"\n', encoding="utf-8"
+            )
+            (scripts / "unused.py").write_text(
+                'data = "refs/unused.json"\n', encoding="utf-8"
+            )
+            refs = skill / "refs"
+            refs.mkdir()
+            (refs / "guide.md").write_text(
+                "[data](data.json) and [run](../scripts/run.py)", encoding="utf-8"
+            )
+            (refs / "data.json").touch()
+            (refs / "unused.json").touch()
+
+            report = audit_ai_tools.audit_root(skill)
+            self.assertEqual(
+                {row["path"] for row in report["findings"]},
+                {"scripts/unused.py", "refs/unused.json"},
+            )
+
+    def test_installed_costs_use_provider_policy_and_plugin_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            local = write_skill(root / "local", "manual", "Small body.")
+            (local / "agents").mkdir()
+            (local / "agents/openai.yaml").write_text(
+                "policy:\n  allow_implicit_invocation: false\n  products:\n  - CODEX\n",
+                encoding="utf-8",
+            )
+            plugin = write_skill(root / "plugin", "example", "Small body.")
+            (plugin / "SKILL.md").write_text(
+                "---\nname: example\ndescription: Test\n  example.\n"
+                "allowed-tools: Read\ndisable-model-invocation: true\n---\n",
+                encoding="utf-8",
+            )
+            linked = root / "installed"
+            linked.mkdir()
+            (linked / "example").symlink_to(plugin)
+            source = write_skill(root / "source", "source", "Small body.")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                result = audit_ai_tools.main(
+                    [
+                        str(source),
+                        "--format",
+                        "json",
+                        "--installed-root",
+                        f"codex={local}",
+                        "--installed-root",
+                        f"codex:extra={linked}",
+                        "--installed-root",
+                        f"claude={local}",
+                        "--installed-root",
+                        f"claude:extra={linked}",
+                    ]
+                )
+
+            self.assertEqual(result, 0)
+            report = json.loads(output.getvalue())
+            costs = report["installed_discovery"]
+            base = len("extra:example") + len(str(linked / "example/SKILL.md"))
+            self.assertEqual(costs["codex"]["unparsed"], 0)
+            self.assertEqual(costs["codex"]["excluded"], 1)
+            self.assertEqual(costs["codex"]["without_descriptions"], base)
+            self.assertEqual(
+                costs["codex"]["with_descriptions"], base + len("Test example.")
+            )
+            self.assertEqual(costs["claude"]["excluded"], 1)
+            self.assertEqual(costs["claude"]["name_characters"], len("manual"))
+            self.assertIn("Installed discovery", audit_ai_tools.render_markdown(report))
+
     def test_host_repository_check_skips_trees_outside_git(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

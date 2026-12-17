@@ -20,9 +20,10 @@ Contents: [Frontmatter](#frontmatter) · [Body](#body) ·
   and never use `anthropic` or `claude`.
 - `description`: up to 1,024 characters. Write one sentence on what the skill
   does, then `Use when ...` with the trigger words first, because hosts shorten
-  descriptions under their listing budgets. Put every trigger here, not in the
-  body. Make it specific enough to avoid false activation; a vague description
-  is fixed by precision, not emphasis.
+  descriptions under their listing budgets. State the triggers and exclusions
+  here. Choose a name that conveys the task even without this description. Make
+  it specific enough to avoid false activation; a vague description is fixed by
+  precision, not emphasis.
 - `metadata` holds string-to-string pairs with unique key names. Leave
   `compatibility` out unless the skill truly needs a particular environment.
 - `allowed-tools` is a host-specific hint: Copilot pre-approves the listed
@@ -154,9 +155,14 @@ source; read unknown or external scripts before first use.
 - Discovery: `.agents/skills` in each directory from the working directory up to
   the repository root, `~/.agents/skills`, and `/etc/codex/skills`. Symlinks are
   followed; duplicate names are not merged.
-- The initial skills list gets 2% of the context window, or 8,000 characters
-  when the window is unknown; Codex shortens descriptions first, then drops
-  skills.
+- [Codex CLI discovery](https://developers.openai.com/codex/skills/) defaults to
+  names and locations starting with 0.176.0. Descriptions count only when
+  enabled. The default list budget is 2% of context (8,000 characters if
+  unknown). Compare the default with
+  `codex exec --disable omit_skill_descriptions` on the same blinded prompts
+  before changing names or configuration. Include installed plugins. With PyYAML
+  installed, audit with repeated `--installed-root codex=PATH` and
+  `--installed-root codex:PLUGIN=PATH`; field lengths are not token counts.
 - `agents/openai.yaml` holds `interface` (display name, short description,
   icons, default prompt), `policy.allow_implicit_invocation`, and
   `dependencies.tools` for MCP. With implicit invocation off, `$skill` still

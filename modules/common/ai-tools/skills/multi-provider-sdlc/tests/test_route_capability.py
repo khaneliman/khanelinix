@@ -135,12 +135,16 @@ class RouteCapabilityTests(unittest.TestCase):
 
     def test_skill_routes_reusable_circuits_to_capability_script(self) -> None:
         skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
-        routing = (SKILL_ROOT / "references" / "routing.md").read_text(encoding="utf-8")
+        routing = " ".join(
+            capability.load_renderer()
+            .REFERENCE_PATH.read_text(encoding="utf-8")
+            .split()
+        )
 
         self.assertIn("scripts/route-model.py", skill)
         self.assertIn("Never omit existing state", skill)
         self.assertIn("route-capability.py", routing)
-        self.assertIn("Skip the\nstate file for one known dispatch", routing)
+        self.assertIn("Skip the state file for one known dispatch", routing)
         self.assertIn("semanticFallback", routing)
         self.assertIn(
             "Only a successful claim authorizes named-model dispatch", routing

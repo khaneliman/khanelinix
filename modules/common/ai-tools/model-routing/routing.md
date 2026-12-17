@@ -1,13 +1,17 @@
 # Provider and Agent Routing
 
-The [model-routing registry](model-routing.json) is the canonical source for
-model, role, task, and quota-pool policy. A consumer owns runtime behavior until
-its projection adopts that policy. After a policy edit, run
-[`render-model-routes.py`](../scripts/render-model-routes.py) with `render`,
-apply the generated section update, then run it with `check`.
+The
+[model-routing registry](../skills/multi-provider-sdlc/references/model-routing.json)
+is the canonical source for model, role, task, and quota-pool policy. A consumer
+owns runtime behavior until its projection adopts that policy. After a policy
+edit, run
+[`render-model-routes.py`](../skills/multi-provider-sdlc/scripts/render-model-routes.py)
+with `render`, apply the generated section update, then run it with `check`.
 
 This is a maintainer reference, not delegation input. Runtime selection is owned
-by `route-model.py` and its JSON contract.
+by `route-model.py` and its JSON contract. For historical phase guidance, see
+[deliberation](deliberation.md), [implementation](implementation.md), and
+[validation](validation.md).
 
 ## Subscription map
 
@@ -146,10 +150,11 @@ Use scripted preflight only when telemetry identifies every relevant pool.
 
 ### Quota pace and delegation
 
-Use [`quota-advice.py`](../scripts/quota-advice.py) before substantial batches
-when usage data could help choose how much work to delegate. Match the queried
-subscription and account to the route actually running the workers; native CLI
-usage does not establish the budget of an unrelated gateway account.
+Use [`quota-advice.py`](../skills/multi-provider-sdlc/scripts/quota-advice.py)
+before substantial batches when usage data could help choose how much work to
+delegate. Match the queried subscription and account to the route actually
+running the workers; native CLI usage does not establish the budget of an
+unrelated gateway account.
 
 ```console
 python3 <skill-root>/scripts/quota-advice.py --provider codex
@@ -192,10 +197,11 @@ or assume a forecast reset time proves capacity returned.
 
 ### Task-local capability state
 
-Use [`route-capability.py`](../scripts/route-capability.py) when one task can
-retry, cross providers, or reuse capability evidence in later phases. Skip the
-state file for one known dispatch. The caller remains the only dispatcher and
-state writer.
+Use
+[`route-capability.py`](../skills/multi-provider-sdlc/scripts/route-capability.py)
+when one task can retry, cross providers, or reuse capability evidence in later
+phases. Skip the state file for one known dispatch. The caller remains the only
+dispatcher and state writer.
 
 Choose an explicit path in the task's ignored planning or temporary area. Do not
 use durable memory, commit the state, or store provider output in it. Initialize
@@ -366,8 +372,8 @@ categorical outcomes retain the same protections.
 - Google: Opus and Sonnet share `claude-gpt`; Gemini Carbon, Neon, Hydrogen and
   Flash share `gemini`. Legacy Argon accounts retain `gemini-argon` when
   Antigravity reports that separate weekly window. Run
-  [check-google-quota](../scripts/check-google-quota.sh) once before Google
-  dispatch when `codexbar` is available.
+  [check-google-quota](../skills/multi-provider-sdlc/scripts/check-google-quota.sh)
+  once before Google dispatch when `codexbar` is available.
 - OpenAI: Luna, Terra, Sol, and Astra share `general` conservatively. Do not
   preflight without reliable pool telemetry. A `429` opens this shared pool;
   switch providers rather than retry another OpenAI model.

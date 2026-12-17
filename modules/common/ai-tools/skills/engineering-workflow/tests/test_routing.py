@@ -213,7 +213,7 @@ class RepositoryRoutingContract(unittest.TestCase):
         self.assertIn("Do not read routing tables", body)
 
     def test_multi_provider_phases_return_without_advancing(self) -> None:
-        references = MULTI_PROVIDER_ROOT / "references"
+        references = AI_TOOLS_ROOT / "model-routing"
         implementation = normalized(references / "implementation.md")
         validation = normalized(references / "validation.md")
         self.assertIn("Do not start validation or review phases", implementation)

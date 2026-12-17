@@ -6,31 +6,31 @@ description: Resolve a task type to a model, worker, and effort with a structure
 Call `python3 <skill-root>/scripts/route-model.py` with JSON on stdin. Use
 `--schema` for accepted values and constraints. Do not read routing tables.
 
-Set `provider` from the current harness. Use `gateway: false` unless this
-invocation explicitly uses a gateway route; a running gateway service does not
-enable routing. Optional `subscription` constrains selection; optional `state`
-reuses task-local quota evidence. Never omit existing state to bypass a blocked
-route.
+Set `provider` from the current harness. Use `gateway: false` unless explicitly
+routing through a gateway, even if one is running. Use `subscription` to pin a
+plan and `state` to reuse task-local quota evidence. Never omit existing state
+to bypass a blocked route.
 
-Outside T3, `ai-subscriptions --task "<need>"` selects a native CLI; pass
-existing `--state` and `--task-id`. In T3, call `orchestrator_capabilities` and
-pass its live result as `capabilities`, with `gateway: false`. The resolver
-returns a native `target` for `delegate_task`, not a local named agent. Narrow
-provider instances when needed to match the intended account; quota state must
-describe those accounts. Gateway routes require configured agents.
+Outside T3, use `ai-subscriptions --task "<need>"` or
+`python3 <skill-root>/scripts/subscriptions.py` with the same arguments to
+select a native CLI. Pass existing `--state` and `--task-id`. In T3, pass the
+live `orchestrator_capabilities` result as `capabilities` with `gateway: false`.
+Narrow provider instances to the intended accounts and match quota state to
+them. Gateway routes require configured agents.
 
-Claude, Codex, and Gemini are equal $100/month plans for routing. Choose by task
-fit, then observed headroom, not assumed plan limits. For quota advice:
+Claude, Codex and Gemini are equal $100/month plans. Rank by fit, then headroom:
 `python3 <skill-root>/scripts/quota-advice.py --provider <codex|claude|antigravity>`.
 Match its account to the route; `--user-requested` preserves telemetry. Missing
-CodexBar never blocks dispatch. After confirmed replenishment, consult
+CodexBar never blocks dispatch. For a Google pool breakdown, run
+`<skill-root>/scripts/check-google-quota.sh` when available. After confirmed
+replenishment, consult
 `python3 <skill-root>/scripts/route-capability.py reset-quota --help`.
 Confirmation requires account-matched telemetry or a user report, not a
 timestamp or an available credit. User requests override forecast conservation.
 
-Follow `next_action`: complete `claim_argv` before any stateful dispatch. For a
-`target`, call `delegate_task` and retain its task ID; manage it through
-`task_status`/`task_cancel`. For `argv_prefix`, invoke that CLI command
+Follow `next_action`: complete `claim_argv` before stateful dispatch. For a T3
+`target`, call `delegate_task` and retain its task ID. Follow the current host's
+completion and cancellation rules; do not poll. For `argv_prefix`, run the CLI
 directly. Otherwise dispatch `agent_type` without a model override and pass
 supported non-null `reasoning_effort`. Record every claimed attempt through
 `record_argv`; native attempts cannot report named-agent errors. Cancel claims

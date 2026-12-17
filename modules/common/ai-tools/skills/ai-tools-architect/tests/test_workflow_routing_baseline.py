@@ -128,6 +128,39 @@ class WorkflowRoutingBaselineTests(unittest.TestCase):
                     f"but {skills_root}/{route}/SKILL.md does not exist"
                 )
 
+    def test_borderline_routes_distinguish_both_directions(self) -> None:
+        _, baseline = self.load_baseline()
+        contrasts = set()
+        for case in baseline["cases"]:
+            if "borderline" not in case["tags"]:
+                continue
+            self.assertNotIn("explicit-positive", case["tags"])
+            for name in referenced_routes(case):
+                self.assertNotRegex(case["prompt"], rf"(?:^|\s)[$/]{re.escape(name)}\b")
+            selection = case["expected"]["selection"]
+            for category, routes in (
+                ("owner", [selection["owner"]]),
+                ("methods", selection["methods"]),
+                ("overlays", selection["overlays"]),
+            ):
+                contrasts.update(
+                    (category, route, excluded)
+                    for route in routes
+                    for excluded in case["expected"]["must_not_select"]
+                )
+
+        for category, left, right in (
+            ("owner", "engineering-workflow", "figure-it-out"),
+            ("owner", "architect", "software-engineering"),
+            ("owner", "diagnosing-bugs", "why"),
+            ("owner", "research", "how"),
+            ("methods", "tdd", "verification-harness"),
+            ("overlays", "interrogate", "multi-provider-sdlc"),
+            ("owner", "requirements-interview", "engineering-workflow"),
+        ):
+            self.assertIn((category, left, right), contrasts)
+            self.assertIn((category, right, left), contrasts)
+
     def test_baseline_covers_route_categories_and_explicit_targets(self) -> None:
         _, baseline = self.load_baseline()
         tags = {tag for case in baseline["cases"] for tag in case["tags"]}
