@@ -121,6 +121,18 @@ elif name == "grim":
         Path(sys.argv[-1]).write_text("image")
 elif name == "brightnessctl":
     print("panel,backlight,2,50%,4")
+elif name == "desktop-audio" and sys.argv[1:]:
+    os.execv(sys.executable, [sys.executable, "-I", os.environ["AUDIO_SCRIPT"], *sys.argv[1:]])
+elif name == "pactl":
+    filters = ["effect_output.echo-cancel", "effect_output.rnnoise"]
+    if sys.argv[1] == "get-default-source":
+        print(os.environ.get("MIC", "yeti"))
+    elif sys.argv[-1] == "sources":
+        print(json.dumps([dict(index=i, name=n, description=n, mute=i==0, properties={})
+                          for i, n in enumerate(["yeti", *filters])]))
+    elif sys.argv[-1] == "source-outputs":
+        print(json.dumps([{"source":i, "properties":{"node.name": n.replace("output", "input")}}
+                          for i, n in enumerate(filters)]))
 elif name == "wpctl" and sys.argv[1] == "get-volume":
     print("Volume: 0.50 [MUTED]")
 elif name == "wl-screenrec":
@@ -175,6 +187,7 @@ for name in set(data["packages"]) - {"jq"} | {
     "display-profiles",
     "meeting-mode",
     "wpctl",
+    "pactl",
     "wayland-session-stop",
     "pkill",
     "loginctl",
@@ -184,6 +197,7 @@ for name in set(data["packages"]) - {"jq"} | {
         path.symlink_to(stub.name)
 env = {
     "HOME": str(scratch),
+    "AUDIO_SCRIPT": str(root / "modules/home/suites/wlroots/desktop-audio.py"),
     "XDG_RUNTIME_DIR": str(scratch),
     "PATH": str(bin_dir) + ":" + os.environ["PATH"],
     "CALL_LOG": str(log),
@@ -338,7 +352,7 @@ for key, action, change in (
     ("XF86AudioRaiseVolume", "up", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2.5%+"),
     ("XF86AudioLowerVolume", "down", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2.5%-"),
     ("XF86AudioMute", "mute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
-    ("XF86AudioMicMute", "mic", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+    ("XF86AudioMicMute", "mic", "desktop-audio mic"),
 ):
     argv = ["desktop-level", action]
     assert data["niri"]["argv"][key] == argv
@@ -495,9 +509,23 @@ assert meeting["update-command"] == "meeting-mode status"
 assert mic["command"] == "desktop-level mic"
 for state, value in (("true", "1"), ("false", "0")):
     _, calls = run(["bash", "-eu", str(levels), "mic"], {"SWAYNC_TOGGLE_STATE": state})
-    assert calls[0]["argv"] == ["set-mute", "@DEFAULT_AUDIO_SOURCE@", value]
-result, _ = run(["bash", "-eu", str(levels), mic["update-command"].split()[-1]])
+    assert ["set-source-mute", "yeti", value] in [c["argv"] for c in calls]
+
+# The filter is open, but the physical mic feeding it is muted.
+filtered = {"MIC": "effect_output.rnnoise"}
+result, _ = run(
+    ["bash", "-eu", str(levels), mic["update-command"].split()[-1]], filtered
+)
 assert result.stdout.strip() == "true"
+for cancel in (True, False):
+    _, calls = run(
+        ["bash", "-eu", str(levels), "mic"],
+        filtered | {"DIALOGS": json.dumps([("", int(cancel))])},
+    )
+    dialog = next(c["argv"] for c in calls if c["name"] == "zenity")
+    assert "--default-cancel" in dialog and "yeti" in " ".join(dialog)
+    changed = [c["argv"][1:] for c in calls if c["argv"][:1] == ["set-source-mute"]]
+    assert changed == ([] if cancel else [["yeti", "0"], [filtered["MIC"], "0"]])
 
 network = panel["networkd"]
 assert "Network settings" in network["label"]

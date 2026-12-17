@@ -2,6 +2,7 @@
 pkgs.writeShellApplication {
   name = "desktop-level";
   runtimeInputs = with pkgs; [
+    (import ./audio.nix { inherit pkgs; })
     brightnessctl
     gawk
     swayosd

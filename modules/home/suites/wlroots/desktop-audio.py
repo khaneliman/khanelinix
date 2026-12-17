@@ -16,29 +16,100 @@ def pactl(*args):
 
 
 def devices(kind):
-    return json.loads(pactl("-f", "json", "list", kind + "s"))
+    items = json.loads(pactl("-f", "json", "list", kind + "s"))
+    return [d for d in items if d["properties"].get("device.class") != "monitor"]
+
+
+def description(device):
+    name = device["name"]
+    return FILTERS.get(name, device["description"] or name)
+
+
+def mic_route(name=None, sources=None):
+    if sources is None:
+        name = pactl("get-default-source").strip()
+        sources = devices("source")
+    sources = {d["index"]: d for d in sources}
+    mic = next((d for d in sources.values() if d["name"] == name), None)
+    if mic is None:
+        return []
+
+    route = [mic]
+    if name in FILTERS:
+        # A filter can report unmuted while its actual microphone is muted.
+        inputs = {
+            stream["properties"].get("node.name"): stream["source"]
+            for stream in devices("source-output")
+        }
+        while name in FILTERS:
+            source = sources.get(
+                inputs.get(name.replace("effect_output.", "effect_input."))
+            )
+            if not source or source in route:
+                break
+            route.append(source)
+            name = source["name"]
+    return route
+
+
+def muted(route):
+    return any(d["mute"] for d in route)
+
+
+def set_mute(route, mute):
+    if not route:
+        raise ValueError("No default microphone available.")
+    mic = route[0]
+    blocked = [d for d in route[1:] if d["mute"]]
+    if not mute and blocked:
+        names = ", ".join(map(description, blocked))
+        response = subprocess.run(
+            [
+                "zenity",
+                "--question",
+                "--width=440",
+                "--title=Audio devices",
+                "--no-markup",
+                "--default-cancel",
+                f"--text=Unmute {names} too?\nOther apps using these inputs will also hear them.",
+                "--ok-label=Unmute inputs",
+                "--cancel-label=Keep muted",
+            ],
+            check=False,
+        )
+
+        # Do not unmute a replacement device or undo a newer mute decision.
+        def state(devices):
+            return [(d["index"], d["name"], d["mute"]) for d in devices]
+
+        if response.returncode or state(mic_route()) != state(route):
+            return
+        for device in blocked:
+            pactl("set-source-mute", device["name"], "0")
+    pactl("set-source-mute", mic["name"], "1" if mute else "0")
 
 
 def choose():
     defaults = json.loads(pactl("-f", "json", "info"))
     rows = []
     choices = {}
-    mic = None
-    for kind, label in (("sink", "Output"), ("source", "Input")):
-        for device in devices(kind):
+    sources = devices("source")
+    route = mic_route(defaults.get("default_source_name"), sources)
+    for kind, label, items in (
+        ("sink", "Output", devices("sink")),
+        ("source", "Input", sources),
+    ):
+        for device in items:
             name = device["name"]
-            if device["properties"].get("device.class") == "monitor":
-                continue
             current = name == defaults.get(f"default_{kind}_name")
-            if current and kind == "source":
-                mic = device
             state = "Default" if current else "Available"
-            if device["mute"]:
+            if device["mute"] or (current and kind == "source" and muted(route)):
                 state = "Default, muted" if current else "Muted"
             key = str(len(choices))
             choices[key] = kind, name
-            description = FILTERS.get(name, device["description"] or name)
-            rows.extend((key, label, " ".join(description.split()) or name, state))
+            rows.extend(
+                (key, label, " ".join(description(device).split()) or name, state)
+            )
 
     dialog = [
         "zenity",
@@ -57,8 +128,8 @@ def choose():
         "--cancel-label=Done",
         "--extra-button=Mixer",
     ]
-    if mic:
-        mute = "Unmute mic" if mic["mute"] else "Mute mic"
+    if route:
+        mute = "Unmute mic" if muted(route) else "Mute mic"
         dialog.append(f"--extra-button={mute}")
     # Zenity extra buttons print their label and return the same status as Cancel.
     result = subprocess.run(
@@ -70,16 +141,15 @@ def choose():
     choice = result.stdout.strip()
     if choice == "Mixer":
         os.execlp("pwvucontrol", "pwvucontrol")
-    if mic and choice == mute:
-        if pactl("get-default-source").strip() == mic["name"]:
-            pactl("set-source-mute", mic["name"], "0" if mic["mute"] else "1")
+    if route and choice == mute:
+        current = mic_route()
+        if current and current[0]["index"] == route[0]["index"]:
+            set_mute(current, not muted(route))
     elif result.returncode == 0 and choice in choices:
         kind, name = choices[choice]
-        if kind == "source":
-            # A mute key may have been pressed while the dialog was open.
-            current = pactl("get-default-source").strip()
-            if any(d["mute"] for d in devices(kind) if d["name"] == current):
-                pactl("set-source-mute", name, "1")
+        # A mute key may have been pressed while the dialog was open.
+        if kind == "source" and muted(mic_route()):
+            pactl("set-source-mute", name, "1")
         pactl(f"set-default-{kind}", name)
     else:
         return False
@@ -87,10 +157,19 @@ def choose():
 
 
 try:
-    while choose():
-        pass
+    if sys.argv[1:] in (["mic-status"], ["mic"]):
+        if sys.argv[1] == "mic":
+            route = mic_route()
+            state = os.environ.get("SWAYNC_TOGGLE_STATE")
+            set_mute(route, {"true": True, "false": False}.get(state, not muted(route)))
+        print(str(muted(mic_route())).lower())
+    else:
+        while choose():
+            pass
 except (OSError, ValueError, subprocess.CalledProcessError) as error:
     message = getattr(error, "stderr", None) or str(error)
+    if sys.argv[1:] == ["mic-status"]:
+        sys.exit(message)
     subprocess.run(
         [
             "zenity",

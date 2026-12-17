@@ -10,35 +10,25 @@ brighter | dimmer)
     IFS=, read -r _ _ _ label _ <<<"$result"
     level=$(awk -v value="${label%\%}" 'BEGIN { print value / 100 }')
     ;;
-mic-status)
-    result=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@)
-    if [[ $result == *'[MUTED]' ]]; then echo true; else echo false; fi
-    exit
+mic-status) exec desktop-audio mic-status ;;
+mic)
+    muted=$(desktop-audio mic)
+    if [[ $muted == true ]]; then
+        exec swayosd-client --custom-icon microphone-sensitivity-muted-symbolic --custom-message "Mic muted"
+    fi
+    exec swayosd-client --custom-icon microphone-sensitivity-high-symbolic --custom-message "Mic on"
     ;;
-up | down | mute | mic)
+up | down | mute)
     device=@DEFAULT_AUDIO_SINK@
     icon=audio-volume-high-symbolic
     case "$1" in
     up) wpctl set-volume "$device" 2.5%+ ;;
     down) wpctl set-volume "$device" 2.5%- ;;
     mute) wpctl set-mute "$device" toggle ;;
-    mic)
-        device=@DEFAULT_AUDIO_SOURCE@
-        case ${SWAYNC_TOGGLE_STATE:-} in
-        true) wpctl set-mute "$device" 1 ;;
-        false) wpctl set-mute "$device" 0 ;;
-        *) wpctl set-mute "$device" toggle ;;
-        esac
-        ;;
     esac
     result=$(wpctl get-volume "$device")
     read -r _ level muted <<<"$result"
-    if [[ $1 == mic ]]; then
-        if [[ $muted == '[MUTED]' ]]; then
-            exec swayosd-client --custom-icon microphone-sensitivity-muted-symbolic --custom-message "Mic muted"
-        fi
-        exec swayosd-client --custom-icon microphone-sensitivity-high-symbolic --custom-message "Mic on"
-    elif [[ $muted == '[MUTED]' ]]; then
+    if [[ $muted == '[MUTED]' ]]; then
         exec swayosd-client --custom-icon audio-volume-muted-symbolic --custom-message "Sound muted"
     fi
     label=$(awk -v value="$level" 'BEGIN { printf "%.0f%%", value * 100 }')
