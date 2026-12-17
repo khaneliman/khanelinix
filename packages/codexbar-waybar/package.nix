@@ -66,6 +66,10 @@ stdenvNoCC.mkDerivation {
     cp ${./reset-inventory.py} reset-inventory.py
     substituteInPlace codexbar-popup.py \
       --replace-fail ${lib.escapeShellArg iconSearch} ${lib.escapeShellArg iconReplacement}
+    substituteInPlace codexbar.sh \
+      --replace-fail '{"text":""' '{"text":"󰚩"' \
+      --replace-fail '"🤖 ⚠"' '"󰚩 󰀪"' \
+      --replace-fail '"🤖 ' '"󰚩 '
   '';
 
   doCheck = true;

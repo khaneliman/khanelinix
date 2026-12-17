@@ -70,8 +70,8 @@ pid2=$!
 wait "$pid1" "$pid2"
 
 [[ "$(wc -l <"$log_file")" -eq 2 ]]
-jq -e '.percentage == 40 and .text == "🤖 40%" and (.tooltip | contains("quota unavailable"))' "$test_root/out1.json" >/dev/null
-jq -e '.percentage == 40 and .text == "🤖 40%" and (.tooltip | contains("quota unavailable"))' "$test_root/out2.json" >/dev/null
+jq -e '.percentage == 40 and .text == "󰚩 40%" and (.tooltip | contains("quota unavailable"))' "$test_root/out1.json" >/dev/null
+jq -e '.percentage == 40 and .text == "󰚩 40%" and (.tooltip | contains("quota unavailable"))' "$test_root/out2.json" >/dev/null
 
 # 2. A follow-up run within the refresh window skips codexbar even when one
 # provider errored/offline, and re-renders updated state.json preferences.
@@ -80,7 +80,7 @@ out3="$(run_wrapper "codex antigravity")"
 [[ "$(wc -l <"$log_file")" -eq 2 ]]
 jq -e '
     .percentage == 40
-    and .text == "🤖 15% • 40%"
+    and .text == "󰚩 15% • 40%"
     and (.tooltip | contains("quota unavailable"))
     and (.tooltip | contains("4:18 AM UTC"))
 ' <<<"$out3" >/dev/null
@@ -90,14 +90,14 @@ out4="$(run_wrapper "codex")"
 [[ "$(wc -l <"$log_file")" -eq 3 ]]
 jq -e '
     .percentage == 40
-    and .text == "🤖 15% • 40%"
+    and .text == "󰚩 15% • 40%"
     and (.tooltip | contains("quota unavailable") | not)
 ' <<<"$out4" >/dev/null
 
 # 4. CODEXBAR_FORCE_REFRESH=1 bypasses the refresh window.
 out5="$(run_wrapper "codex" 1)"
 [[ "$(wc -l <"$log_file")" -eq 4 ]]
-jq -e '.percentage == 40 and .text == "🤖 15% • 40%"' <<<"$out5" >/dev/null
+jq -e '.percentage == 40 and .text == "󰚩 15% • 40%"' <<<"$out5" >/dev/null
 
 # 5. Backdating fetchedAt past MIN_REFRESH_SECS triggers a fresh fetch.
 refresh_meta="$test_root/cache/codexbar-waybar/last-refresh.json"
@@ -105,4 +105,4 @@ jq -c '.fetchedAt -= 300' "$refresh_meta" >"$refresh_meta.tmp"
 mv -f "$refresh_meta.tmp" "$refresh_meta"
 out6="$(run_wrapper "codex")"
 [[ "$(wc -l <"$log_file")" -eq 5 ]]
-jq -e '.percentage == 40 and .text == "🤖 15% • 40%"' <<<"$out6" >/dev/null
+jq -e '.percentage == 40 and .text == "󰚩 15% • 40%"' <<<"$out6" >/dev/null

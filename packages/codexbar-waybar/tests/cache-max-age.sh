@@ -30,6 +30,7 @@ expired_output="$(run_wrapper 3600)"
 jq -e '
     .class == "stale"
     and .percentage == 0
+    and .text == "󰚩"
     and .tooltip == "CodexBar: no provider data"
 ' <<<"$expired_output" >/dev/null
 jq -e 'length == 0' "$cache_dir/last.json" >/dev/null
