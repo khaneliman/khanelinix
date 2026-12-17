@@ -11,6 +11,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -155,7 +156,7 @@ elif name in ("networkctl", "resolvectl") and "NETWORK_ERROR" in os.environ:
 elif name == "ip":
     print("eth0 UP 192.0.2.2/24")
 elif name == "zenity":
-    if "--file-selection" in sys.argv:
+    if "--file-selection" in sys.argv and "DIALOGS" not in os.environ:
         print(Path.home() / "capture.mp4")
     elif "DIALOGS" in os.environ:
         with open(os.environ["CALL_LOG"]) as calls:
@@ -803,6 +804,36 @@ for choice, extra, target, device in (
         {"CHOICE": choice, "MONITORS": json.dumps(monitors), **extra},
     )
     check_recording(calls, target, device)
+
+# Replacing a recording can open two save dialogs in the same second.
+with tempfile.TemporaryDirectory(dir=scratch) as home:
+    clips = Path(home) / "Videos/Recordings"
+    pending = Path(home) / "record_screen/recording.mp4"
+    pending.parent.mkdir()
+    pending.write_text("first")
+    destination = clips / "same.mp4"
+    dialogs = [(str(destination), 0), ("", 1)]
+    fixed = bash + [
+        "-c",
+        'date() { echo same; }; source "$@"',
+        "capture",
+        str(recorder),
+    ]
+    isolated = {"HOME": home, "XDG_RUNTIME_DIR": home}
+    run(
+        fixed + ["screen", "DP-1", "1920", "1080"],
+        isolated | {"DIALOGS": json.dumps(dialogs)},
+    )
+    assert (clips / "same-1.mp4").read_text() == "video"
+    pending.write_text("third")
+    run(
+        record + ["stop"],
+        isolated | {"DIALOGS": json.dumps([(str(destination.with_suffix("")), 0)])},
+    )
+    assert destination.read_text() == "first"
+    assert (clips / "same-2.mp4").read_text() == "third"
+    assert not pending.exists()
+
 
 # Use the test shell's own PID and output path in /proc, with a fixed elapsed time.
 pid = scratch / "record_screen/pid"
