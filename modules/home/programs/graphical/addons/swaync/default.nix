@@ -35,6 +35,8 @@ let
   '';
 in
 {
+  imports = [ ./meeting.nix ];
+
   options.khanelinix.programs.graphical.addons.swaync = {
     enable = lib.mkEnableOption "swaync in the desktop environment";
   };
