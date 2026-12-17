@@ -316,8 +316,11 @@ let
     // lib.optionalAttrs (modelReasoningEffort != null) {
       model_reasoning_effort = requireSafeText "Codex reasoning effort" modelReasoningEffort;
     }
-    // lib.optionalAttrs (agent.disableApps or false) {
-      features.apps = false;
+    // lib.optionalAttrs (modelProvider == "cliproxyapi") {
+      features = {
+        multi_agent_v2 = false;
+      }
+      // lib.optionalAttrs (agent.disableApps or false) { apps = false; };
     }
     // lib.optionalAttrs (modelProvider != null) {
       model_provider = requireSafeText "Codex provider ID" modelProvider;

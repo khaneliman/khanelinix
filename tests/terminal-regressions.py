@@ -541,6 +541,7 @@ with tempfile.TemporaryDirectory(prefix="runtime-", dir=cache) as directory:
             assert actual[-len(args[1:]) :] == args[1:], (name, actual)
             if name.startswith("codex-"):
                 assert actual[actual.index("-m") + 1] == args[0], (name, actual)
+                assert "features.multi_agent_v2=false" in actual, (name, actual)
                 provider = "llama-swap" if name == "codex-local" else "exo"
                 assert "model_provider=" + json.dumps(provider) in actual, (
                     name,

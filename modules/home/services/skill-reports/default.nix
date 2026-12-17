@@ -29,6 +29,7 @@ let
           }
           // lib.optionalAttrs (program.settings ? features) {
             features = lib.attrNames program.settings.features;
+            gateway = program.settings ? model_providers.cliproxyapi;
           }
         )
         (

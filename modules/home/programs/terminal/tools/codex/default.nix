@@ -83,9 +83,11 @@ let
   codexPackage = if gatewayEnabled then gateway.package else codexBasePackage;
   defaultModel = "gpt-6.3-astra";
   defaultWebSearch = "live";
-  localCatalogOverride = lib.optionalString gatewayEnabled (
-    " -c " + lib.escapeShellArg "model_catalog_json=${builtins.toJSON gateway.bundledCatalogPath}"
-  );
+  localOverrides =
+    " -c features.multi_agent_v2=false"
+    + lib.optionalString gatewayEnabled (
+      " -c " + lib.escapeShellArg "model_catalog_json=${builtins.toJSON gateway.bundledCatalogPath}"
+    );
   codexRepairMessageIds = pkgs.writeShellApplication {
     name = "codex-repair-message-ids";
     runtimeInputs = with pkgs; [
@@ -278,22 +280,22 @@ in
       }
       // lib.optionalAttrs swapEnabled (
         {
-          codex-local = ''f(){ model="$1"; shift; codex --strict-config -c model_provider='"llama-swap"'${localCatalogOverride} -m "$model" "$@"; }; f'';
+          codex-local = ''f(){ model="$1"; shift; codex --strict-config -c model_provider='"llama-swap"'${localOverrides} -m "$model" "$@"; }; f'';
         }
         # One alias per served model, so the set follows the service rather than
         # a list repeated here.
         // lib.listToAttrs (
           map (model: {
             name = "codex-local-${model}";
-            value = ''codex --strict-config -c model_provider='"llama-swap"'${localCatalogOverride} -m ${model}'';
+            value = ''codex --strict-config -c model_provider='"llama-swap"'${localOverrides} -m ${model}'';
           }) swapModels
         )
       )
       // lib.optionalAttrs exoEnabled {
-        codex-exo = ''f(){ model="$1"; shift; codex --strict-config -c model_provider='"exo"'${localCatalogOverride} -m "$model" "$@"; }; f'';
-        codex-exo-coder = ''codex --strict-config -c model_provider='"exo"'${localCatalogOverride} -m mlx-community/Qwen3-Coder-Next-4bit'';
-        codex-exo-gpt-oss = ''codex --strict-config -c model_provider='"exo"'${localCatalogOverride} -m mlx-community/gpt-oss-20b-MXFP4-Q8'';
-        codex-exo-qwen = ''codex --strict-config -c model_provider='"exo"'${localCatalogOverride} -m mlx-community/Qwen3.6-35B-A3B-5bit'';
+        codex-exo = ''f(){ model="$1"; shift; codex --strict-config -c model_provider='"exo"'${localOverrides} -m "$model" "$@"; }; f'';
+        codex-exo-coder = ''codex --strict-config -c model_provider='"exo"'${localOverrides} -m mlx-community/Qwen3-Coder-Next-4bit'';
+        codex-exo-gpt-oss = ''codex --strict-config -c model_provider='"exo"'${localOverrides} -m mlx-community/gpt-oss-20b-MXFP4-Q8'';
+        codex-exo-qwen = ''codex --strict-config -c model_provider='"exo"'${localOverrides} -m mlx-community/Qwen3.6-35B-A3B-5bit'';
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         codex-browser-doctor = "codex-browser-use-linux-chromium doctor --codex-home ${codexConfigPath}";
@@ -346,8 +348,7 @@ in
           # Expose /daybreak without enabling Daybreak for ordinary threads.
           cli_daybreak = true;
           memories = !aiTools.codex.okfMemoryEnabled;
-          # Gateway workers need V1's plaintext task payloads.
-          multi_agent_v2 = false;
+          multi_agent_v2 = true;
           omit_skill_descriptions = false;
           prevent_idle_sleep = true;
           reasoning_effort_override = true;

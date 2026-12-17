@@ -93,9 +93,10 @@ let
           --model|-m|--config|-c) previous="$arg" ;;
         esac
       done
-      compatibility=()
+      # Gateway workers need V1's plaintext task payloads.
+      compatibility=(-c features.multi_agent_v2=false)
       case "$model" in
-        claude-antigravity-*) compatibility=(-c features.apps=false) ;;
+        claude-antigravity-*) compatibility+=(-c features.apps=false) ;;
       esac
       exec ${lib.getExe package} --no-daemon "''${subcommand[@]}" \
         -c 'model_provider="cliproxyapi"' \

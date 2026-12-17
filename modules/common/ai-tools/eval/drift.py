@@ -88,8 +88,6 @@ def feature_report(managed, live, flags, defaults, previous):
         )
         if defaults
         else None,
-        "review_v1_gateway_requirement": "multi_agent_v2" in disabled
-        and live.get("multi_agent_v2") is False,
     }
 
 
@@ -171,6 +169,7 @@ def audit(manifest, previous):
                 defaults,
                 previous.get("codex", {}).get("features", {}).get("stable"),
             )
+            result["features"]["review_v1_gateway_requirement"] = requested["gateway"]
     return reports
 
 
