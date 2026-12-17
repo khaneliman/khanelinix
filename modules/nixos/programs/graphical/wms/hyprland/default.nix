@@ -119,8 +119,8 @@ in
                   [ -S "$socket" ] && kitten @ --to unix:"$socket" set-background-opacity 1.0 2>&1 | tee -a "$LOG_FILE"
                 done
 
-                echo "Enabling Do Not Disturb..." >> "$LOG_FILE"
-                swaync-client -dn 2>&1 | tee -a "$LOG_FILE" || echo "✗ swaync-client failed" >> "$LOG_FILE"
+                echo "Inhibiting notification popups..." >> "$LOG_FILE"
+                swaync-client -sw --inhibitor-add gamemode 2>&1 | tee -a "$LOG_FILE" || echo "✗ swaync-client failed" >> "$LOG_FILE"
 
                 # echo "Hiding waybar..." >> "$LOG_FILE"
                 # pkill -SIGUSR1 waybar 2>&1 | tee -a "$LOG_FILE" || echo "✗ waybar toggle failed" >> "$LOG_FILE"
@@ -154,8 +154,8 @@ in
                   [ -S "$socket" ] && kitten @ --to unix:"$socket" set-background-opacity 0.90 2>&1 | tee -a "$LOG_FILE"
                 done
 
-                echo "Disabling Do Not Disturb..." >> "$LOG_FILE"
-                swaync-client -df 2>&1 | tee -a "$LOG_FILE" || echo "✗ swaync-client restore failed" >> "$LOG_FILE"
+                echo "Releasing the game notification inhibitor..." >> "$LOG_FILE"
+                swaync-client -sw --inhibitor-remove gamemode 2>&1 | tee -a "$LOG_FILE" || echo "✗ swaync-client restore failed" >> "$LOG_FILE"
 
                 # echo "Showing waybar..." >> "$LOG_FILE"
                 # pkill -SIGUSR1 waybar 2>&1 | tee -a "$LOG_FILE" || echo "✗ waybar restore failed" >> "$LOG_FILE"
