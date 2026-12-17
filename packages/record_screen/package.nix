@@ -93,16 +93,13 @@ writeShellApplication {
     	local default_ext="$2"
     	local mime_type="$3"
 
-    	local save_path
-    	save_path=$(zenity --file-selection --save --file-filter="*''${default_ext}" --filename="''${OUT_DIR}/''${default_ext}")
+        local save_path default_path="$FILENAME$default_ext"
+        save_path=$(zenity --file-selection --save --title="Save recording" \
+            --file-filter="*$default_ext" --filename="$default_path")
 
-    	# Use default filename if no selection made
-    	if [[ -z "$save_path" ]]; then
-    		save_path="''${FILENAME}''${default_ext#.}"
-    	fi
-
-    	# Ensure correct extension
-    	[[ $save_path =~ ''${default_ext}$ ]] || save_path+="$default_ext"
+        # Keep the recording under its suggested name if the chooser is dismissed.
+        [[ -n $save_path ]] || save_path=$default_path
+        [[ $save_path == *"$default_ext" ]] || save_path+="$default_ext"
 
     	if ! mv "$source" "$save_path"; then
     		notify "Error" "Failed to save file to $save_path"
@@ -255,6 +252,7 @@ writeShellApplication {
             options)
                 local selection
                 selection=$(zenity --forms --title="Recording options" --ok-label="Record" \
+                    --text="Choose what to record" --width=360 \
                     --add-combo="Capture" --combo-values="Screen|Area" \
                     --add-combo="Audio" --combo-values="Desktop audio|Microphone|Silent") || {
                     [[ $? == 1 ]] && return 0
@@ -292,7 +290,7 @@ writeShellApplication {
 
         install -d -m 700 "$state_dir"
         readonly OUT_DIR="$HOME/Videos/Recordings"
-        FILENAME="$OUT_DIR/$(date +"%Y-%m-%d_%H-%M-%S")."
+        FILENAME="$OUT_DIR/$(date +"%Y-%m-%d_%H-%M-%S")"
         mkdir -p "$OUT_DIR"
 
         # Serialize start, stop and save, but not the recording itself.
