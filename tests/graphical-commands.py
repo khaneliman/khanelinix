@@ -7,6 +7,7 @@ Optional --root tests unapplied copies; --repo supplies their library.
 import argparse
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -765,6 +766,50 @@ for stale in (pid.read_text().strip(), str(os.getpid()), "invalid"):
     assert not calls and json.loads(result.stdout) == {"text": ""}
 pid.unlink()
 video.unlink()
+
+
+def check_privacy():
+    privacy = runpy.run_path(
+        str(root / "modules/home/programs/graphical/bars/waybar/modules/privacy.py")
+    )
+    payload = privacy["build_payload"]
+    update = privacy["update_graph"]
+    hidden = {"text": "", "tooltip": ""}
+    for media, source, role, expected in (
+        ("Audio", {"media.class": "Audio/Source"}, "", "Mic"),
+        ("Audio", {"media.class": "Audio/Sink"}, "", ""),
+        ("Audio", {"node.name": "speaker.monitor"}, "", ""),
+        ("Audio", {"node.virtual": True}, "", "Audio?"),
+        ("Video", {"node.name": "xdpw_1"}, "Camera", "Screen"),
+        ("Video", {"device.api": "v4l2"}, "Screen", "Cam"),
+        ("Video", {}, "", "Video?"),
+    ):
+        stream = {
+            "media.class": f"Stream/Input/{media}",
+            "media.role": role,
+            "application.name": "<Chat>&",
+        }
+        graph = {
+            1: {"state": "running", "props": source},
+            2: {"state": "running", "props": stream},
+        }
+        link = {"state": "active", "output-node-id": 1, "input-node-id": 2}
+        update(graph, [{"id": 3, "info": link}])
+        active = payload(graph, set())
+        assert active["text"] == expected, (source, active)
+        if not expected:
+            assert active == hidden
+            continue
+        assert active["tooltip"].endswith("&lt;Chat&gt;&amp;"), active
+        update(graph, [{"id": 3, "info": link | {"state": "paused"}}])
+        assert payload(graph, set()) == hidden
+        update(graph, [{"id": 3, "info": link}])
+        assert payload(graph, set()) == active
+        update(graph, [{"id": 3, "info": None}])
+        assert payload(graph, set()) == hidden
+
+
+check_privacy()
 
 # Native Wlogout layout is newline-separated objects, not a JSON array.
 layout = [json.loads(line) for line in data["wlogout"].splitlines()]
