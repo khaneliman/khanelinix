@@ -110,6 +110,7 @@ in
       "class<melonDS>" = "󱁇";
       "class<minecraft-launcher>" = "󰍳";
       "class<mpv>" = "";
+      "class<obsidian>" = "";
       "class<org.gnome.Nautilus>" = "󰉋";
       "class<org.kde.digikam>" = "󰄄";
       "class<org.kde.filelight>" = "";
