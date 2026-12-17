@@ -229,6 +229,23 @@ def run(command, extra=None, check=True):
     return result, calls
 
 
+# Stale sockets must not direct dictation hooks to a different compositor.
+for desktop, tool, reset in (
+    ("Hyprland", "hyprctl", "reset"),
+    ("sway", "swaymsg", "default"),
+    ("niri", None, None),
+):
+    for mode in ("voxtype_suppress", "reset"):
+        _, calls = run(
+            ["bash", str(root / "modules/home/services/voxtype/mode.sh"), mode],
+            {"XDG_CURRENT_DESKTOP": desktop, "HYPRLAND_INSTANCE_SIGNATURE": "test"},
+        )
+        if tool is None:
+            assert not calls
+        else:
+            assert [c["name"] for c in calls] == [tool]
+            assert (reset if mode == "reset" else mode) in calls[0]["argv"][-1]
+
 expected = {
     "Mod+Shift+Return": ["kitty", "zellij"],
     "Mod+E": ["kitty", "yazi"],
