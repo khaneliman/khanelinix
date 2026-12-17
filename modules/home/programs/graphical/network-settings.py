@@ -83,7 +83,7 @@ def choose(links):
     return dialog(
         "list",
         "--width=680",
-        "--height=300",
+        "--height=360",
         "--text=Choose an interface to view or change its settings.",
         "--column=Index",
         "--hide-column=1",
@@ -93,8 +93,9 @@ def choose(links):
         "--column=Access",
         "--cancel-label=Close",
         "--ok-label=Open",
-        buttons=["Refresh"],
-        content="\n".join(rows) + "\n",
+        "--extra-button=Refresh",
+        "--",
+        *rows,
     )
 
 

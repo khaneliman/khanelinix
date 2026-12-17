@@ -529,10 +529,9 @@ query, chooser, refresh, updated, details, back, reopened = launch(
 )
 assert query == refresh == back and chooser == updated == reopened
 assert query["name"] == "networkctl" and query["argv"] == ["--json=short", "list"]
-assert (
-    chooser["stdin"]
-    == "3\neth1\nConnected\n192.0.2.2\nManage\n2\neth0\nNo carrier\n-\nView only\n"
-)
+rows = chooser["argv"][chooser["argv"].index("--") + 1 :]
+assert rows[:5] == ["3", "eth1", "Connected", "192.0.2.2", "Manage"]
+assert rows[5:] == ["2", "eth0", "No carrier", "-", "View only"]
 assert details["name"] == "zenity" and "eth0" not in details["stdin"]
 for value in ("eth1", "192.0.2.2/24", "fe80::1/64", "192.0.2.1", "192.0.2.53"):
     assert value in details["stdin"]
