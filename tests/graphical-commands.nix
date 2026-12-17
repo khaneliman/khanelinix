@@ -237,8 +237,8 @@ in
     startup = cfg.wayland.windowManager.sway.config.startup;
   };
   hyprland = {
-    brightness = lib.filter (
-      binding: lib.hasPrefix "XF86MonBrightness" (builtins.head binding._args)
+    levels = lib.filter (
+      binding: lib.hasPrefix "XF86" (builtins.head binding._args)
     ) cfg.wayland.windowManager.hyprland.settings.bind;
     wallpaperCallback = builtins.elemAt (builtins.head cfg.wayland.windowManager.hyprland.settings.on)._args 1;
   };

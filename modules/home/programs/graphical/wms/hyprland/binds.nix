@@ -469,6 +469,7 @@ in
               (mkExecBind "$mainMod" "B" "$browser")
               (mkExecBind "SUPER_SHIFT" "E" "$explorer")
               (mkExecBind "$mainMod" "L" "$screen-locker --immediate")
+              (mkExecBind "SUPER_SHIFT" "M" "desktop-level mic")
               (mkExecBind "$mainMod" "N" "$notification_center -t -sw")
               (mkExecBind "$mainMod" "V" "$cliphist")
               # TODO: handle when you need to specify port manually `-p 5901`
@@ -754,40 +755,6 @@ in
               })
               (mkExecBindWith {
                 mods = "";
-                key = "XF86AudioRaiseVolume";
-                args = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2.5%+";
-                flags.repeating = true;
-                description = "Raise volume";
-              })
-              (mkExecBindWith {
-                mods = "";
-                key = "XF86AudioLowerVolume";
-                args = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2.5%-";
-                flags.repeating = true;
-                description = "Lower volume";
-              })
-              (mkExecBindWith {
-                mods = "";
-                key = "XF86AudioMute";
-                args = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
-                description = "Mute audio";
-              })
-              (mkExecBindWith {
-                mods = "";
-                key = "XF86MonBrightnessUp";
-                args = "${lib.getExe pkgs.brightnessctl} --class=backlight set 5%+";
-                flags.repeating = true;
-                description = "Raise brightness";
-              })
-              (mkExecBindWith {
-                mods = "";
-                key = "XF86MonBrightnessDown";
-                args = "${lib.getExe pkgs.brightnessctl} --class=backlight set 5%-";
-                flags.repeating = true;
-                description = "Lower brightness";
-              })
-              (mkExecBindWith {
-                mods = "";
                 key = "XF86AudioMedia";
                 args = "playerctl play-pause";
                 description = "Play or pause media";
@@ -896,6 +863,23 @@ in
               ) 10
             ))
           ))
+          ++ lib.mapAttrsToList (
+            key: binding:
+            mkLuaBind (mkExecBindWith {
+              inherit key;
+              inherit (binding) description;
+              mods = "";
+              args = "desktop-level ${binding.action}";
+              flags = {
+                locked = binding.action != "mic";
+                repeating =
+                  !lib.elem binding.action [
+                    "mute"
+                    "mic"
+                  ];
+              };
+            })
+          ) (import ../level-keys.nix)
           ++ map (mkLuaBindWith { locked = true; }) lockedBinds
           ++ map (mkLuaBindWith { mouse = true; }) mouseBinds;
       };

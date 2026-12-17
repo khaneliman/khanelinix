@@ -40,7 +40,6 @@ in
           # TODO: package upstream
           # window-inspector = "swayprop"; # TODO: package upstream
           screen-recorder = "record_screen";
-          brightnessctl = getExe pkgs.brightnessctl;
           jq = getExe pkgs.jq;
           voxtype-toggle = "voxtype record toggle";
           voxtype-cancel = "voxtype record cancel";
@@ -102,6 +101,9 @@ in
         in
         {
           keybindings = lib.mkMerge [
+            (lib.mkOptionDefault (
+              lib.mapAttrs (_: key: "exec desktop-level ${key.action}") (import ../level-keys.nix)
+            ))
             (
               let
                 count = builtins.length enabledLaunchers;
@@ -139,6 +141,7 @@ in
               "${swayCfg.modifier}+e" = "exec ${mkStartCommand { slice = "b"; } "${swayCfg.terminal} yazi"}";
               "${swayCfg.modifier}+Control+l" = mkForce "exec ${screen-locker} --grace 0";
               "${swayCfg.modifier}+t" = "exec ${mkStartCommand { slice = "b"; } "${swayCfg.terminal} btop"}";
+              "${swayCfg.modifier}+Shift+m" = "exec desktop-level mic";
               "${swayCfg.modifier}+n" = "exec ${notification_center} -t -sw";
               "${swayCfg.modifier}+v" = "exec ${cliphist}";
               "${swayCfg.modifier}+w" = "exec ${mkStartCommand looking-glass}";
@@ -213,11 +216,6 @@ in
               "Hyper_L+left" = "move workspace to output left";
               "Hyper_L+right" = "move workspace to output right";
 
-              XF86AudioRaiseVolume = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 2.5%+";
-              XF86AudioLowerVolume = "exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 2.5%-";
-              XF86AudioMute = "exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
-              XF86MonBrightnessUp = "exec ${brightnessctl} --class=backlight set 5%+";
-              XF86MonBrightnessDown = "exec ${brightnessctl} --class=backlight set 5%-";
               XF86AudioMedia = "exec playerctl play-pause";
               XF86AudioPlay = "exec playerctl play-pause";
               XF86AudioStop = "exec playerctl stop";

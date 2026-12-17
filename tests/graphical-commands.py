@@ -107,6 +107,10 @@ elif name == "grim":
         print("image")
     else:
         Path(sys.argv[-1]).write_text("image")
+elif name == "brightnessctl":
+    print("panel,backlight,2,50%,4")
+elif name == "wpctl" and sys.argv[1] == "get-volume":
+    print("Volume: 0.50 [MUTED]")
 elif name == "wl-screenrec":
     Path(sys.argv[sys.argv.index("-f") + 1]).write_text("video")
 elif name == "networkctl" and sys.argv[1] == "--json=short":
@@ -154,6 +158,8 @@ for name in set(data["packages"]) - {"jq"} | {
     "swaymsg",
     "hyprctl",
     "wl-screenrec",
+    "swayosd-client",
+    "wpctl",
     "wayland-session-stop",
     "pkill",
     "loginctl",
@@ -280,18 +286,35 @@ assert calls[-1]["name"] == "swappy" and calls[-1]["argv"] == ["-f", "-"]
 
 binds = data["sway"]["binds"]
 assert not data["niri"]["emptyWallpaperUnit"]
-for key, step in (("XF86MonBrightnessUp", "5%+"), ("XF86MonBrightnessDown", "5%-")):
-    argv = [data["packages"]["brightnessctl"], "--class=backlight", "set", step]
+levels = root / "modules/home/suites/wlroots/desktop-level.sh"
+for key, action, change in (
+    (
+        "XF86MonBrightnessUp",
+        "brighter",
+        "brightnessctl --class=backlight --machine-readable set 5%+",
+    ),
+    (
+        "XF86MonBrightnessDown",
+        "dimmer",
+        "brightnessctl --class=backlight --machine-readable set 5%-",
+    ),
+    ("XF86AudioRaiseVolume", "up", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2.5%+"),
+    ("XF86AudioLowerVolume", "down", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2.5%-"),
+    ("XF86AudioMute", "mute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+    ("XF86AudioMicMute", "mic", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+):
+    argv = ["desktop-level", action]
     assert data["niri"]["argv"][key] == argv
     assert binds[key] == "exec " + " ".join(argv)
-    for command in (argv, binds[key].removeprefix("exec ")):
-        _, calls = run(command)
-        assert calls[0]["name"] == "brightnessctl" and calls[0]["argv"] == argv[1:]
+    _, calls = run(["bash", "-eu", str(levels), action])
+    assert [calls[0]["name"], *calls[0]["argv"]] == change.split()
+    assert calls[-1]["name"] == "swayosd-client"
     _, dispatch, flags = next(
-        b["_args"] for b in data["hyprland"]["brightness"] if b["_args"][0] == key
+        b["_args"] for b in data["hyprland"]["levels"] if b["_args"][0] == key
     )
     assert dispatch["expr"] == f'hl.dsp.exec_cmd("run-as-service {" ".join(argv)}")'
-    assert flags["locked"] and flags["repeating"]
+    assert flags.get("locked", False) == (action != "mic")
+    assert flags.get("repeating", False) == (action not in ("mute", "mic"))
 assert binds["Mod4+u"] == "output * power on"
 for workspace in range(1, 11):
     digit = workspace % 10

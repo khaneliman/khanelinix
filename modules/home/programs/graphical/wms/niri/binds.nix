@@ -193,6 +193,12 @@ in
       launcherBinds
       // pickerBind
       // voxtypeBinds
+      // lib.mapAttrs (_: key: {
+        spawn = [
+          "desktop-level"
+          key.action
+        ];
+      }) (import ../level-keys.nix)
       // {
         "Mod+Return".spawn = "kitty";
         "Mod+Shift+Return".spawn = [
@@ -202,6 +208,10 @@ in
         "Mod+B".spawn = browserCommand;
         "Mod+Shift+E".spawn = explorerCommand;
         "Mod+L".spawn = lockCommand;
+        "Mod+Shift+M".spawn = [
+          "desktop-level"
+          "mic"
+        ];
         "Mod+N".spawn = notificationCommand;
         "Mod+V".spawn = [
           "sh"
@@ -310,36 +320,6 @@ in
           ".waybar-wrapped"
         ];
 
-        "XF86AudioRaiseVolume".spawn = [
-          "wpctl"
-          "set-volume"
-          "@DEFAULT_AUDIO_SINK@"
-          "2.5%+"
-        ];
-        "XF86AudioLowerVolume".spawn = [
-          "wpctl"
-          "set-volume"
-          "@DEFAULT_AUDIO_SINK@"
-          "2.5%-"
-        ];
-        "XF86AudioMute".spawn = [
-          "wpctl"
-          "set-mute"
-          "@DEFAULT_AUDIO_SINK@"
-          "toggle"
-        ];
-        "XF86MonBrightnessUp".spawn = [
-          (lib.getExe pkgs.brightnessctl)
-          "--class=backlight"
-          "set"
-          "5%+"
-        ];
-        "XF86MonBrightnessDown".spawn = [
-          (lib.getExe pkgs.brightnessctl)
-          "--class=backlight"
-          "set"
-          "5%-"
-        ];
         "XF86AudioPlay".spawn = [
           "playerctl"
           "play-pause"
