@@ -233,6 +233,9 @@ in
         inherit hooks;
 
         model = "claude-opus-5-5";
+        skillListingBudgetFraction = 0.02;
+        # This overlay requires a named request, so keep its name but not its description.
+        skillOverrides.show-me-your-work = "name-only";
         autoMemoryEnabled = !aiTools.claudeCode.okfMemoryEnabled;
         outputStyle = "concise";
         theme = "dark";
