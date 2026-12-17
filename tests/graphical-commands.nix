@@ -186,6 +186,14 @@ let
     }).config;
   evaluate = evaluateWithTools true;
   cfg = evaluate true true true [ ];
+  captureEnv =
+    config:
+    import (root + "/modules/home/suites/wlroots/capture.nix") {
+      inherit config lib;
+      pkgs = pkgs // {
+        writeShellApplication = app: app.runtimeEnv;
+      };
+    };
   fallbackWidgets =
     (evaluateWithTools false true true true [ ]).services.swaync.settings.widget-config;
   swaync = {
@@ -216,12 +224,12 @@ in
       _: v: v ? focus-workspace || v ? move-column-to-workspace
     ) cfg.wayland.windowManager.niri.settings.binds;
     kdl = cfg.xdg.configFile."niri/config.kdl".source.renderedText;
-    swappy =
-      (evaluate true true false [ ]).wayland.windowManager.niri.settings.binds."Ctrl+Alt+Print".spawn;
     emptyWallpaperUnit = cfg.systemd.user.services ? niri-wallpaper-watch;
     inherit wallpaperExec;
   };
   inherit swaync;
+  capture = captureEnv cfg;
+  fallbackAnnotator = (captureEnv (evaluate true true false [ ])).CAPTURE_ANNOTATOR;
   recorder = pkgs.khanelinix.record-screen.renderedText;
   shellDerivations = builtins.attrNames (
     builtins.getContext (

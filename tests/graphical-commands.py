@@ -206,8 +206,7 @@ env = {
     "HOME": str(scratch),
     "AUDIO_SCRIPT": str(root / "modules/home/suites/wlroots/desktop-audio.py"),
     "CAPTURE_SCRIPT": str(root / "modules/home/suites/wlroots/desktop-capture.sh"),
-    "CAPTURE_HYPRLAND": "hyprshot",
-    "CAPTURE_ANNOTATOR": "satty",
+    **data["capture"],
     "CAPTURE_DIR": str(scratch / "My Pictures" / "screenshots"),
     "XDG_RUNTIME_DIR": str(scratch),
     "PATH": str(bin_dir) + ":" + os.environ["PATH"],
@@ -326,7 +325,7 @@ for key, argv in expected.items():
     assert data["niri"]["argv"][key] == argv
     _, calls = run(argv)
     assert calls[-1]["argv"] == argv[1:]
-for key in ("Mod+V", "Mod+Shift+P", "Ctrl+Alt+Print"):
+for key in ("Mod+V", "Mod+Shift+P"):
     argv = data["niri"]["argv"][key]
     assert argv[:2] == ["sh", "-c"]
     subprocess.run(["/bin/sh", "-n", "-c", argv[2]], check=True)
@@ -336,15 +335,20 @@ for key in ("Mod+V", "Mod+Shift+P", "Ctrl+Alt+Print"):
         assert preview == "42\tpreview", repr(preview)
         assert calls[-1]["name"] == "wl-copy"
         assert calls[-1]["stdin"] == "decoded:42"
-    elif key == "Mod+Shift+P":
+    else:
         assert calls[-1]["name"] == "notify-send"
         assert calls[-1]["argv"][:2] == ["Color Code:", "#aabbcc"]
-    else:
-        assert calls[-1]["name"] == "satty"
-        assert calls[-1]["argv"] == ["--filename", "-"]
-        assert calls[-1]["stdin"] == "image\n"
-_, calls = run(data["niri"]["swappy"])
-assert calls[-1]["name"] == "swappy" and calls[-1]["argv"] == ["-f", "-"]
+
+for modifier, target in (("", "area"), ("Alt+", "window"), ("Mod+", "screen")):
+    for extra, action in (("", "copy"), ("Shift+", "save")):
+        assert data["niri"]["argv"][modifier + extra + "Print"] == [
+            "desktop-capture",
+            target,
+            action,
+        ]
+assert data["niri"]["argv"]["Ctrl+Alt+Print"] == ["desktop-capture", "area", "annotate"]
+assert data["niri"]["argv"]["Mod+S"] == ["record_screen", "options"]
+assert data["niri"]["argv"]["Mod+Shift+S"] == ["record_screen", "stop"]
 
 binds = data["sway"]["binds"]
 assert not data["niri"]["emptyWallpaperUnit"]
@@ -697,6 +701,7 @@ for desktop in ("sway", "niri", "Hyprland:wlroots"):
     )
     session_env = {
         "XDG_CURRENT_DESKTOP": desktop,
+        "CAPTURE_HYPRLAND": "hyprshot",
         "HYPRLAND_INSTANCE_SIGNATURE": "stale",
     }
     calls = launch(screen, MONITORS=json.dumps(monitors), **session_env)
@@ -710,6 +715,11 @@ for desktop in ("sway", "niri", "Hyprland:wlroots"):
     )
     assert calls[-2]["name"] == "wl-copy" and calls[-2]["stdin"] == "image\n"
 
+assert data["capture"]["CAPTURE_DIR"] == "/home/fixture/Pictures/screenshots"
+assert data["capture"]["CAPTURE_ANNOTATOR"] == "satty"
+assert data["fallbackAnnotator"] == "swappy"
+calls = launch(area, XDG_CURRENT_DESKTOP="Hyprland", CAPTURE_HYPRLAND="grimblast")
+assert calls[1]["argv"] == ["--freeze", "save", "area", "-"]
 sway = {"XDG_CURRENT_DESKTOP": "sway"}
 calls = launch(window, **sway)
 assert calls[0]["argv"] == ["window", "copy"]

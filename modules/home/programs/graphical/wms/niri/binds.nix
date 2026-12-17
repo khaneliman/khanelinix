@@ -112,11 +112,14 @@ in
           notify-send "Color Code:" "$color" -h "string:bgcolor:$color" --icon /tmp/color.png -u critical -t 4000
         '';
 
-        annotationCommand =
-          if config.khanelinix.programs.graphical.addons.satty.enable then
-            ''grim -g "$(slurp)" -t ppm - | satty --filename -''
-          else
-            ''grim -g "$(slurp)" - | swappy -f -'';
+        capture = target: action: {
+          _props.repeat = false;
+          spawn = [
+            "desktop-capture"
+            target
+            action
+          ];
+        };
 
         namedWorkspaces = lib.concatMap (output: output.workspaces) (
           config.khanelinix.system.display.layout.outputs or [ ]
@@ -296,27 +299,31 @@ in
         "Mod+F".maximize-column = { };
         "Mod+Shift+F".fullscreen-window = { };
 
-        # Screenshot bindings (adapted from Hyprland workflow):
-        # Since Niri doesn't support submaps, using modifier combinations instead
-        "Print" = {
-          screenshot._props.show-pointer = false;
+        "Print" = capture "area" "copy";
+        "Alt+Print" = capture "window" "copy";
+        "Mod+Print" = capture "screen" "copy";
+        "Shift+Print" = capture "area" "save";
+        "Alt+Shift+Print" = lib.recursiveUpdate (capture "window" "save") {
+          _props.hotkey-overlay-title = "Save active window screenshot and copy it";
         };
-        "Alt+Print".screenshot-window = { };
-        "Mod+Print".screenshot-screen = { };
+        "Mod+Shift+Print" = capture "screen" "save";
+        "Ctrl+Alt+Print" = capture "area" "annotate";
+        "Ctrl+Print".screenshot._props.show-pointer = false;
 
-        # Shift+Print variants (save to disk instead of clipboard-only)
-        "Shift+Print".screenshot = { };
-        "Alt+Shift+Print" = {
-          screenshot-window._props.show-pointer = false;
+        "Mod+S" = {
+          _props.repeat = false;
+          spawn = [
+            "record_screen"
+            "options"
+          ];
         };
-        "Mod+Shift+Print" = {
-          screenshot-screen._props.show-pointer = false;
+        "Mod+Shift+S" = {
+          _props.repeat = false;
+          spawn = [
+            "record_screen"
+            "stop"
+          ];
         };
-        "Ctrl+Alt+Print".spawn = [
-          "sh"
-          "-c"
-          annotationCommand
-        ];
 
         "Mod+I".spawn = [
           "notify-send"

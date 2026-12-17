@@ -70,7 +70,9 @@ in
 
       prefer-no-csd = { };
 
-      screenshot-path = "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png";
+      screenshot-path = "${
+        lib.khanelinix.userDir config "pictures" "Pictures"
+      }/screenshots/%Y%m%d_%H%M%S.png";
 
       animations.workspace-switch.spring._props = {
         damping-ratio = 1.0;
