@@ -347,6 +347,7 @@ in
           memories = !aiTools.codex.okfMemoryEnabled;
           multi_agent = true;
           multi_agent_v2 = false;
+          omit_skill_descriptions = false;
           prevent_idle_sleep = true;
           reasoning_effort_override = true;
         };
