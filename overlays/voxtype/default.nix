@@ -48,6 +48,9 @@ _: final: prev: {
           # Learn into a writable state file the daemon rereads per session,
           # since the generated config.toml is read-only.
           ./learned-replacements.patch
+          # `[profiles.<name>] streaming = false` records that profile in
+          # batch, so its post-process command sees the whole transcript.
+          ./profile-batch.patch
         ];
 
       # The lockfile includes both the inherited Cargo patches and our patches.

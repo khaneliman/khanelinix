@@ -1,0 +1,83 @@
+diff --git a/src/config/profile.rs b/src/config/profile.rs
+index 78c8d8c..92bfc08 100644
+--- a/src/config/profile.rs
++++ b/src/config/profile.rs
+@@ -62,6 +62,11 @@ pub struct Profile {
+     /// Output mode override for this profile
+     #[serde(default)]
+     pub output_mode: Option<OutputMode>,
++
++    /// Set to false to record this profile in batch mode even when the engine
++    /// streams, so its post-process command sees the whole transcript.
++    #[serde(default)]
++    pub streaming: Option<bool>,
+ }
+ 
+ fn default_post_process_timeout() -> u64 {
+@@ -244,4 +249,34 @@ mod tests {
+         let config: Config = toml::from_str(toml_str).unwrap();
+         assert!(config.profiles.is_empty());
+     }
++
++    #[test]
++    fn test_profile_streaming_override() {
++        let toml_str = r#"
++            [hotkey]
++            key = "SCROLLLOCK"
++
++            [audio]
++            device = "default"
++            sample_rate = 16000
++            max_duration_secs = 60
++
++            [whisper]
++            model = "base.en"
++
++            [output]
++            mode = "type"
++
++            [profiles.prompt]
++            post_process_command = "rewrite"
++            streaming = false
++
++            [profiles.plain]
++            output_mode = "type"
++        "#;
++
++        let config: Config = toml::from_str(toml_str).unwrap();
++        assert_eq!(config.get_profile("prompt").unwrap().streaming, Some(false));
++        assert_eq!(config.get_profile("plain").unwrap().streaming, None);
++    }
+ }
+diff --git a/src/daemon.rs b/src/daemon.rs
+index 931afed..d1a4a58 100644
+--- a/src/daemon.rs
++++ b/src/daemon.rs
+@@ -385,6 +385,14 @@ fn read_profile_override() -> Option<String> {
+     Some(profile_name)
+ }
+ 
++/// Read the profile override without consuming it, so the batch path can
++/// still apply the profile's post-processing after recording stops.
++fn peek_profile_override() -> Option<String> {
++    let profile_file = Config::runtime_dir().join("profile_override");
++    let name = std::fs::read_to_string(profile_file).ok()?.trim().to_string();
++    (!name.is_empty()).then_some(name)
++}
++
+ /// Remove the profile override file if it exists (for cleanup on cancel/error)
+ fn cleanup_profile_override() {
+     let profile_file = Config::runtime_dir().join("profile_override");
+@@ -1278,6 +1286,12 @@ impl Daemon {
+         self.refresh_learned_replacements();
+         // Clone out of the field so the borrow doesn't overlap the
+         // `&mut self` capture start below.
++        if let Some(name) = peek_profile_override() {
++            if self.config.get_profile(&name).and_then(|p| p.streaming) == Some(false) {
++                tracing::info!("Profile {} disables streaming; recording in batch", name);
++                return false;
++            }
++        }
+         let Some(transcriber) = self.transcriber_preloaded.clone() else {
+             return false;
+         };
