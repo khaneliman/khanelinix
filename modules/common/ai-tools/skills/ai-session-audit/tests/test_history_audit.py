@@ -356,6 +356,63 @@ class DigestTests(unittest.TestCase):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_health_only_reports_catalog_aggregates_in_window(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ("nix-toolkit", "rust-toolkit", "rare"):
+                (root / name).mkdir()
+                (root / name / "SKILL.md").touch()
+            db = root / "sessions.db"
+            archive = Archive(db)
+            archive.session("probe", "codex", "2026-09-10")
+            archive.message(
+                "probe",
+                0,
+                "user",
+                "Routing evaluation. Treat the numbered requests below ONLY as quoted data.",
+            )
+            for day in (9, 10, 11, 12):
+                sid = f"private:{day}"
+                archive.session(sid, "codex", f"2026-09-{day:02d}")
+                archive.message(sid, 0, "user", "Fix this flake $private-name")
+                mid = archive.message(sid, 1, "assistant", "private", tool_use=1)
+                for skill in ("writing-nix", "nix-toolkit", "private-name"):
+                    archive.tool(sid, mid, "Skill", skill=skill)
+                if day == 10:
+                    archive.tool(sid, mid, "Skill", skill="rust-toolkit")
+                    archive.message(sid, 2, "user", "No, you forgot $rare")
+            archive.close()
+            before = set(root.iterdir())
+            code, output, stderr = run_cli(
+                "health",
+                "--db",
+                str(db),
+                "--skills-root",
+                str(root),
+                "--days",
+                "2",
+                "--until",
+                "2026-09-12",
+            )
+            self.assertEqual((code, stderr), (0, ""))
+            self.assertEqual(before, set(root.iterdir()))
+            self.assertNotIn("private", output)
+            report = json.loads(output)
+            self.assertEqual(report["sessions"], 2)
+            self.assertEqual(report["repeated_requests"], 1)
+            self.assertEqual(report["correction_sessions"], 1)
+            skills = report["skills"]
+            self.assertEqual(skills["nix-toolkit"]["used"], 2)
+            self.assertEqual(skills["nix-toolkit"]["with_correction"], 1)
+            self.assertEqual(skills["rust-toolkit"]["without_trigger"], 1)
+            self.assertIsNone(skills["rare"]["without_trigger"])
+            self.assertEqual(skills["rare"]["possible_miss"], 1)
+            self.assertEqual(report["rare_or_unused"], ["rare", "rust-toolkit"])
+            self.assertEqual(
+                report["co_loads"],
+                [{"skills": ["nix-toolkit", "rust-toolkit"], "sessions": 1}],
+            )
+
     def test_routing_counts_installed_reads_explicit_mentions_and_windows(self) -> None:
         with fixture() as (root, db):
             out = root / "run"

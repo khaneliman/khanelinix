@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import collections
 import datetime as dt
+import itertools
 import json
 import os
 import re
@@ -95,6 +96,7 @@ TEMPLATES = {
 PROBE_FIRST = [
     re.compile(pattern, re.IGNORECASE | re.DOTALL)
     for pattern in (
+        r"^\s*Routing evaluation\. Treat the numbered requests below",
         r"^\s*reply with exactly",
         r"^\s*respond with (only|exactly)",
         r"^\s*say (ok|hi|hello)\s*\.?\s*$",
@@ -880,17 +882,10 @@ def observed_skills(
     return loads
 
 
-def routing(
-    db: sqlite3.Connection,
-    prompts: Sequence[dict[str, Any]],
-    triggers: dict[str, Any],
-    boundaries: Sequence[str],
-    skills_root: Path | None,
-    selected_session_ids: set[str] | None = None,
-) -> dict[str, Any]:
+def routing_sessions(
+    prompts: Sequence[dict[str, Any]], triggers: dict[str, Any]
+) -> dict[str, dict[str, Any]]:
     aliases = triggers["aliases"]
-    loads = observed_skills(db, aliases, triggers["installed"])
-    created = creation_dates(triggers, skills_root)
     sessions: dict[str, dict[str, Any]] = {}
     for prompt in prompts:
         # Windows follow the session start, matching extract's date filter.
@@ -902,13 +897,95 @@ def routing(
                 "day": started,
                 "expected": set(),
                 "explicit": {},
+                "correction": False,
             },
         )
+        if prompt.get("turn") and STRONG_CORRECTION.search(prompt["text"]):
+            sess["correction"] = True
         for name, spec in triggers["skills"].items():
             if spec["compiled"].search(prompt["text"]):
                 sess["expected"].add(name)
         for name in explicit_names(prompt["text"], aliases):
             sess["explicit"].setdefault(name, prompt["ordinal"])
+    return sessions
+
+
+def skill_health(db: sqlite3.Connection, args: argparse.Namespace) -> dict[str, Any]:
+    try:
+        since = args.until - dt.timedelta(days=args.days)
+    except OverflowError as error:
+        raise HistoryError("invalid date range") from error
+    if args.days < 1:
+        raise HistoryError("--days must be positive")
+    catalog = {
+        path.parent.name
+        for path in args.skills_root.glob("*/SKILL.md")
+        if path.is_file()
+    }
+    if not catalog:
+        raise HistoryError("--skills-root needs at least one skill")
+    triggers = load_triggers(args.triggers)
+    prompts, _, _ = extract(
+        db, DEFAULT_AGENTS, since.isoformat(), args.until.isoformat()
+    )
+    sessions = routing_sessions(prompts, triggers)
+    loads = observed_skills(db, triggers["aliases"], triggers["installed"])
+    requests: dict[str, set[str]] = collections.defaultdict(set)
+    for prompt in prompts:
+        if not prompt.get("template"):
+            requests[" ".join(prompt["text"].casefold().split())].add(
+                prompt["session_id"]
+            )
+    usage = collections.Counter()
+    corrections = collections.Counter()
+    missed = collections.Counter()
+    unmatched = collections.Counter()
+    pairs = collections.Counter()
+    for sid, session in sessions.items():
+        used = loads.get(sid, {}).keys() & catalog
+        expected = session["expected"] | session["explicit"].keys()
+        usage.update(used)
+        if session["correction"]:
+            corrections.update(used)
+        missed.update((expected & catalog) - used)
+        unmatched.update((used & triggers["skills"].keys()) - expected)
+        pairs.update(itertools.combinations(sorted(used), 2))
+    return {
+        "since": since.isoformat(),
+        "until_exclusive": args.until.isoformat(),
+        "sessions": len(sessions),
+        "repeated_requests": sum(len(ids) > 1 for ids in requests.values()),
+        "correction_sessions": sum(s["correction"] for s in sessions.values()),
+        "skills": {
+            name: {
+                "used": usage[name],
+                "with_correction": corrections[name],
+                "possible_miss": missed[name],
+                "without_trigger": unmatched[name]
+                if name in triggers["skills"]
+                else None,
+            }
+            for name in sorted(catalog)
+        },
+        "rare_or_unused": [name for name in sorted(catalog) if usage[name] <= 1],
+        "co_loads": [
+            {"skills": pair, "sessions": count} for pair, count in sorted(pairs.items())
+        ],
+    }
+
+
+def routing(
+    db: sqlite3.Connection,
+    prompts: Sequence[dict[str, Any]],
+    triggers: dict[str, Any],
+    boundaries: Sequence[str],
+    skills_root: Path | None,
+    selected_session_ids: set[str] | None = None,
+) -> dict[str, Any]:
+    aliases = triggers["aliases"]
+    loads = observed_skills(db, aliases, triggers["installed"])
+    created = creation_dates(triggers, skills_root)
+    sessions = routing_sessions(prompts, triggers)
     table: dict[tuple[str, str, str], collections.Counter[str]] = (
         collections.defaultdict(collections.Counter)
     )
@@ -1443,6 +1520,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=DESCRIPTION)
     sub = parser.add_subparsers(dest="command", required=True)
     for name, text in (
+        ("health", "print aggregate skill health for recent complete days"),
         ("status", "report archive coverage and staleness"),
         ("extract", "write cleaned human prompts and session metadata"),
         ("threads", "write turn-level transcripts from extracted prompts"),
@@ -1461,12 +1539,19 @@ def build_parser() -> argparse.ArgumentParser:
             )
         if name in {"extract", "run", "digest", "corrections"}:
             add_scope(child)
-        if name != "status":
+        if name == "health":
+            child.add_argument("--days", type=int, default=28)
+            child.add_argument(
+                "--until", type=dt.date.fromisoformat, default=dt.date.today()
+            )
+            child.add_argument("--skills-root", type=Path, required=True)
+        elif name != "status":
             add_output(child)
         if name in {"routing", "signals", "run"}:
             add_boundaries(child)
-        if name in {"routing", "run"}:
+        if name in {"health", "routing", "run"}:
             child.add_argument("--triggers", type=Path, default=DEFAULT_TRIGGERS)
+        if name in {"routing", "run"}:
             child.add_argument(
                 "--skills-root",
                 type=Path,
@@ -1592,6 +1677,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"blocks": len(report["blocks"]), "out": str(args.out)}))
             return 0
         db = connect(args.db)
+        if args.command == "health":
+            print(json.dumps(skill_health(db, args), indent=2))
+            return 0
         if args.command == "status":
             print(json.dumps(status(db), indent=1))
             return 0

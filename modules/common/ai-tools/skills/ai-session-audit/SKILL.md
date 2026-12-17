@@ -14,6 +14,24 @@ Extract deterministic facts before semantic judgment. Choose one lane:
 - **Scrubbed metrics** read T3 provider events and never emit prompt or tool
   content. Use them for tool, worker, token, and model-route counts.
 
+## Periodic skill health
+
+Schedule this command weekly with the absolute path to the trusted skills
+catalog (one directory per skill, each containing `SKILL.md`):
+
+```bash
+python3 "$skills_root/ai-session-audit/scripts/history_audit.py" health \
+  --skills-root "$skills_root" --days 28
+```
+
+Capture stdout as private local JSON, not in shared job logs. This reads the
+AgentsView archive (`--db`, default `~/.agentsview/sessions.db`) read-only. It
+processes prompt and tool evidence in memory without writing transcripts,
+digests, or session identifiers. Use `health`, not `run`, for scheduled reports.
+
+Interpret [skill health counts](references/schema.md#skill-health) as review
+leads, not proof of avoidable work.
+
 ## History retrospective
 
 ```bash

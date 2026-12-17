@@ -96,3 +96,22 @@ separate because they answer different routing questions.
   new item schema. Inspect schema counters before concluding noncompliance.
 - Real-session traces cannot measure missed review findings without a labeled or
   seeded answer key.
+
+## Skill health
+
+Counts are distinct human sessions by start date over the preceding 28 days,
+excluding today (override with `--until YYYY-MM-DD`). Weekly windows overlap.
+Interpret these as review leads:
+
+- `used` counts named loads or installed skill paths in tool inputs. `co_loads`
+  counts pairs in the same session, not necessarily the same task.
+- `repeated_requests` counts distinct non-template requests repeated across
+  sessions, ignoring case and whitespace. It does not identify their text.
+- `correction_sessions` flags follow-ups matching correction language.
+  `with_correction` counts overlap with each skill, not cause or order.
+- `possible_miss` means a prompt trigger or explicit request without a detected
+  load. `without_trigger` means a load with neither signal, not proof it was
+  unneeded. It is null for skills without a configured prompt trigger.
+- `rare_or_unused` lists current catalog skills seen in zero or one session.
+  Incomplete archives, missed reads, new skills and narrow use cases can all
+  produce low counts. Check coverage before recommending removal.
