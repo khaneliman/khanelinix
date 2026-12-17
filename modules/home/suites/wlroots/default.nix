@@ -70,6 +70,7 @@ in
     (mkIf (cfg.enable && isLinux) {
       home.packages = with pkgs; [
         waylandSessionStop
+        (import ./audio.nix { inherit pkgs; })
         (import ./levels.nix { inherit pkgs; })
         wdisplays
         wl-clipboard
