@@ -74,7 +74,6 @@ in
           hyprpicker
           # NOTE: removed from nixpkgs
           # kdePackages.xwaylandvideobridge
-          khanelinix.record-screen
           libnotify
           playerctl
           slurp

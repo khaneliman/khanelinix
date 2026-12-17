@@ -73,6 +73,7 @@ in
         (import ./audio.nix { inherit pkgs; })
         (import ./capture.nix { inherit config lib pkgs; })
         (import ./levels.nix { inherit pkgs; })
+        khanelinix.record-screen
         wdisplays
         wl-clipboard
         wlr-randr
