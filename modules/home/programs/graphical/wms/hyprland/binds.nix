@@ -160,7 +160,32 @@ let
         from = "$voxtype-dictate";
         to = "voxtype-ai dictate";
       }
+      {
+        from = "$voxtype-mode-menu";
+        to = toString voxtypeModeMenu;
+      }
     ];
+
+  # A submap has no UI of its own, so list its keys while it is active.
+  voxtypeModeMenu =
+    let
+      keyHints = lib.concatStringsSep "   " (
+        lib.sort (a: b: a < b) (
+          lib.mapAttrsToList (name: mode: "${mode.key} ${name}") (
+            lib.filterAttrs (_: mode: mode.key != null) config.khanelinix.services.voxtype.ai.modes
+          )
+        )
+        ++ [
+          "f AI on/off"
+          "Esc cancel"
+        ]
+      );
+    in
+    pkgs.writeShellScript "voxtype-mode-menu" ''
+      hyprctl --instance "''${HYPRLAND_INSTANCE_SIGNATURE:-0}" dispatch 'hl.dsp.submap("voxtype_mode")'
+      notify-send -t 4000 -h string:x-canonical-private-synchronous:voxtype-mode \
+        'Dictation mode' ${lib.escapeShellArg keyHints}
+    '';
 
   replaceCommandVars =
     value:
@@ -420,18 +445,8 @@ in
               # Select a corrected dictation, then teach VoxType the fixes.
               (mkExecBind "CTRL_ALT" "F" "$voxtype-learn")
               # Pick an AI mode for the next dictation, or flip AI dictation.
-              (mkBind {
-                mods = "";
-                key = "F15";
-                dispatcher = "submap";
-                args = "voxtype_mode";
-              })
-              (mkBind {
-                mods = "CTRL_ALT";
-                key = "M";
-                dispatcher = "submap";
-                args = "voxtype_mode";
-              })
+              (mkExecBind "" "F15" "$voxtype-mode-menu")
+              (mkExecBind "CTRL_ALT" "M" "$voxtype-mode-menu")
             ];
 
             # Background tools binds (background-graphical.slice)
