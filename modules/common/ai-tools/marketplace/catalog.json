@@ -167,6 +167,28 @@
 			"category": "Developer Tools"
 		},
 		{
+			"name": "full-send",
+			"dependencies": {
+				"required": ["github-toolkit"],
+				"optional": []
+			},
+			"displayName": "Full Send",
+			"description": "Publish a verified PR and merge the reviewed head once ready.",
+			"version": "0.1.0",
+			"category": "Developer Tools"
+		},
+		{
+			"name": "full-stop",
+			"dependencies": {
+				"required": ["github-toolkit"],
+				"optional": []
+			},
+			"displayName": "Full Stop",
+			"description": "Publish a verified PR and stop before merging.",
+			"version": "0.1.0",
+			"category": "Developer Tools"
+		},
+		{
 			"name": "git-toolkit",
 			"dependencies": {
 				"required": ["engineering-principles"],
@@ -190,7 +212,7 @@
 			},
 			"displayName": "GitHub Toolkit",
 			"description": "Manage GitHub queues, issues, pull requests, reviews, and CI.",
-			"version": "0.2.0",
+			"version": "0.3.0",
 			"category": "Developer Tools"
 		},
 		{

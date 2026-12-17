@@ -37,6 +37,8 @@ Route to one mode and load only named reference:
     [pr-babysit.md](references/pr-babysit.md).
 13. **pr-takeover**: pick up an existing PR or discussion, or decide whether a
     stale PR still needs work. Read [pr-takeover.md](references/pr-takeover.md).
+14. **pr-delivery**: only for a user invocation of `full-stop` or `full-send`.
+    Read [pr-delivery.md](references/pr-delivery.md).
 
 If intent is unclear, ask for mode before GitHub writes or source edits.
 

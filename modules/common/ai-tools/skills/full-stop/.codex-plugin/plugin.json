@@ -1,0 +1,13 @@
+{
+	"name": "full-stop",
+	"version": "0.1.0",
+	"description": "Publish a verified PR and stop before merging.",
+	"author": {
+		"name": "khaneliman"
+	},
+	"skills": "./.",
+	"interface": {
+		"displayName": "Full Stop",
+		"shortDescription": "Publish a verified PR and stop before merging."
+	}
+}

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Full Stop"
+  short_description: "Publish a verified PR and stop before merging."
+  default_prompt: "Use $full-stop for the specified task. Publish a verified PR and stop before merging."
+policy:
+  allow_implicit_invocation: false

@@ -127,6 +127,26 @@
 			"source": "./modules/common/ai-tools/skills/figure-it-out"
 		},
 		{
+			"name": "full-send",
+			"description": "Publish a verified PR and merge the reviewed head once ready.",
+			"version": "0.1.0",
+			"author": {
+				"name": "khaneliman"
+			},
+			"category": "developer-tools",
+			"source": "./modules/common/ai-tools/skills/full-send"
+		},
+		{
+			"name": "full-stop",
+			"description": "Publish a verified PR and stop before merging.",
+			"version": "0.1.0",
+			"author": {
+				"name": "khaneliman"
+			},
+			"category": "developer-tools",
+			"source": "./modules/common/ai-tools/skills/full-stop"
+		},
+		{
 			"name": "git-toolkit",
 			"description": "Git history and change-stack workflows.",
 			"version": "0.2.0",
@@ -139,7 +159,7 @@
 		{
 			"name": "github-toolkit",
 			"description": "Manage GitHub queues, issues, pull requests, reviews, and CI.",
-			"version": "0.2.0",
+			"version": "0.3.0",
 			"author": {
 				"name": "khaneliman"
 			},

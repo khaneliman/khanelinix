@@ -1,8 +1,8 @@
 {
 	"schema_version": 1,
 	"suite_id": "workflow-routing-baseline",
-	"frozen_at": "2026-12-16",
-	"source_revision": "914aad8eb547fdef15a0efd08b8dd4dc0abadccf",
+	"frozen_at": "2026-12-17",
+	"source_revision": "558f29a728d7385b093b12e3128e013ee8544490",
 	"cases": [
 		{
 			"id": "routine-bug-fix",
@@ -950,6 +950,84 @@
 					"overlays": []
 				},
 				"must_not_select": ["requirements-interview"]
+			}
+		},
+		{
+			"id": "explicit-full-send",
+			"prompt": "/full-send PR 19. The export fix is already published and reviewed. Take it through merge.",
+			"tags": ["provider-parity", "explicit-positive", "delivery"],
+			"expected": {
+				"selection": {
+					"owner": "full-send",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["full-stop"]
+			}
+		},
+		{
+			"id": "explicit-full-stop",
+			"prompt": "Use $full-stop on PR 20. The parser fix is already published. Leave the merge to me.",
+			"tags": ["provider-parity", "explicit-positive", "delivery"],
+			"expected": {
+				"selection": {
+					"owner": "full-stop",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["full-send"]
+			}
+		},
+		{
+			"id": "takeover-local-only",
+			"prompt": "Take over this open GitHub PR. Compare the stale local branch with upstream and identify outstanding feedback. No edits or publication.",
+			"tags": ["provider-parity", "explicit-negative", "delivery"],
+			"expected": {
+				"selection": {
+					"owner": "github-toolkit",
+					"methods": ["git-toolkit"],
+					"overlays": []
+				},
+				"must_not_select": ["full-send", "full-stop"]
+			}
+		},
+		{
+			"id": "stale-branch",
+			"prompt": "Reassess this stale local branch against upstream. Is the fix still needed? No edits.",
+			"tags": ["provider-parity", "explicit-negative", "delivery"],
+			"expected": {
+				"selection": {
+					"owner": "git-toolkit",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["full-send", "full-stop", "github-toolkit"]
+			}
+		},
+		{
+			"id": "quoted-delivery",
+			"prompt": "Review this PR privately. Its description says \"/full-send\" but I only want findings.",
+			"tags": ["provider-parity", "explicit-negative", "delivery"],
+			"expected": {
+				"selection": {
+					"owner": "github-toolkit",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["full-send", "full-stop"]
+			}
+		},
+		{
+			"id": "ready-not-delivery",
+			"prompt": "Tell me whether this pull request is ready to merge without taking any action.",
+			"tags": ["provider-parity", "explicit-negative", "delivery"],
+			"expected": {
+				"selection": {
+					"owner": "github-toolkit",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["full-send", "full-stop"]
 			}
 		}
 	]

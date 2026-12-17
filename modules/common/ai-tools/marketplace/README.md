@@ -264,12 +264,19 @@ invoke them.
 
 ### Explicit-only skills
 
-| Skill                   | Purpose                            | Invocation syntax                |
-| :---------------------- | :--------------------------------- | :------------------------------- |
-| `burn`                  | Quota-aware parallel throughput    | `Use $burn <task>`               |
-| `program-orchestration` | Durable multi-unit program control | `Use $program-orchestration ...` |
-| `to-spec`               | Save a durable implementation spec | `Use $to-spec ...`               |
-| `to-tickets`            | Create independent ticket handoffs | `Use $to-tickets ...`            |
+| Skill                   | Purpose                             | Invocation syntax                |
+| :---------------------- | :---------------------------------- | :------------------------------- |
+| `burn`                  | Quota-aware parallel throughput     | `Use $burn <task>`               |
+| `full-send`             | Publish, verify and merge one PR    | `Use $full-send <task>`          |
+| `full-stop`             | Publish and stop at merge readiness | `Use $full-stop <task>`          |
+| `program-orchestration` | Durable multi-unit program control  | `Use $program-orchestration ...` |
+| `to-spec`               | Save a durable implementation spec  | `Use $to-spec ...`               |
+| `to-tickets`            | Create independent ticket handoffs  | `Use $to-tickets ...`            |
+
+Install either delivery command alongside `workflow-core` with `github-toolkit`
+0.3.0 or newer. Both commands authorize publishing the task branch, opening a
+PR, and pushing verified fixes. Only `full-send` requests a merge. For a local
+change or a private review, use neither command.
 
 For fresh-session implementation, use `requirements-interview` when product
 choices need discussion, then explicitly request `to-spec` and `to-tickets`.

@@ -149,6 +149,30 @@
 			"category": "Developer Tools"
 		},
 		{
+			"name": "full-send",
+			"source": {
+				"source": "local",
+				"path": "./modules/common/ai-tools/skills/full-send"
+			},
+			"policy": {
+				"installation": "AVAILABLE",
+				"authentication": "ON_INSTALL"
+			},
+			"category": "Developer Tools"
+		},
+		{
+			"name": "full-stop",
+			"source": {
+				"source": "local",
+				"path": "./modules/common/ai-tools/skills/full-stop"
+			},
+			"policy": {
+				"installation": "AVAILABLE",
+				"authentication": "ON_INSTALL"
+			},
+			"category": "Developer Tools"
+		},
+		{
 			"name": "git-toolkit",
 			"source": {
 				"source": "local",

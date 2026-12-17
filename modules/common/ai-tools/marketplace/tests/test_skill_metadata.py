@@ -13,6 +13,8 @@ import skill_metadata
 
 USER_ONLY_SKILLS = {
     "burn",
+    "full-send",
+    "full-stop",
     "to-spec",
     "to-tickets",
     "program-orchestration",

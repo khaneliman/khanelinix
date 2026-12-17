@@ -1,0 +1,13 @@
+{
+	"name": "full-send",
+	"version": "0.1.0",
+	"description": "Publish a verified PR and merge the reviewed head once ready.",
+	"author": {
+		"name": "khaneliman"
+	},
+	"skills": "./.",
+	"interface": {
+		"displayName": "Full Send",
+		"shortDescription": "Publish a verified PR and merge the reviewed head once ready."
+	}
+}

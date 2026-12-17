@@ -60,6 +60,11 @@ guard and preserve task-specific terms. Check meaning manually; this measures
 one procedure, not overall writing quality. For a promotion use
 [the full evaluation protocol](../skills/ai-tools-architect/refs/workflow-evaluation.md).
 
+Run `python3 -B modules/common/ai-tools/eval/delivery.py` from the repository
+root to check delivery permissions against the current source in one tool-free
+Claude batch. This tests decisions on synthetic requests, not live GitHub
+permissions. It does not publish or merge anything.
+
 ## Provider experiments
 
 When upgrading Codex, verify V2 named roles, model and effort, exact task
