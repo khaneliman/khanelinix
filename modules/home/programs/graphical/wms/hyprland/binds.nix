@@ -47,42 +47,6 @@ let
     let
       launcherCount = builtins.length enabledLaunchers;
       magick = lib.getExe' pkgs.imagemagick "magick";
-      screenshotPath = "${lib.khanelinix.userDir config "pictures" "Pictures"}/screenshots";
-      getDateTime = lib.getExe (
-        pkgs.writeShellScriptBin "getDateTime" /* bash */ ''
-          echo $(date +'%Y%m%d_%H%M%S')
-        ''
-      );
-      screenshotTool =
-        if config.programs.hyprshot.enable then
-          {
-            area = "hyprshot -m region --freeze --raw | ${magick} convert png:- ppm:-";
-            active = "hyprshot -m active -m window --raw | ${magick} convert png:- ppm:-";
-            screen = "hyprshot -m output --raw | ${magick} convert png:- ppm:-";
-            areaFile = "hyprshot -m region --freeze -o \"${screenshotPath}\" -f \"$(${getDateTime}).png\"";
-            activeFile = "hyprshot -m active -m window -o \"${screenshotPath}\" -f \"$(${getDateTime}).png\"";
-            screenFile = "hyprshot -m output -o \"${screenshotPath}\" -f \"$(${getDateTime}).png\"";
-            areaClipboard = "hyprshot -m region --freeze --clipboard-only";
-            activeClipboard = "hyprshot -m active -m window --clipboard-only";
-            screenClipboard = "hyprshot -m output --clipboard-only";
-          }
-        else
-          {
-            area = "grimblast --freeze --type ppm save area -";
-            active = "grimblast --type ppm save active -";
-            screen = "grimblast --type ppm save screen -";
-            areaFile = "grimblast --freeze --notify save area \"${screenshotPath}/$(${getDateTime}).png\"";
-            activeFile = "grimblast --notify save active \"${screenshotPath}/$(${getDateTime}).png\"";
-            screenFile = "grimblast --notify save screen \"${screenshotPath}/$(${getDateTime}).png\"";
-            areaClipboard = "grimblast --freeze --notify copy area";
-            activeClipboard = "grimblast --notify copy active";
-            screenClipboard = "grimblast --freeze --notify copy screen";
-          };
-      annotationTool =
-        if config.khanelinix.programs.graphical.addons.satty.enable then
-          "satty --filename -"
-        else
-          "swappy -f -";
       # run-as-service starts a transient unit, so an outer pipe reads
       # systemd-run's output while the producer writes to the journal. Run
       # whole pipelines inside one shell in the service instead.
@@ -177,46 +141,6 @@ let
         to = "hyprprop";
       }
       {
-        from = "$screenshot_active_clipboard";
-        to = screenshotTool.activeClipboard;
-      }
-      {
-        from = "$screenshot_area_clipboard";
-        to = screenshotTool.areaClipboard;
-      }
-      {
-        from = "$screenshot_screen_clipboard";
-        to = screenshotTool.screenClipboard;
-      }
-      {
-        from = "$screenshot_active_file";
-        to = screenshotTool.activeFile;
-      }
-      {
-        from = "$screenshot_area_file";
-        to = screenshotTool.areaFile;
-      }
-      {
-        from = "$screenshot_screen_file";
-        to = screenshotTool.screenFile;
-      }
-      {
-        from = "$screenshot_active_annotate";
-        to = serviceShellCommand "${screenshotTool.active} | ${annotationTool}";
-      }
-      {
-        from = "$screenshot_area_annotate";
-        to = serviceShellCommand "${screenshotTool.area} | ${annotationTool}";
-      }
-      {
-        from = "$screenshot_screen_annotate";
-        to = serviceShellCommand "${screenshotTool.screen} | ${annotationTool}";
-      }
-      {
-        from = "$screen-recorder";
-        to = "record_screen";
-      }
-      {
         from = "$voxtype-toggle";
         to = "voxtype record toggle";
       }
@@ -256,12 +180,12 @@ let
       toLua (lib.concatStringsSep " " ([ dispatcher ] ++ lib.optional (args != "") args))
     })";
 
-  mkHyprshotOutputDispatcher = args: ''
+  mkCaptureOutputDispatcher = args: ''
     function()
       local command = ${toLua args}
       local monitor = hl.get_active_monitor()
       if monitor ~= nil and monitor.name ~= nil then
-        command = command:gsub("hyprshot %-m output", "hyprshot -m output -m " .. string.format("%q", monitor.name), 1)
+        command = command .. " " .. string.format("%q", monitor.name)
       end
       hl.exec_cmd(command)
     end
@@ -282,8 +206,8 @@ let
     args:
     if lib.hasSuffix "record_screen screen" args then
       mkRecordScreenDispatcher args
-    else if lib.hasInfix "hyprshot -m output" args then
-      mkHyprshotOutputDispatcher args
+    else if lib.hasInfix "desktop-capture screen " args then
+      mkCaptureOutputDispatcher args
     else
       "hl.dsp.exec_cmd(${toLua args})";
 
@@ -515,9 +439,9 @@ in
             # Screenshot binds - keep Print key shortcuts for compatibility
             screenshotBinds = [
               # Quick screenshot shortcuts (original binds)
-              (mkExecBind "" "Print" "$screenshot_active_clipboard")
-              (mkExecBind "SHIFT" "Print" "$screenshot_area_clipboard")
-              (mkExecBind "SUPER" "Print" "$screenshot_screen_clipboard")
+              (mkExecBind "" "Print" "desktop-capture window copy")
+              (mkExecBind "SHIFT" "Print" "desktop-capture area copy")
+              (mkExecBind "SUPER" "Print" "desktop-capture screen copy")
             ];
 
             # Alt+arrows stay available on keyboards without home-row navigation.
@@ -963,26 +887,7 @@ in
           onDispatch = "reset";
           settings = {
             bind = map mkLuaBind (
-              [
-                # Clipboard screenshots
-                (mkExecBind "" "w" "$screenshot_active_clipboard") # current window
-                (mkExecBind "" "a" "$screenshot_area_clipboard") # area selection
-                (mkExecBind "" "s" "$screenshot_screen_clipboard") # full screen
-
-                # File screenshots
-                (mkExecBind "SHIFT" "w" "$screenshot_active_file")
-                (mkExecBind "SHIFT" "a" "$screenshot_area_file")
-                (mkExecBind "SHIFT" "s" "$screenshot_screen_file")
-
-                # Annotated screenshots
-                (mkExecBind "ALT" "w" "$screenshot_active_annotate")
-                (mkExecBind "ALT" "a" "$screenshot_area_annotate")
-                (mkExecBind "ALT" "s" "$screenshot_screen_annotate")
-
-                # Screen recording
-                (mkExecBind "" "r" "$screen-recorder screen")
-                (mkExecBind "SHIFT" "r" "$screen-recorder area")
-              ]
+              (import ../capture-mode.nix (mods: mkExecBind (lib.toUpper mods)))
               ++ [
                 # Exit submap
                 (mkBind {

@@ -25,13 +25,6 @@ in
         let
           swayCfg = config.wayland.windowManager.sway.config;
 
-          getDateTime = getExe (
-            pkgs.writeShellScriptBin "getDateTime" /* bash */ ''
-              echo $(date +'%Y%m%d_%H%M%S')
-            ''
-          );
-
-          screenshot-path = "${lib.khanelinix.userDir config "pictures" "Pictures"}/screenshots";
           browser = "${getExe config.programs.firefox.package}";
           explorer = "nautilus";
           notification_center = "${getExe' config.services.swaync.package "swaync-client"}";
@@ -39,37 +32,12 @@ in
           screen-locker = "${getExe config.programs.swaylock.package}";
           # TODO: package upstream
           # window-inspector = "swayprop"; # TODO: package upstream
-          screen-recorder = "record_screen";
           jq = getExe pkgs.jq;
           voxtype-toggle = "voxtype record toggle";
           voxtype-cancel = "voxtype record cancel";
           voxtype-stop = "voxtype record stop";
           voxtype-learn = "voxtype learn --from-selection";
           listOrFallback = list: fallback: if list == [ ] then fallback else builtins.elemAt list 0;
-
-          # screenshot commands using grim/slurp for sway
-          activeGeometry = pkgs.writeShellScript "sway-active-geometry" ''
-            swaymsg -t get_tree | ${jq} -er '
-              .. | objects | select(.focused == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"
-            '
-          '';
-          captureActive = ''geometry="$(${activeGeometry})" && grim -g "$geometry"'';
-          sway_area_file = ''file="${screenshot-path}/$(${getDateTime}).png" && grim -g "$(slurp)" "$file" && notify-send "Screenshot" "Area saved to $file"'';
-          sway_active_file = ''file="${screenshot-path}/$(${getDateTime}).png" && ${captureActive} "$file" && notify-send "Screenshot" "Window saved to $file"'';
-          sway_screen_file = ''file="${screenshot-path}/$(${getDateTime}).png" && grim "$file" && notify-send "Screenshot" "Screen saved to $file"'';
-
-          annotationTool =
-            if config.khanelinix.programs.graphical.addons.satty.enable then
-              "satty --filename -"
-            else
-              "swappy -f -";
-          sway_area_annotate = ''grim -g "$(slurp)" -t ppm - | ${annotationTool}'';
-          sway_active_annotate = "${captureActive} -t ppm - | ${annotationTool}";
-          sway_screen_annotate = "grim -t ppm - | ${annotationTool}";
-
-          sway_area_clipboard = ''grim -g "$(slurp)" - | wl-copy && notify-send "Screenshot" "Area copied to clipboard"'';
-          sway_active_clipboard = ''${captureActive} - | wl-copy && notify-send "Screenshot" "Window copied to clipboard"'';
-          sway_screen_clipboard = ''grim - | wl-copy && notify-send "Screenshot" "Screen copied to clipboard"'';
 
           # utility commands
           color_picker = "grim -g \"$(slurp -p)\" -t ppm - | ${getExe' pkgs.imagemagick "convert"} - -format '%[pixel:p{0,0}]' txt:- | tail -n1 | cut -d' ' -f4 | wl-copy && (${getExe' pkgs.imagemagick "convert"} -size 32x32 xc:$(wl-paste) /tmp/color.png && notify-send \"Color Code:\" \"$(wl-paste)\" -h \"string:bgcolor:$(wl-paste)\" --icon /tmp/color.png -u critical -t 4000)";
@@ -160,23 +128,23 @@ in
               "${swayCfg.modifier}+Q" = "kill";
 
               # File screenshots
-              "Print" = "exec ${sway_active_file}";
-              "Shift+Print" = "exec ${sway_area_file}";
-              "${swayCfg.modifier}+Print" = "exec ${sway_screen_file}";
+              "Print" = "exec desktop-capture window save";
+              "Shift+Print" = "exec desktop-capture area save";
+              "${swayCfg.modifier}+Print" = "exec desktop-capture screen save";
 
               # Area / Window screenshots
-              "Alt+Print" = "exec ${sway_active_annotate}";
-              "Alt+Control+Print" = "exec ${sway_area_annotate}";
-              "${swayCfg.modifier}+Alt+Print" = "exec ${sway_screen_annotate}";
+              "Alt+Print" = "exec desktop-capture window annotate";
+              "Alt+Control+Print" = "exec desktop-capture area annotate";
+              "${swayCfg.modifier}+Alt+Print" = "exec desktop-capture screen annotate";
 
               # Clipboard screenshots
-              "Control+Print" = "exec ${sway_active_clipboard}";
-              "Control+Shift+Print" = "exec ${sway_area_clipboard}";
-              "${swayCfg.modifier}+Control+Print" = "exec ${sway_screen_clipboard}";
+              "Control+Print" = "exec desktop-capture window copy";
+              "Control+Shift+Print" = "exec desktop-capture area copy";
+              "${swayCfg.modifier}+Control+Print" = "exec desktop-capture screen copy";
 
               # Screen recording
-              "${swayCfg.modifier}+Control+Alt+Print" = "exec ${screen-recorder} screen";
-              "${swayCfg.modifier}+Control+Alt+Shift+Print" = "exec ${screen-recorder} area";
+              "${swayCfg.modifier}+Control+Alt+Print" = "exec record_screen screen";
+              "${swayCfg.modifier}+Control+Alt+Shift+Print" = "exec record_screen area";
 
               # Floating toggle
               "${swayCfg.modifier}+Alt+v" = "floating toggle";
@@ -316,21 +284,17 @@ in
               "Escape" = "exec ${mkStartCommand voxtype-stop}, mode default";
             };
 
-            screenshot = {
-              "w" = "exec ${sway_active_clipboard}, mode default";
-              "a" = "exec ${sway_area_clipboard}, mode default";
-              "s" = "exec ${sway_screen_clipboard}, mode default";
-              "Shift+w" = "exec ${sway_active_file}, mode default";
-              "Shift+a" = "exec ${sway_area_file}, mode default";
-              "Shift+s" = "exec ${sway_screen_file}, mode default";
-              "Alt+w" = "exec ${sway_active_annotate}, mode default";
-              "Alt+a" = "exec ${sway_area_annotate}, mode default";
-              "Alt+s" = "exec ${sway_screen_annotate}, mode default";
-              "r" = "exec record_screen screen, mode default";
-              "Shift+r" = "exec record_screen area, mode default";
-              "Escape" = "mode default";
-              "Mod4+s" = "mode default";
-            };
+            screenshot =
+              builtins.listToAttrs (
+                import ../capture-mode.nix (
+                  mods: key: command:
+                  lib.nameValuePair "${lib.optionalString (mods != "") "${mods}+"}${key}" "exec ${command}, mode default"
+                )
+              )
+              // {
+                "Escape" = "mode default";
+                "Mod4+s" = "mode default";
+              };
 
             system = {
               "l" = "exec wayland-session-stop";

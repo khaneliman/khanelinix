@@ -432,22 +432,25 @@ for overrides in (
     result, calls = run(vnc, overrides, check=False)
     assert result.returncode != 0 and [c["name"] for c in calls] == ["tailscale"]
 
-capture = binds["Control+Print"].removeprefix("exec ")
-geometry = capture.split("$(", 1)[1].split(")", 1)[0]
-load_script("sway-active-geometry", geometry)
-for binding, capture_args, recipient in (
-    ("Control+Print", ["-"], "wl-copy"),
-    ("Alt+Print", ["-t", "ppm", "-"], "satty"),
+for binding, action in (
+    ("Print", "save"),
+    ("Control+Print", "copy"),
+    ("Alt+Print", "annotate"),
 ):
-    command = binds[binding].removeprefix("exec ")
-    _, calls = run(command)
-    assert any(
-        c["name"] == "grim" and c["argv"] == ["-g", "1,2 30x40", *capture_args]
-        for c in calls
-    )
-    assert any(c["name"] == recipient and c["stdin"] == "image\n" for c in calls)
-    result, calls = run(command, {"NO_FOCUS": "1"}, check=False)
-    assert result.returncode != 0 and [c["name"] for c in calls] == ["swaymsg"]
+    assert binds[binding] == f"exec desktop-capture window {action}"
+hypr_capture = {
+    b["_args"][0]: b["_args"][1]["expr"] for b in data["hyprland"]["capture"]
+}
+for key, command in (
+    ("w", "desktop-capture window copy"),
+    ("Shift+a", "desktop-capture area save"),
+    ("Alt+s", "desktop-capture screen annotate"),
+    ("o", "record_screen options"),
+    ("x", "record_screen stop"),
+):
+    assert f"bindsym {key} exec {command}, mode default" in data["sway"]["rendered"]
+    key = key.replace("Shift+", "SHIFT + ").replace("Alt+", "ALT + ")
+    assert f"run-as-service {command}" in hypr_capture[key]
 
 watcher = load_script(
     "niri-wallpaper-watch", data["niri"]["wallpaperExec"][0], ("niri", "jq", "swaybg")
@@ -993,7 +996,7 @@ if args.lua_bin:
     callback = data["hyprland"]["wallpaperCallback"]["expr"]
     subprocess.run(
         [str(args.lua_bin), "-"],
-        input=f"local callback = {callback}\n"
+        input=f"local callback = {callback}\nlocal capture = {hypr_capture['s']}\n"
         + """
 local commands = {}
 local active
@@ -1011,6 +1014,11 @@ callback({ id = 2, monitor = "DP-2", special = true })
 assert(#commands == 2)
 assert(commands[1]:match("^hyprctl hyprpaper wallpaper DP%-1,"))
 assert(commands[2]:match("^hyprctl hyprpaper wallpaper DP%-2,"))
+capture()
+assert(commands[3] == 'run-as-service desktop-capture screen copy "DP-1"')
+active = nil
+capture()
+assert(commands[4] == 'run-as-service desktop-capture screen copy')
 """,
         text=True,
         check=True,

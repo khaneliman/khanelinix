@@ -237,6 +237,7 @@ in
     startup = cfg.wayland.windowManager.sway.config.startup;
   };
   hyprland = {
+    capture = cfg.wayland.windowManager.hyprland.submaps.screenshot.settings.bind;
     levels = lib.filter (
       binding: lib.hasPrefix "XF86" (builtins.head binding._args)
     ) cfg.wayland.windowManager.hyprland.settings.bind;
