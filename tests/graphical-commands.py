@@ -80,6 +80,17 @@ with open(os.environ["CALL_LOG"], "a") as out:
     out.write(json.dumps(call) + "\\n")
 if name == "pkill":
     sys.exit(int(os.environ.get("PKILL_RESULT", "1")))
+elif name == "niri" and "SHOT_CHANNEL" in os.environ:
+    channel = Path(os.environ["SHOT_CHANNEL"])
+    if sys.argv[-1] == "focused-window":
+        print(json.dumps({"id":42, "layout":{"tile_pos_in_workspace_view":None}}))
+    elif sys.argv[-1] == "event-stream":
+        print('{"WorkspacesChanged":{}}', flush=True)
+        print(channel.read_text(), flush=True)
+    elif "--path" in sys.argv:
+        image = Path(sys.argv[sys.argv.index("--path") + 1])
+        image.write_text("window")
+        channel.write_text(json.dumps({"ScreenshotCaptured":{"path":str(image)}}))
 elif name == "niri" and "DISPLAY_LAYOUT" in os.environ:
     # Unplug the secondary output as soon as the preview disables it.
     disconnected = '"off"' in Path(os.environ["CALL_LOG"]).read_text()
@@ -753,7 +764,30 @@ for action, failure in ((area, "CAPTURE_ERROR"), (window, "NO_FOCUS")):
     assert result.returncode and not any(
         c["name"] in ("wl-copy", "notify-send") for c in calls
     )
-assert not list(scratch.glob("desktop-capture.*.png"))
+# Tiled Niri windows have no screen-space position. Its screenshot event
+# arrives after the file is written and Niri itself owns the clipboard.
+with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+    channel = Path(tmp) / "shot"
+    os.mkfifo(channel)
+    niri_env = {
+        "XDG_CURRENT_DESKTOP": "niri",
+        "SHOT_CHANNEL": str(channel),
+        "CAPTURE_DIR": tmp,
+    }
+    for mode in ("copy", "save", "annotate"):
+        _, calls = run(["desktop-capture", "window", mode], niri_env)
+        command = next(c["argv"] for c in calls if "screenshot-window" in c["argv"])
+        assert command[:5] == ["msg", "action", "screenshot-window", "--id", "42"]
+        assert not any(c["name"] in ("grim", "wl-copy") for c in calls)
+        if mode == "copy":
+            assert command[5:] == ["--write-to-disk", "false"]
+        elif mode == "save":
+            (png,) = Path(tmp).glob("*.png")
+            assert png.read_text() == "window"
+        else:
+            assert calls[-1]["name"] == "satty" and calls[-1]["stdin"] == "window"
+
+assert not list(scratch.glob("desktop-capture.*"))
 
 
 # Run the recorder body with a private state directory and stubbed recording/save tools.
