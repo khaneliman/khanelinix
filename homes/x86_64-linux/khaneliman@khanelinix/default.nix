@@ -89,7 +89,6 @@ in
               primaryGoogle
               personal
               outlook
-              work
             ];
             extraCalendarAccounts = {
               "Birthdays" = {
@@ -117,16 +116,6 @@ in
               ${personal} = {
                 address = personal;
                 flavor = "gmail.com";
-              };
-              ${work} = {
-                address = work;
-                flavor = "davmail";
-                # DavMail encrypts the shared OAuth token with this local bridge
-                # password. Thunderbird's saved localhost credentials must match it.
-                passwordCommand = [
-                  (lib.getExe' pkgs.coreutils "cat")
-                  config.sops.secrets."davmail/work-password".path
-                ];
               };
             };
           };
@@ -243,7 +232,6 @@ in
           enable = true;
           collections = googleCalendarCollections;
         };
-        davmail.enable = true;
       };
     };
 
@@ -332,9 +320,6 @@ in
   };
 
   sops.secrets = lib.mkIf config.khanelinix.services.sops.enable {
-    "davmail/work-password" = {
-      sopsFile = lib.getFile "secrets/khaneliman/default.yaml";
-    };
     nix = {
       sopsFile = lib.getFile "secrets/khaneliman/default.yaml";
       path = "${config.home.homeDirectory}/.config/nix/nix.conf";
