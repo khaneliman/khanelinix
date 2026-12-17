@@ -286,6 +286,12 @@ in
           "mailnews.default_sort_type" = 18;
           "mailnews.default_sort_order" = 2;
           "mail.tabs.drawInTitlebar" = false;
+        }
+        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          # Keep WebRender in the parent process on Linux: Thunderbird's GPU
+          # process never refreshes Fontconfig after NixOS/HM switches, causing
+          # ValidateFontDescriptor to fall back to the default sans-serif face.
+          "layers.gpu-process.enabled" = false;
         };
 
         userChrome = optionalString themeCfg.enable /* css */ ''
