@@ -21,6 +21,10 @@ let
       id = "UWJA3MV-LLDQTCO-4BYWECD-HDPCSSK-D5E44MZ-KJS63H2-FASLR35-FIZB5AN";
       host = fleet.khanelinix.tailscaleIp;
     };
+    khanelimac = {
+      id = "7DXTP7P-YIBZCL5-R4CNQJD-CPJSESE-PW4FU7F-UUU3DHY-ADSW5XI-M7JFBQH";
+      host = fleet.khanelimac.tailscaleIp;
+    };
   };
   peers = removeAttrs devices [ hostname ];
 in
