@@ -232,7 +232,11 @@ in
         "Mod+Q".close-window = { };
         "Ctrl+Shift+Q".close-window = { };
 
-        # Focus bindings (matching Hyprland ALT pattern, adapted for Niri's scrolling)
+        # Keep the same home-row focus keys as Sway and Hyprland.
+        "Mod+Alt+H".focus-column-left = { };
+        "Mod+Alt+J".focus-window-down = { };
+        "Mod+Alt+K".focus-window-up = { };
+        "Mod+Alt+L".focus-column-right = { };
         "Alt+Left".focus-column-left = { };
         "Alt+Right".focus-column-right = { };
         "Alt+H".focus-column-left = { };
