@@ -168,11 +168,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = lib.optional workspacePalette (
-      pkgs.writeShellScriptBin "window-actions" ''
+    home.packages = lib.optionals workspacePalette [
+      (pkgs.writeShellScriptBin "window-actions" ''
         exec ${lib.getExe pkgs.python3} -I ${./window-actions.py} "$@"
-      ''
-    );
+      '')
+      (import ./shortcuts.nix { inherit config lib pkgs; })
+    ];
 
     xdg.dataFile = lib.mkIf workspacePalette (
       builtins.listToAttrs (
