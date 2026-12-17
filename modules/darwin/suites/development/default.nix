@@ -75,11 +75,9 @@ in
     homebrew = {
       brews = [ "cameroncooke/axe/axe" ];
 
-      casks =
-        lib.optionals (cfg.containerBackend == "docker-desktop") [
-          "docker-desktop"
-        ]
-        ++ lib.optional cfg.aiEnable "ollamac";
+      casks = lib.optionals (cfg.containerBackend == "docker-desktop") [
+        "docker-desktop"
+      ];
 
       masApps = lib.mkIf config.khanelinix.tools.homebrew.masEnable {
         "Patterns" = 429449079;
