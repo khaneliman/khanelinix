@@ -194,7 +194,13 @@ Or consume `nixosModules.default`, `darwinModules.default`,
 
 ### macOS
 
-<img width="1512" alt="image" src="https://github.com/khaneliman/khanelinix/assets/1778670/abbd501e-60c4-46c3-927d-12890dadd811">
+<!-- screenshots:macos:start -->
+
+![macOS desktop with SketchyBar, Neovim, Yazi, and Fastfetch](assets/screenshots/macos-desktop.webp)
+
+![macOS desktop with SketchyBar control center popup open](assets/screenshots/macos-bar.webp)
+
+<!-- screenshots:macos:end -->
 
 ### NixOS
 
