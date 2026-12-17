@@ -7,6 +7,39 @@
 let
   cfg = config.khanelinix.services.skill-reports;
   tools = lib.getFile "modules/common/ai-tools";
+  # Only project managed key names and model labels, never credentials or hook bodies.
+  manifest = pkgs.writeText "provider-settings.json" (
+    builtins.toJSON (
+      lib.mapAttrs
+        (
+          name: program:
+          {
+            keys = lib.attrNames program.settings;
+            models =
+              lib.optional (program.settings ? model) program.settings.model
+              ++ lib.optionals (name == "agy") (
+                lib.concatMap (
+                  alias:
+                  let
+                    match = builtins.match "agy --model \"([^\"]+)\"" alias;
+                  in
+                  lib.optionals (match != null) match
+                ) (lib.attrValues config.home.shellAliases)
+              );
+          }
+          // lib.optionalAttrs (program.settings ? features) {
+            features = lib.attrNames program.settings.features;
+          }
+        )
+        (
+          lib.filterAttrs (_: program: program.enable) {
+            codex = config.programs.codex;
+            claude = config.programs.claude-code;
+            agy = config.programs.antigravity-cli;
+          }
+        )
+    )
+  );
   report = pkgs.writeShellApplication {
     name = "skill-report";
     runtimeInputs = [
@@ -19,17 +52,21 @@ let
       mkdir -p "$root"
       export TMPDIR=${lib.escapeShellArg config.xdg.cacheHome}
       stamp=$(date -u +%Y%m%dT%H%M%SZ)
+      export PATH=${lib.escapeShellArg config.home.profileDirectory}/bin:"$PATH"
       case "$1" in
-        health)
-          test -f "$HOME/.agentsview/sessions.db" || exit 0
-          file=$(mktemp "$root/.health.XXXXXXXX")
+        health|drift)
+          file=$(mktemp "$root/.$1.XXXXXXXX")
           trap 'rm -f "$file"' EXIT
-          python3 -B ${tools}/skills/ai-session-audit/scripts/history_audit.py health \
-            --skills-root ${tools}/skills > "$file"
-          mv "$file" "$root/health-$stamp.json"
+          if [[ "$1" == health ]]; then
+            test -f "$HOME/.agentsview/sessions.db" || exit 0
+            python3 -B ${tools}/skills/ai-session-audit/scripts/history_audit.py health \
+              --skills-root ${tools}/skills > "$file"
+          else
+            python3 -B ${tools}/eval/drift.py ${manifest} "$root" > "$file"
+          fi
+          mv "$file" "$root/$1-$stamp.json"
           ;;
         routing)
-          export PATH=${lib.escapeShellArg config.home.profileDirectory}/bin:"$PATH"
           failed=0
           for provider in codex claude agy; do
             command -v "$provider" >/dev/null || continue
@@ -44,11 +81,12 @@ let
   schedules = {
     health = "weekly";
     routing = "monthly";
+    drift = "monthly";
   };
 in
 {
   options.khanelinix.services.skill-reports.enable =
-    lib.mkEnableOption "private skill usage and live CLI routing reports";
+    lib.mkEnableOption "private skill usage, configuration drift and live CLI routing reports";
 
   config = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
     systemd.user = {

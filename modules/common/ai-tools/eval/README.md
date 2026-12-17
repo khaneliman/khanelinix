@@ -1,6 +1,6 @@
 # Local skill reports
 
-The workstation's Home Manager configuration runs two user timers. After
+The workstation's Home Manager configuration runs three user timers. After
 activation, check `systemctl --user list-timers 'skill-*'`. Results are private
 under `$XDG_STATE_HOME/skill-reports`. Do not publish the session archive.
 
@@ -8,6 +8,14 @@ under `$XDG_STATE_HOME/skill-reports`. Do not publish the session archive.
   See
   [metric limits](../skills/ai-session-audit/references/schema.md#skill-health).
   Review repeated corrections and unmatched loads before changing a trigger.
+- **Monthly drift** compares managed top-level keys with local files and public
+  schemas, and checks model names against CLI catalogs or Claude's recent cache.
+  It counts Claude skill budget warnings in available debug logs, not actual
+  omissions. No prompts are sent. Inspect `drift-*.json` after upgrades: null
+  means missing evidence, including the first Codex stability baseline. Missing
+  keys may indicate CLI rewrites. Schema gaps and matching defaults need review,
+  not automatic deletion. To repeat, run
+  `systemctl --user start skill-drift.service`.
 - **Monthly routing** sends only the frozen synthetic requests to the installed
   CLIs using their normal authentication and startup context. This uses provider
   quota: three fresh batches each for Claude Code and Antigravity and six for
@@ -51,3 +59,19 @@ equal-character neutral passage. Each message must pass the existing commit
 guard and preserve task-specific terms. Check meaning manually; this measures
 one procedure, not overall writing quality. For a promotion use
 [the full evaluation protocol](../skills/ai-tools-architect/refs/workflow-evaluation.md).
+
+## Provider experiments
+
+Before enabling Codex V2, verify named roles, model and effort, exact task
+delivery, cancellation, completion and sandbox isolation. Test a read-only
+worker under a writable parent in a disposable directory. With Codex 0.177.3 and
+an explicit workspace-write app-server session, both V1 and V2 explorers could
+create a directory despite the read-only role. Use a read-only parent when
+writes must be prohibited. Separately verify gateway task delivery before
+removing the V1 compatibility setting.
+
+Run `python3 -B orchestrator.py` here for 12 paid Antigravity sessions with
+temporary homes. Each planner and executor pair and the default get the same
+three scheduling problems. Compare correctness before median time and tokens.
+The CLI confirms the orchestrator, not which models served each role. Do not
+promote a pair on timing alone.
