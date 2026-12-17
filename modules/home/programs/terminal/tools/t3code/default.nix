@@ -184,20 +184,6 @@ in
         '';
       };
 
-      # Upstream renumbers inline sqlite migrations between revisions while the
-      # server only tracks applied migrations by id, so an existing database
-      # skips renumbered migrations and crashes on missing columns. Reconcile
-      # recorded history by name for manual recovery of legacy state.sqlite.
-      reconcileCommand = pkgs.writeShellApplication {
-        name = "t3code-reconcile-migrations";
-        runtimeInputs = [ pkgs.nodejs ];
-        text = ''
-          exec node ${./reconcile-migrations.mjs} \
-            ${t3codePackage}/libexec/t3code/apps/server/dist/bin.mjs \
-            "$HOME/.t3/userdata/state.sqlite"
-        '';
-      };
-
       # Mint a tailnet pairing link on this host or, given an SSH host, on that
       # host's backend. Usage: t3-pair [ssh-host] [t3 pair flags...]
       pairCommand = pkgs.writeShellApplication {
@@ -281,14 +267,12 @@ in
     in
     lib.mkIf cfg.enable {
       home = {
-        packages = [
-          reconcileCommand
-        ]
-        ++ lib.optionals tailscaleEnabled [
-          pairCommand
-          linkCommand
-        ]
-        ++ lib.optional pkgs.stdenv.hostPlatform.isLinux storageGcCommand;
+        packages =
+          lib.optionals tailscaleEnabled [
+            pairCommand
+            linkCommand
+          ]
+          ++ lib.optional pkgs.stdenv.hostPlatform.isLinux storageGcCommand;
 
         # A paired client must not start a second writer for the service's state.
         activation.t3codeDesktopSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] (
