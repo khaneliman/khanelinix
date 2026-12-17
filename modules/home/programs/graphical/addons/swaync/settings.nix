@@ -6,23 +6,18 @@
 }:
 let
   inherit (lib) getExe getExe';
-  layout = config.khanelinix.system.display.layout;
-
-  network = import (lib.getFile "modules/home/programs/graphical/network-action.nix") {
-    inherit lib osConfig pkgs;
+  desktop = import ../../desktop-actions.nix {
+    inherit
+      config
+      lib
+      osConfig
+      pkgs
+      ;
   };
 
   launch = label: command: {
     inherit label;
     command = "${getExe' config.services.swaync.package "swaync-client"} -cp -sw && exec ${command}";
-  };
-
-  profiles = osConfig.services.power-profiles-daemon or { };
-  profile = label: mode: {
-    inherit label;
-    command = "${
-      getExe' (profiles.package or pkgs.power-profiles-daemon) "powerprofilesctl"
-    } set ${mode}";
   };
 
   record = getExe pkgs.khanelinix.record-screen;
@@ -128,42 +123,29 @@ in
     };
     buttons-grid = {
       buttons-per-row = 2;
-      actions = [
-        (launch "   ${network.label}   ↗" network.command)
-        (launch "   Bluetooth   ↗" (getExe' pkgs.blueman "blueman-manager"))
-      ]
-      ++ lib.optionals config.khanelinix.suites.wlroots.enable [
-        (launch "   Audio devices   ↗" "desktop-audio")
-        (
-          if layout != null && builtins.length layout.outputs > 1 then
-            launch "   Display profiles   ↗" "display-profiles"
-          else
-            launch "   Audio mixer   ↗" "pwvucontrol"
-        )
-        {
-          label = "   Mute mic";
-          type = "toggle";
-          command = "desktop-level mic";
-          update-command = "desktop-level mic-status";
-        }
-        (
-          (launch "   Meeting mode" "meeting-mode")
-          // {
+      actions =
+        map (item: launch "${item.icon}   ${item.label}   ↗" item.command) desktop.settings
+        ++ lib.optionals config.khanelinix.suites.wlroots.enable [
+          {
+            label = "   Mute mic";
             type = "toggle";
-            update-command = "meeting-mode status";
+            command = "desktop-level mic";
+            update-command = "desktop-level mic-status";
           }
-        )
-      ];
+          (
+            (launch "   Meeting mode" "meeting-mode")
+            // {
+              type = "toggle";
+              update-command = "meeting-mode status";
+            }
+          )
+        ];
     };
     menubar = {
-      "menu#powermode-buttons" = lib.mkIf (profiles.enable or false) {
+      "menu#powermode-buttons" = lib.mkIf (desktop.power != [ ]) {
         label = "   Power mode  ";
         position = "left";
-        actions = [
-          (profile "Performance" "performance")
-          (profile "Balanced" "balanced")
-          (profile "Power saver" "power-saver")
-        ];
+        actions = map (profile: { inherit (profile) label command; }) desktop.power;
       };
       "menu#screenshot-buttons" = {
         label = "   Capture  ";
