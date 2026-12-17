@@ -1,5 +1,7 @@
 {
 	"aliases": {
+		"reflect": "ai-session-audit",
+		"unslop": "technical-writing",
 		"writing-nix": "nix-toolkit"
 	},
 	"installed_skill_roots": [

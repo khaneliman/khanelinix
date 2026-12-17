@@ -34,7 +34,6 @@ CODEX_CALLER_ONLY_SKILLS = {
     "arena",
     "playwright-interactive",
     "recall",
-    "reflect",
 }
 
 

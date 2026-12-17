@@ -36,12 +36,12 @@ skills call each other by name, so install the full set:
 ```sh
 npx skills add khaneliman/khanelinix \
   --agent antigravity claude-code codex \
-  --skill architect arena blast-radius diagnosing-bugs engineering-principles engineering-workflow figure-it-out git-toolkit github-toolkit how interrogate okf-memory planning-with-files program-orchestration recall requirements-interview research show-me-your-work software-engineering tdd unslop verification-harness why \
+  --skill architect arena blast-radius diagnosing-bugs engineering-principles engineering-workflow figure-it-out git-toolkit github-toolkit how interrogate okf-memory planning-with-files program-orchestration recall requirements-interview research show-me-your-work software-engineering tdd technical-writing verification-harness why \
   --global --copy --yes
 ```
 
 Install a matching domain bundle or standalone domain skill for implementation.
-`reflect` is an optional local extension and is not marketplace-published.
+The host-only `ai-session-audit` also supports reflection on a single session.
 
 The domain bundles group standalone skills by work area:
 
@@ -70,8 +70,12 @@ npx skills add khaneliman/khanelinix \
 
 # writing: technical prose quality and AI-pattern removal
 npx skills add khaneliman/khanelinix \
-  --skill technical-writing unslop --global --copy --yes
+  --skill technical-writing --global --copy --yes
 ```
+
+For prose cleanup, request the unslop pass in `technical-writing`. It replaces
+the standalone `unslop` plugin. Remove the old plugin from selective installs
+after updating `technical-writing`.
 
 ## Use upstream frontend design
 
@@ -199,7 +203,7 @@ lifecycle methods, direct routes, and support utilities.
 | `research`               | External primary-source evidence gathering       |
 | `tdd`                    | Narrow red-green-refactor implementation method  |
 | `verification-harness`   | Reusable verification surface creation and audit |
-| `unslop`                 | User-facing prose cleanup                        |
+| `technical-writing`      | Technical writing and prose cleanup              |
 
 Domain skills can own methods across several lifecycle phases. In the `nix`
 bundle, `nix-toolkit` owns operational diagnosis and expression authoring.
@@ -310,10 +314,6 @@ telemetry. Invoke `/burn <task>` or ask to burn available usage before a reset
 to fill independent work across subscriptions. The normal task workflow keeps
 integration and verification; burn mode prioritizes useful throughput over
 forecast-based quota conservation.
-
-The marketplace also excludes `reflect`. Under existing skill-edit authority, it
-routes accepted edits into the khanelinix canonical tree; otherwise it prepares
-proposals for approval. Portable workflows treat it as an optional final phase.
 
 The marketplace excludes `ai-session-audit`. It reads T3 Code provider event
 logs and labels routes from the private khanelinix model-routing policy.

@@ -1,4 +1,4 @@
 interface:
   display_name: "AI Session Audit"
-  short_description: "Audit agent sessions and mine history for tuning"
-  default_prompt: "Use $ai-session-audit to review recent agent history for recurring corrections, skill-routing gaps, and harness faults."
+  short_description: "Reflect on a session or audit agent history"
+  default_prompt: "Use $ai-session-audit to reflect on this session and identify supported lessons for future work."

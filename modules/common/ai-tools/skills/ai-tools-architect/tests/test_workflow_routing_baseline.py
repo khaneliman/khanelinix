@@ -15,16 +15,6 @@ assert SPEC is not None and SPEC.loader is not None
 workflow_eval = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(workflow_eval)
 
-EXPLICIT_TARGETS = {
-    "ai-tools-architect",
-    "arena",
-    "interrogate",
-    "playwright-interactive",
-    "recall",
-    "reflect",
-    "requirements-interview",
-    "unslop",
-}
 REQUIRED_TAGS = {
     "owner-positive",
     "owner-negative",
@@ -36,25 +26,19 @@ REQUIRED_TAGS = {
     "explicit-negative",
     "provider-parity",
 }
-EXPLICIT_ROUTE_CATEGORIES = {
-    "ai-tools-architect": "owner",
-    "arena": "owner",
-    "interrogate": "overlay",
-    "playwright-interactive": "owner",
-    "recall": "owner",
-    "reflect": "owner",
-    "requirements-interview": "owner",
-    "unslop": "method",
-}
 EXPLICIT_CASE_CATEGORIES = {
     "explicit-ai-tools-architect": ("owner", "ai-tools-architect"),
+    "explicit-ai-session-audit": ("owner", "ai-session-audit"),
     "explicit-arena": ("owner", "arena"),
     "explicit-interrogate": ("overlay", "interrogate"),
     "explicit-playwright-interactive": ("owner", "playwright-interactive"),
     "explicit-recall": ("owner", "recall"),
-    "explicit-reflect": ("owner", "reflect"),
     "explicit-requirements-interview": ("owner", "requirements-interview"),
-    "explicit-unslop": ("method", "unslop"),
+    "explicit-swarm": ("overlay", "swarm"),
+    "explicit-technical-writing": ("owner", "technical-writing"),
+}
+EXPLICIT_ROUTE_CATEGORIES = {
+    route: category for category, route in EXPLICIT_CASE_CATEGORIES.values()
 }
 
 
@@ -161,6 +145,24 @@ class WorkflowRoutingBaselineTests(unittest.TestCase):
             self.assertIn((category, left, right), contrasts)
             self.assertIn((category, right, left), contrasts)
 
+    def test_direct_requests_do_not_invent_a_lifecycle_or_method(self) -> None:
+        _, baseline = self.load_baseline()
+        cases = {
+            case["id"]: case["expected"]["selection"] for case in baseline["cases"]
+        }
+        for case_id, owner, overlays in (
+            ("explicit-swarm", None, ["swarm"]),
+            ("small-diff-blast-radius", "blast-radius", []),
+            ("single-design-path", "software-engineering", []),
+            ("cursor-design-and-build", "architect", []),
+            ("implicit-technical-writing", "technical-writing", []),
+        ):
+            with self.subTest(case_id=case_id):
+                self.assertEqual(
+                    cases[case_id],
+                    {"owner": owner, "methods": [], "overlays": overlays},
+                )
+
     def test_baseline_covers_route_categories_and_explicit_targets(self) -> None:
         _, baseline = self.load_baseline()
         tags = {tag for case in baseline["cases"] for tag in case["tags"]}
@@ -178,8 +180,8 @@ class WorkflowRoutingBaselineTests(unittest.TestCase):
         }
 
         self.assertTrue(REQUIRED_TAGS.issubset(tags))
-        self.assertTrue(EXPLICIT_TARGETS.issubset(explicit_selected))
-        self.assertTrue(EXPLICIT_TARGETS.issubset(explicit_forbidden))
+        self.assertTrue(EXPLICIT_ROUTE_CATEGORIES.keys() <= explicit_selected)
+        self.assertTrue(EXPLICIT_ROUTE_CATEGORIES.keys() <= explicit_forbidden)
 
         cases_by_id = {case["id"]: case for case in baseline["cases"]}
         selection_keys = {"owner": "owner", "method": "methods", "overlay": "overlays"}

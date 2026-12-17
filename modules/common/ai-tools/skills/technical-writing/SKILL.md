@@ -1,6 +1,6 @@
 ---
 name: technical-writing
-description: Write or revise technical documentation, procedures, comments, commits, releases, and incident reports.
+description: Write or revise technical documentation, procedures, comments, commits, releases, and incident reports. Use the unslop pass to remove AI writing patterns, puffery, and boilerplate from prose while preserving the writer's voice.
 ---
 
 # Technical Writing
@@ -15,6 +15,9 @@ conformance only with the official current standard and controlled dictionary.
   intended reader and text type.
 - **Rewrite existing text:** read [rules.md](references/rules.md), inventory
   protected content, rewrite, then score source against candidate.
+- **Unslop:** for requests to remove canned or promotional language from prose,
+  including pull request descriptions and replies, apply the
+  [unslop pass](references/unslop/REFERENCE.md) during review or rewrite.
 - **Comments or commits:** read the matching sections in
   [rules.md](references/rules.md) and obey repository contributor canon first.
 - **Incident reports or postmortems:** preserve chronology, evidence,

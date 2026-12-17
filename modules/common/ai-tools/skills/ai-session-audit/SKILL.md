@@ -1,12 +1,14 @@
 ---
 name: ai-session-audit
-description: "Audit coding-agent sessions and mine cross-harness history for recurring corrections, skill-routing gaps, and harness faults. Use for retrospective AI-tool efficacy checks or history-driven tuning of skills and shared context."
+description: "Reflect on a coding-agent session or audit cross-harness history. Use when asked to reflect on this session, review recurring corrections, tune skill routing, diagnose harness faults, or measure agent usage."
 ---
 
 # AI Session Audit
 
 Extract deterministic facts before semantic judgment. Choose one lane:
 
+- [Session reflection](references/reflection.md) reviews the current
+  conversation for durable lessons without archive queries or metrics.
 - **History retrospective** reads an AgentsView archive, including prompts and
   replies, to find what users keep correcting and whether rule changes stuck.
   Use it for a history review, a tune-up of skills or shared context, or a

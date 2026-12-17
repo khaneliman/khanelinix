@@ -78,7 +78,7 @@ and calls the exact function you're worried about. A fact you can't get to step
 - **Before you merge.** The cheapest test or repro that catches the real bug,
   including the script you wrote.
 
-Write it through `unslop`, cite real code, and strip anything private before it
-goes anywhere public.
+Apply the unslop pass in `technical-writing`. Cite real code and strip private
+details before sharing publicly.
 
 **Reply:** the writeup above.

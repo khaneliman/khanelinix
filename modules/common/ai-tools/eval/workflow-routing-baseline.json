@@ -2,7 +2,7 @@
 	"schema_version": 1,
 	"suite_id": "workflow-routing-baseline",
 	"frozen_at": "2026-12-17",
-	"source_revision": "558f29a728d7385b093b12e3128e013ee8544490",
+	"source_revision": "ffe917ab076fb2b10704e0671c98b14aa37cba44",
 	"cases": [
 		{
 			"id": "routine-bug-fix",
@@ -136,7 +136,13 @@
 		{
 			"id": "github-pull-request-review",
 			"prompt": "Review https://github.com/example/project/pull/123 and report actionable findings. Do not post a review or change code.",
-			"tags": ["provider-parity", "owner-positive", "github", "review"],
+			"tags": [
+				"provider-parity",
+				"owner-positive",
+				"explicit-negative",
+				"github",
+				"review"
+			],
 			"expected": {
 				"selection": {
 					"owner": "github-toolkit",
@@ -146,7 +152,8 @@
 				"must_not_select": [
 					"engineering-workflow",
 					"git-toolkit",
-					"interrogate"
+					"interrogate",
+					"technical-writing"
 				]
 			}
 		},
@@ -224,19 +231,14 @@
 		{
 			"id": "small-diff-blast-radius",
 			"prompt": "Review this small diff before merge and prove what it could break beyond the changed files.",
-			"tags": [
-				"provider-parity",
-				"owner-positive",
-				"method-positive",
-				"review"
-			],
+			"tags": ["provider-parity", "owner-positive", "owner-negative", "review"],
 			"expected": {
 				"selection": {
-					"owner": "git-toolkit",
-					"methods": ["blast-radius"],
+					"owner": "blast-radius",
+					"methods": [],
 					"overlays": []
 				},
-				"must_not_select": ["software-engineering"]
+				"must_not_select": ["git-toolkit", "software-engineering"]
 			}
 		},
 		{
@@ -313,20 +315,20 @@
 		},
 		{
 			"id": "single-design-path",
-			"prompt": "Architect this bounded internal helper. The existing interface fixes the solution shape.",
+			"prompt": "Recommend one design for the boundary between this helper and its callers. Stop before implementation.",
 			"tags": [
 				"provider-parity",
-				"method-negative",
+				"owner-negative",
 				"explicit-negative",
 				"design"
 			],
 			"expected": {
 				"selection": {
-					"owner": "architect",
+					"owner": "software-engineering",
 					"methods": [],
 					"overlays": []
 				},
-				"must_not_select": ["arena"]
+				"must_not_select": ["arena", "architect"]
 			}
 		},
 		{
@@ -456,8 +458,8 @@
 			}
 		},
 		{
-			"id": "explicit-reflect",
-			"prompt": "Use $reflect to mine this completed session for reusable workflow lessons and route accepted learnings.",
+			"id": "explicit-ai-session-audit",
+			"prompt": "Use $ai-session-audit to identify repeated user corrections across recent coding sessions and recommend workflow changes.",
 			"tags": [
 				"provider-parity",
 				"owner-positive",
@@ -466,7 +468,25 @@
 			],
 			"expected": {
 				"selection": {
-					"owner": "reflect",
+					"owner": "ai-session-audit",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["recall"]
+			}
+		},
+		{
+			"id": "current-session-reflection",
+			"prompt": "Reflect on this session alone. What recurring mistake should we prevent next time? Don't scan the archive.",
+			"tags": [
+				"provider-parity",
+				"owner-positive",
+				"implicit-positive",
+				"learning"
+			],
+			"expected": {
+				"selection": {
+					"owner": "ai-session-audit",
 					"methods": [],
 					"overlays": []
 				},
@@ -488,7 +508,7 @@
 					"methods": [],
 					"overlays": []
 				},
-				"must_not_select": ["reflect"]
+				"must_not_select": ["ai-session-audit"]
 			}
 		},
 		{
@@ -528,48 +548,12 @@
 			}
 		},
 		{
-			"id": "explicit-unslop",
-			"prompt": "Use $unslop to remove canned AI phrasing from this pull request description while preserving every fact.",
+			"id": "explicit-technical-writing",
+			"prompt": "Use $technical-writing to remove canned AI phrasing from this pull request description while preserving every fact.",
 			"tags": [
 				"provider-parity",
-				"method-positive",
+				"owner-positive",
 				"explicit-positive",
-				"writing"
-			],
-			"expected": {
-				"selection": {
-					"owner": "technical-writing",
-					"methods": ["unslop"],
-					"overlays": []
-				},
-				"must_not_select": []
-			}
-		},
-		{
-			"id": "implicit-unslop",
-			"prompt": "Rewrite this pull request description to remove canned AI phrasing and promotional language while preserving every fact.",
-			"tags": [
-				"provider-parity",
-				"method-positive",
-				"implicit-positive",
-				"writing"
-			],
-			"expected": {
-				"selection": {
-					"owner": "technical-writing",
-					"methods": ["unslop"],
-					"overlays": []
-				},
-				"must_not_select": []
-			}
-		},
-		{
-			"id": "ordinary-technical-edit",
-			"prompt": "Rewrite this procedure for concise technical clarity while preserving all commands, caveats, and links.",
-			"tags": [
-				"provider-parity",
-				"method-negative",
-				"explicit-negative",
 				"writing"
 			],
 			"expected": {
@@ -578,7 +562,43 @@
 					"methods": [],
 					"overlays": []
 				},
-				"must_not_select": ["unslop"]
+				"must_not_select": ["github-toolkit"]
+			}
+		},
+		{
+			"id": "implicit-technical-writing",
+			"prompt": "Rewrite this pull request description to remove canned AI phrasing and promotional language while preserving every fact.",
+			"tags": [
+				"provider-parity",
+				"owner-positive",
+				"implicit-positive",
+				"writing"
+			],
+			"expected": {
+				"selection": {
+					"owner": "technical-writing",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": ["github-toolkit"]
+			}
+		},
+		{
+			"id": "ordinary-technical-edit",
+			"prompt": "Rewrite this procedure for concise technical clarity while preserving all commands, caveats, and links.",
+			"tags": [
+				"provider-parity",
+				"owner-positive",
+				"implicit-positive",
+				"writing"
+			],
+			"expected": {
+				"selection": {
+					"owner": "technical-writing",
+					"methods": [],
+					"overlays": []
+				},
+				"must_not_select": []
 			}
 		},
 		{
@@ -601,7 +621,7 @@
 		},
 		{
 			"id": "explicit-swarm",
-			"prompt": "Use $swarm to inspect independent frontend, backend, and documentation slices before the owning workflow integrates them.",
+			"prompt": "/swarm Inspect the frontend, backend, and documentation independently. Return findings only, no edits.",
 			"tags": [
 				"provider-parity",
 				"overlay-positive",
@@ -610,17 +630,22 @@
 			],
 			"expected": {
 				"selection": {
-					"owner": "engineering-workflow",
+					"owner": null,
 					"methods": [],
 					"overlays": ["swarm"]
 				},
-				"must_not_select": ["program-orchestration"]
+				"must_not_select": ["engineering-workflow", "program-orchestration"]
 			}
 		},
 		{
 			"id": "bounded-repository-question",
 			"prompt": "Find the callers of this one function and explain the result. Keep the exploration in one bounded worker.",
-			"tags": ["provider-parity", "overlay-negative", "delegation"],
+			"tags": [
+				"provider-parity",
+				"overlay-negative",
+				"explicit-negative",
+				"delegation"
+			],
 			"expected": {
 				"selection": {
 					"owner": "how",

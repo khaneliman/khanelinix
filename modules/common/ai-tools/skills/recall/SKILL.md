@@ -60,7 +60,7 @@ Put deeper detail below or cut it.
 
 Leave an adjacent feature or ticket out unless it blocks this one. When the
 capsule and thread lines outgrow a screen, cut detail before you cut threads.
-Write the brief through the `unslop` skill. Cite chat findings by session ID and
+When available, use the unslop pass in `technical-writing`. Cite chat findings by session ID and
 shared-record findings by their source (PR number, ticket ID, chat permalink,
 error-tracker issue). Sanitize private context before any public output.
 

@@ -9,7 +9,7 @@
 		{
 			"name": "ai-tools-architect",
 			"description": "Design and audit portable AI-tool configuration.",
-			"version": "0.2.0",
+			"version": "0.2.1",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -59,7 +59,7 @@
 		{
 			"name": "blast-radius",
 			"description": "Find what a change could break beyond the diff.",
-			"version": "0.1.6",
+			"version": "0.1.7",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -289,7 +289,7 @@
 		{
 			"name": "recall",
 			"description": "Rebuild recent working context into a current-state brief.",
-			"version": "0.1.7",
+			"version": "0.1.8",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -389,7 +389,7 @@
 		{
 			"name": "technical-writing",
 			"description": "Write and review concise technical prose.",
-			"version": "0.2.0",
+			"version": "0.2.1",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -425,16 +425,6 @@
 			},
 			"category": "developer-tools",
 			"source": "./modules/common/ai-tools/skills/typescript-best-practices"
-		},
-		{
-			"name": "unslop",
-			"description": "Remove AI writing patterns from prose.",
-			"version": "0.1.7",
-			"author": {
-				"name": "khaneliman"
-			},
-			"category": "developer-tools",
-			"source": "./modules/common/ai-tools/skills/unslop"
 		},
 		{
 			"name": "verification-harness",

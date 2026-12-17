@@ -1,11 +1,8 @@
----
-name: unslop
-description: Cut AI tells, puffery, promotional language, boilerplate patterns, and canned phrasing from writing. Use when reviewing or rewriting documentation, pull request descriptions, commit messages, or user-facing prose to remove AI writing patterns.
----
+# Unslop: Remove Canned Language
 
-# Unslop
-
-Remove canned language while preserving the writer's meaning and voice.
+Use this pass when a reader asks to remove AI writing patterns, boilerplate, or
+promotional language. Keep the facts and caveats protected by the
+[writing rules](../rules.md).
 
 ## Process
 
@@ -40,10 +37,10 @@ serves the subject and intended reader. Judge the sentence before replacing it.
 ### Content
 
 1. **Puffery.** "pivotal moment", "testament to", "evolving landscape", "setting
-   the stage for", "indelible mark", "deeply rooted". Cut puffery, state what
+   the stage for", "indelible mark", "deeply rooted". Cut puffery. State what
    happened.
-2. **Name-dropping.** Listing media outlets without context. Pick one, say what
-   was said.
+2. **Name-dropping.** Listing media outlets without context. Explain what each
+   relevant source said.
 3. **Superficial -ing phrases.** "highlighting...", "ensuring...",
    "reflecting...", "showcasing...", "fostering...". Delete or expand with real
    sources.
@@ -51,7 +48,8 @@ serves the subject and intended reader. Judge the sentence before replacing it.
    "groundbreaking", "renowned", "stunning", "must-visit". Use neutral
    descriptions.
 5. **Vague attributions.** "Experts believe", "Industry reports suggest", "Some
-   critics argue". Name the source or delete.
+   critics argue". Name the source if known. Otherwise flag the gap rather than
+   inventing evidence.
 6. **Formulaic challenges.** "Despite challenges... continues to thrive."
    Replace with specific facts.
 
@@ -83,3 +81,5 @@ serves the subject and intended reader. Judge the sentence before replacing it.
     framing: "Describing when the scheduler should fire works best as plain
     English." Same meaning, no crutch punctuation.
 15. **Boldface overuse.** Do not bold every proper noun or acronym.
+
+Adapted from Lauren Tan's Unslop under the [MIT License](LICENSE).

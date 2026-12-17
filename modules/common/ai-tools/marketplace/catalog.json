@@ -18,7 +18,7 @@
 			},
 			"displayName": "AI Tools Architect",
 			"description": "Design and audit portable AI-tool configuration.",
-			"version": "0.2.0",
+			"version": "0.2.1",
 			"category": "Developer Tools"
 		},
 		{
@@ -68,12 +68,12 @@
 		{
 			"name": "blast-radius",
 			"dependencies": {
-				"required": ["unslop", "why"],
+				"required": ["technical-writing", "why"],
 				"optional": ["interrogate"]
 			},
 			"displayName": "Blast Radius",
 			"description": "Find what a change could break beyond the diff.",
-			"version": "0.1.6",
+			"version": "0.1.7",
 			"category": "Developer Tools"
 		},
 		{
@@ -140,7 +140,7 @@
 					"research",
 					"software-engineering",
 					"tdd",
-					"unslop",
+					"technical-writing",
 					"verification-harness",
 					"why"
 				],
@@ -355,11 +355,11 @@
 			"name": "recall",
 			"dependencies": {
 				"required": [],
-				"optional": ["engineering-principles", "unslop", "why"]
+				"optional": ["engineering-principles", "technical-writing", "why"]
 			},
 			"displayName": "Recall",
 			"description": "Rebuild recent working context into a current-state brief.",
-			"version": "0.1.7",
+			"version": "0.1.8",
 			"category": "Developer Tools"
 		},
 		{
@@ -465,11 +465,11 @@
 			"name": "technical-writing",
 			"dependencies": {
 				"required": [],
-				"optional": ["unslop"]
+				"optional": []
 			},
 			"displayName": "Technical Writing",
 			"description": "Write and review concise technical prose.",
-			"version": "0.2.0",
+			"version": "0.2.1",
 			"category": "Developer Tools"
 		},
 		{
@@ -506,17 +506,6 @@
 			"category": "Developer Tools"
 		},
 		{
-			"name": "unslop",
-			"dependencies": {
-				"required": [],
-				"optional": []
-			},
-			"displayName": "Unslop",
-			"description": "Remove AI writing patterns from prose.",
-			"version": "0.1.7",
-			"category": "Developer Tools"
-		},
-		{
 			"name": "verification-harness",
 			"dependencies": {
 				"required": [],
@@ -545,7 +534,6 @@
 		"multi-provider-sdlc": "Requires the private khanelinix agent registry and provider routes.",
 		"playwright": "Requires the khanelinix Nix-backed Playwright wrapper.",
 		"playwright-interactive": "Requires a harness-native interactive runtime and local browser package.",
-		"reflect": "Routes accepted skill edits into the khanelinix canonical tree.",
 		"swarm": "Requires the private khanelinix agent registry and host delegation controls."
 	},
 	"bundles": {
@@ -592,14 +580,14 @@
 				"show-me-your-work",
 				"software-engineering",
 				"tdd",
-				"unslop",
+				"technical-writing",
 				"verification-harness",
 				"why"
 			]
 		},
 		"writing": {
 			"description": "Technical prose quality and AI-pattern removal.",
-			"plugins": ["technical-writing", "unslop"]
+			"plugins": ["technical-writing"]
 		}
 	}
 }
