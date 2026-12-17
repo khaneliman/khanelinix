@@ -286,6 +286,14 @@ in
     on-click = "${getExe config.programs.swaylock.package}";
   };
 
+  "custom/meeting" = {
+    exec = "meeting-mode waybar";
+    interval = 3;
+    tooltip-format = "Meeting mode: displays awake, notifications silenced\nClick to end · Right-click for audio devices";
+    on-click = "meeting-mode off";
+    on-click-right = "desktop-audio";
+  };
+
   "custom/recording" = {
     exec = "${recorder} status";
     interval = 1;

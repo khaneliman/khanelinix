@@ -89,6 +89,7 @@ box {
 
 #custom-notification,
 #custom-github,
+#custom-meeting,
 #custom-recording,
 #custom-privacy,
 #custom-tailscale,
@@ -273,6 +274,7 @@ label:focus {
   color: @theme_success;
 }
 
+#custom-meeting,
 #custom-github {
   color: @theme_accent;
 }

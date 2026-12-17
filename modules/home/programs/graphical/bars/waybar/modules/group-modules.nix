@@ -31,6 +31,9 @@
       ]
       ++ lib.optionals (config.khanelinix.services.sops.enable or false) [ "custom/github" ]
       ++ lib.optionals tailscaleEnabled [ "custom/tailscale" ]
+      ++ lib.optionals (config.services.swaync.enable && config.khanelinix.suites.wlroots.enable) [
+        "custom/meeting"
+      ]
       ++ [
         "custom/recording"
         "custom/privacy"
