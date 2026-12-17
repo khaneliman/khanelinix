@@ -248,6 +248,7 @@ in
     };
     scroll-step = 1;
     on-click = "pwvucontrol";
+    on-click-right = lib.mkIf (config.khanelinix.suites.wlroots.enable or false) "desktop-audio";
     ignored-sinks = [ "Easy Effects Sink" ];
   };
 
