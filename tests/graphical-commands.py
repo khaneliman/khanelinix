@@ -278,6 +278,12 @@ for key, step in (("XF86MonBrightnessUp", "5%+"), ("XF86MonBrightnessDown", "5%-
 assert binds["Mod4+u"] == "output * power on"
 for workspace in range(1, 11):
     digit = workspace % 10
+    target = str(workspace) if workspace < 10 else workspace
+    niri = data["niri"]["workspaces"]
+    for mods in ("Mod", "Ctrl+Alt"):
+        assert niri[f"{mods}+{digit}"]["focus-workspace"] == target
+    for mods in ("Mod+Ctrl", "Mod+Shift", "Ctrl+Alt+Super"):
+        assert niri[f"{mods}+{digit}"]["move-column-to-workspace"] == target
     assert binds[f"Control+Alt+{digit}"] == f"workspace number {workspace}"
     for modifiers in ("Control+Alt+Shift", "Mod4+Shift"):
         assert (

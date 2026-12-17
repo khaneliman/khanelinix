@@ -85,6 +85,13 @@ let
         (root + "/modules/home/services/hyprpaper")
         {
           options.khanelinix = {
+            system.display.layout.outputs = lib.mkOption {
+              type = lib.types.listOf lib.types.attrs;
+              default = [
+                { workspaces = [ 1 ]; }
+                { workspaces = lib.range 2 9; }
+              ];
+            };
             suites = lib.mkOption { type = lib.types.attrs; };
             programs.graphical =
               builtins.listToAttrs (
@@ -205,6 +212,9 @@ in
     argv = lib.mapAttrs (_: v: lib.toList v.spawn) (
       lib.filterAttrs (_: v: v ? spawn) cfg.wayland.windowManager.niri.settings.binds
     );
+    workspaces = lib.filterAttrs (
+      _: v: v ? focus-workspace || v ? move-column-to-workspace
+    ) cfg.wayland.windowManager.niri.settings.binds;
     kdl = cfg.xdg.configFile."niri/config.kdl".source.renderedText;
     swappy =
       (evaluate true true false [ ]).wayland.windowManager.niri.settings.binds."Ctrl+Alt+Print".spawn;
