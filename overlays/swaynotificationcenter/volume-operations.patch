@@ -1,0 +1,87 @@
+--- a/src/controlCenter/widgets/volume/pulseDaemon.vala
++++ b/src/controlCenter/widgets/volume/pulseDaemon.vala
+@@ -246,10 +246,5 @@
+             sink_input.balance = sink_input.cvolume
+                  .get_balance (sink_input.channel_map);
+-            sink_input.volume_operations.foreach ((op) => {
+-                if (op.get_state () != Operation.State.RUNNING) {
+-                    sink_input.volume_operations.remove (op);
+-                }
+-                return Source.CONTINUE;
+-            });
++            prune_volume_operations (sink_input.volume_operations);
+             if (sink_input.volume_operations.is_empty) {
+                 sink_input.volume = volume_to_double (
+@@ -399,10 +394,5 @@
+                         device.balance = device.cvolume
+                              .get_balance (device.channel_map);
+-                        device.volume_operations.foreach ((op) => {
+-                            if (op.get_state () != Operation.State.RUNNING) {
+-                                device.volume_operations.remove (op);
+-                            }
+-                            return Source.CONTINUE;
+-                        });
++                        prune_volume_operations (device.volume_operations);
+                         if (device.volume_operations.is_empty) {
+                             device.volume = volume_to_double (
+@@ -453,10 +443,5 @@
+             device.balance = device.cvolume
+                  .get_balance (device.channel_map);
+-            device.volume_operations.foreach ((op) => {
+-                if (op.get_state () != Operation.State.RUNNING) {
+-                    device.volume_operations.remove (op);
+-                }
+-                return Source.CONTINUE;
+-            });
++            prune_volume_operations (device.volume_operations);
+             if (device.volume_operations.is_empty) {
+                 device.volume = volume_to_double (
+@@ -480,12 +465,5 @@
+          */
+         public void set_sink_input_volume (PulseSinkInput sink_input, double volume) {
+-            sink_input.volume_operations.foreach ((operation) => {
+-                if (operation.get_state () == Operation.State.RUNNING) {
+-                    operation.cancel ();
+-                }
+-
+-                sink_input.volume_operations.remove (operation);
+-                return GLib.Source.CONTINUE;
+-            });
++            prune_volume_operations (sink_input.volume_operations, true);
+ 
+             var cvol = sink_input.cvolume;
+@@ -500,12 +478,5 @@
+ 
+         public void set_device_volume (PulseDevice device, double volume) {
+-            device.volume_operations.foreach ((operation) => {
+-                if (operation.get_state () == Operation.State.RUNNING) {
+-                    operation.cancel ();
+-                }
+-
+-                device.volume_operations.remove (operation);
+-                return GLib.Source.CONTINUE;
+-            });
++            prune_volume_operations (device.volume_operations, true);
+ 
+             var cvol = device.cvolume;
+@@ -519,4 +490,20 @@
+             if (operation != null) {
+                 device.volume_operations.add (operation);
++            }
++        }
++
++        private static void prune_volume_operations (LinkedList<Operation> operations,
++                                                     bool cancel_pending = false) {
++            // Removing directly from the list invalidates Gee's foreach cursor.
++            var iter = operations.iterator ();
++            while (iter.next ()) {
++                var op = iter.get ();
++                if (op.get_state () == Operation.State.RUNNING) {
++                    if (!cancel_pending) {
++                        continue;
++                    }
++                    op.cancel ();
++                }
++                iter.remove ();
+             }
+         }
