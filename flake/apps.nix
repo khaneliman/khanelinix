@@ -451,6 +451,28 @@ _: {
             );
           };
 
+        update-screenshots = {
+          type = "app";
+          meta.description = "Capture clean desktop screenshots and update README.md";
+          program = lib.getExe (
+            pkgs.writeShellApplication {
+              name = "update-screenshots";
+              runtimeInputs = [
+                pkgs.git
+                pkgs.libwebp
+                pkgs.oxipng
+                pkgs.python3
+              ]
+              ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+                pkgs.grim
+              ];
+              text = ''
+                exec ${lib.getExe pkgs.python3} ${./apps/scripts/update_screenshots.py} "$@"
+              '';
+            }
+          );
+        };
+
         update-vicinae-extensions = {
           type = "app";
           meta.description = "Update pinned Vicinae Raycast extensions";
