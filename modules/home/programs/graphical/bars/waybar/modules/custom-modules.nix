@@ -7,6 +7,7 @@
 }:
 let
   inherit (lib) getExe getExe' hasAttrByPath;
+  recorder = getExe pkgs.khanelinix.record-screen;
   codexbar = pkgs.khanelinix.codexbar-cli;
   codexbarWaybar = pkgs.khanelinix.codexbar-waybar;
   hasGithubAccessToken = hasAttrByPath [ "sops" "secrets" "github/access-token" ] config;
@@ -283,6 +284,13 @@ in
     format = "󰍁";
     tooltip = false;
     on-click = "${getExe config.programs.swaylock.package}";
+  };
+
+  "custom/recording" = {
+    exec = "${recorder} status";
+    interval = 1;
+    return-type = "json";
+    on-click = "${recorder} stop";
   };
 
   "custom/notification" = {

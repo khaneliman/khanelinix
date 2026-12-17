@@ -89,6 +89,7 @@ box {
 
 #custom-notification,
 #custom-github,
+#custom-recording,
 #custom-privacy,
 #custom-tailscale,
 #custom-codexbar,
@@ -337,6 +338,7 @@ label:focus {
 }
 
 #custom-privacy,
+#custom-recording,
 #cpu {
   color: @theme_danger;
 }
