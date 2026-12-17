@@ -211,6 +211,7 @@ in
     };
 
     services = {
+      skill-reports = enabled;
       hyprpaper.wallpapers = wallpaperPaths wallpaperCfg.list;
 
       rnnoise = {
