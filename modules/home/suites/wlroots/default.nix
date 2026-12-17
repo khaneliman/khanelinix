@@ -70,6 +70,7 @@ in
     (mkIf (cfg.enable && isLinux) {
       home.packages = with pkgs; [
         waylandSessionStop
+        (import ./levels.nix { inherit pkgs; })
         wdisplays
         wl-clipboard
         wlr-randr
@@ -102,10 +103,30 @@ in
         };
       };
 
-      services.network-manager-applet.enable = mkDefault (
-        osConfig.networking.networkmanager.enable or true
-      );
       services = {
+        swayosd = {
+          enable = true;
+          topMargin = 0.85;
+          stylePath =
+            let
+              colors = config.khanelinix.theme.active;
+            in
+            pkgs.writeText "swayosd.css" /* css */ ''
+              window#osd {
+                background: ${colors.background};
+                border: 1px solid ${colors.border};
+                border-radius: 18px;
+              }
+              #container { margin: 18px 24px; }
+              window#osd image, window#osd label { color: ${colors.foreground}; }
+              label { font: 600 15px "Inter", sans-serif; }
+              trough, progress { min-height: 7px; border: none; border-radius: 8px; }
+              trough { background: ${colors.surfaceRaised}; }
+              progress { min-width: 2px; background: ${colors.accent}; }
+            '';
+        };
+
+        network-manager-applet.enable = mkDefault (osConfig.networking.networkmanager.enable or true);
         blueman-applet.enable = mkDefault (
           !(osConfig.services.blueman.enable or false) || !(osConfig.services.blueman.withApplet or true)
         );
