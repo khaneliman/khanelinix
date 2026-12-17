@@ -88,23 +88,46 @@ writeShellApplication {
     	notify-send -a "$APP_NAME" "$title" "$message" -t 5000
     }
 
+    unused_path() {
+        local stem="$1" ext="$2" index=0
+        while [[ -e $stem$ext || -L $stem$ext ]]; do
+            stem="$1-$((++index))"
+        done
+        printf '%s%s\n' "$stem" "$ext"
+    }
+
+    publish_recording() (
+        local source="$1" choice="$2" ext="$3" stage target
+        # Stage beside the destination: a cross-device move can unlink a
+        # competing file before copying from the runtime directory.
+        stage=$(mktemp -d -- "$(dirname -- "$choice")/.recording.XXXXXXXX") || return 1
+        trap 'rm -rf -- "$stage"' EXIT
+        cp -- "$source" "$stage/clip" || return 1
+
+        # If another writer wins the name, --update=none leaves the clip staged.
+        while [[ -f $stage/clip ]]; do
+            target=$(unused_path "''${choice%"$ext"}" "$ext")
+            mv -T --no-copy --update=none -- "$stage/clip" "$target" || return 1
+        done
+        printf '%s\n' "$target"
+    )
+
     save_file() {
     	local source="$1"
     	local default_ext="$2"
     	local mime_type="$3"
 
-        local save_path default_path="$FILENAME$default_ext"
-        save_path=$(zenity --file-selection --save --title="Save recording" \
-            --file-filter="*$default_ext" --filename="$default_path")
+        local default_path choice save_path
+        default_path=$(unused_path "$OUT_DIR/$(date +%Y-%m-%d_%H-%M-%S)" "$default_ext")
+        if ! choice=$(zenity --file-selection --save --title="Save recording" \
+            --file-filter="*$default_ext" --filename="$default_path") || [[ -z $choice ]]; then
+            choice=$default_path
+        fi
 
-        # Keep the recording under its suggested name if the chooser is dismissed.
-        [[ -n $save_path ]] || save_path=$default_path
-        [[ $save_path == *"$default_ext" ]] || save_path+="$default_ext"
-
-    	if ! mv "$source" "$save_path"; then
-    		notify "Error" "Failed to save file to $save_path"
-    		return 1
-    	fi
+        if ! save_path=$(publish_recording "$source" "$choice" "$default_ext"); then
+            notify "Error" "Failed to save file to $choice"
+            return 1
+        fi
 
         # The clipboard process outlives the recorder. Don't pass it the lock.
         if ! wl-copy -t "$mime_type" <"$save_path" 9>&-; then
@@ -290,7 +313,6 @@ writeShellApplication {
 
         install -d -m 700 "$state_dir"
         readonly OUT_DIR="$HOME/Videos/Recordings"
-        FILENAME="$OUT_DIR/$(date +"%Y-%m-%d_%H-%M-%S")"
         mkdir -p "$OUT_DIR"
 
         # Serialize start, stop and save, but not the recording itself.
