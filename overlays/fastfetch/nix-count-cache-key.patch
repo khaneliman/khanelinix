@@ -1,0 +1,34 @@
+--- a/src/detection/packages/packages_nix.c
++++ b/src/detection/packages/packages_nix.c
+@@ -3,6 +3,9 @@
+ #include "common/processing.h"
+ #include "common/strutil.h"
+ 
++#include <limits.h>
++#include <stdlib.h>
++
+ static bool isValidNixPkg(FFstrbuf* pkg) {
+     if (!ffPathExists(pkg->chars, FF_PATHTYPE_DIRECTORY)) {
+         return false;
+@@ -96,12 +99,19 @@
+     ffStrbufAppendS(&cacheDir, "fastfetch/packages/nix");
+     ffStrbufAppendS(&cacheDir, path);
+ 
+-    // Check the hash first to determine if we need to recompute the count
++    // Check the cache key first to determine if we need to recompute the count.
++    // A profile resolves to an immutable store path, so that path identifies
++    // the closure without spawning nix-store on every run.
+     FF_STRBUF_AUTO_DESTROY hash = ffStrbufCreateA(64);
+     FF_STRBUF_AUTO_DESTROY cacheHash = ffStrbufCreateA(64);
+     uint32_t count = 0;
+ 
+-    ffProcessAppendStdOut(&hash, (char* const[]) { "nix-store", "--query", "--hash", path, nullptr });
++    char resolved[PATH_MAX];
++    if (realpath(path, resolved) != nullptr) {
++        ffStrbufSetS(&hash, resolved);
++    } else {
++        ffProcessAppendStdOut(&hash, (char* const[]) { "nix-store", "--query", "--hash", path, nullptr });
++    }
+ 
+     if (checkNixCache(&cacheDir, &cacheHash, &count) && ffStrbufEqual(&hash, &cacheHash)) {
+         return count;
