@@ -63,12 +63,15 @@ one procedure, not overall writing quality. For a promotion use
 ## Provider experiments
 
 When upgrading Codex, verify V2 named roles, model and effort, exact task
-delivery, cancellation, completion and sandbox isolation. Test a read-only
-worker under a writable parent in a disposable directory. With Codex 0.177.3 and
-an explicit workspace-write app-server session, both V1 and V2 explorers could
-create a directory despite the read-only role. Use a read-only parent when
-writes must be prohibited. Native and direct sessions use V2. Verify exact task
-delivery before switching the gateway and local model aliases from V1.
+delivery, cancellation, completion and sandbox isolation. Upstream 0.177.3
+ignores role sandbox settings. Before dropping the local read-only patch, run
+`python3 tests/codex-sandbox.py /path/to/codex` from the repository root on
+Linux against the replacement binary. The offline test checks actual writes
+under V1 and V2, saved command approvals and V1 resume. It covers the Codex
+shell sandbox, not permissions of external tools or connectors.
+
+Native and direct sessions use V2. Verify exact task delivery before switching
+the gateway and local model aliases from V1.
 
 Run `python3 -B orchestrator.py` here for 12 paid Antigravity sessions with
 temporary homes. Each planner and executor pair and the default get the same

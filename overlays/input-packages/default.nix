@@ -50,6 +50,7 @@ in
         patches = (old.patches or [ ]) ++ [
           ./codex-force-multi-agent-v1.patch
           ./codex-user-agent-provider.patch
+          ./codex-read-only-roles.patch
         ];
       });
 

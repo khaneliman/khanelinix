@@ -1,0 +1,226 @@
+--- a/core/src/agent/control/spawn.rs
++++ b/core/src/agent/control/spawn.rs
+@@ -1204,7 +1204,7 @@
+ 
+     async fn resume_single_agent_from_rollout(
+         &self,
+-        config: Config,
++        mut config: Config,
+         thread_id: ThreadId,
+         session_source: SessionSource,
+         required_session_id: SessionId,
+@@ -1229,6 +1229,15 @@
+             .map_err(|err| CodexErr::InvalidRequest(format!("invalid stored agent path: {err}")))?;
+         let resumed_agent_nickname = stored_thread.agent_nickname.clone();
+         let resumed_agent_role = stored_thread.agent_role.clone();
++        // V1 reconstructs the tree from the root config. Restore only the role's
++        // restriction without replacing the saved model or instructions.
++        if let Some(role) = resumed_agent_role.as_deref() {
++            let mut restored = config.clone();
++            apply_role_to_config(&mut restored, Some(role))
++                .await
++                .map_err(CodexErr::InvalidRequest)?;
++            config.read_only_agent |= restored.read_only_agent;
++        }
+         let initial_history = InitialHistory::Resumed(ResumedHistory {
+             history_revision: history.revision,
+             conversation_id: thread_id,
+@@ -1277,7 +1286,10 @@
+ 
+         let request_country = match session_source.parent_thread_id() {
+             Some(parent_thread_id) => match state.get_thread(parent_thread_id).await {
+-                Ok(parent) => parent.config_snapshot().await.request_country,
++                Ok(parent) => {
++                    config.read_only_agent |= parent.config().await.read_only_agent;
++                    parent.config_snapshot().await.request_country
++                }
+                 Err(_) => codex_protocol::RequestCountry::UNKNOWN,
+             },
+             None => Default::default(),
+--- a/core/src/agent/role.rs
++++ b/core/src/agent/role.rs
+@@ -76,6 +76,10 @@
+     };
+     let role_layer_toml = load_role_layer_toml(config, config_file, is_built_in, role_name).await?;
+     let role_config = deserialize_config_toml_with_base(role_layer_toml, &config.codex_home)?;
++    config.read_only_agent |= matches!(
++        role_config.sandbox_mode,
++        Some(codex_protocol::config_types::SandboxMode::ReadOnly)
++    );
+     let mut overrides = AgentRoleOverrides {
+         developer_instructions: role_config.developer_instructions,
+         model: role_config.model,
+--- a/core/src/config/mod.rs
++++ b/core/src/config/mod.rs
+@@ -1047,6 +1047,10 @@
+     #[doc(hidden)]
+     pub agent_roles_with_provider_selection: BTreeSet<String>,
+ 
++    /// Sticky across nested workers, even when the next role asks for writes.
++    #[doc(hidden)]
++    pub read_only_agent: bool,
++
+     /// Maximum token budget allowed for a goal and default budget for new goals.
+     pub max_goal_token_budget: Option<i64>,
+ 
+@@ -4959,6 +4963,7 @@
+             agent_max_depth,
+             agent_roles,
+             agent_roles_with_provider_selection,
++            read_only_agent: false,
+             max_goal_token_budget: cfg
+                 .goals
+                 .as_ref()
+--- a/core/src/thread_manager.rs
++++ b/core/src/thread_manager.rs
+@@ -30,6 +30,7 @@
+ use crate::config::Config;
+ use crate::current_time::TimeProvider;
+ use crate::environment_selection::TurnEnvironmentSnapshot;
++use crate::environment_selection::TurnEnvironmentState;
+ use crate::environment_selection::default_thread_environment_requests;
+ use crate::exec_policy::ExecPolicyManager;
+ use crate::exec_policy::InheritedExecPolicy;
+@@ -92,6 +93,7 @@
+ use codex_protocol::mcp::ClientMcpExtensions;
+ use codex_protocol::openai_models::ModelInfo;
+ use codex_protocol::openai_models::ModelPreset;
++use codex_protocol::protocol::EnvironmentConfigState;
+ use codex_protocol::protocol::Event;
+ use codex_protocol::protocol::EventMsg;
+ use codex_protocol::protocol::InternalSessionSource;
+@@ -2868,6 +2870,16 @@
+                 }
+             });
+         thread_extension_init.insert(isolation);
++        // Spawn and resume restore live parent permissions after applying the role.
++        // Bound both the thread defaults and independently owned executor profiles.
++        let mut environment_requests = environment_requests;
++        if config.read_only_agent {
++            restrict_read_only_worker(
++                &mut config,
++                inherited_environments.as_mut(),
++                environment_requests.as_deref_mut(),
++            )?;
++        }
+         let environment_requests = environment_requests
+             .or_else(|| {
+                 let SessionSource::SubAgent(SubAgentSource::ThreadSpawn { .. }) = &session_source
+@@ -3529,6 +3541,59 @@
+     }
+ }
+ 
++fn restrict_read_only_worker(
++    config: &mut Config,
++    inherited_environments: Option<&mut TurnEnvironmentSnapshot>,
++    environment_requests: Option<&mut [TurnEnvironmentRequest]>,
++) -> CodexResult<()> {
++    let unsupported = || {
++        CodexErr::InvalidRequest(
++            "cannot enforce a read-only role on an external sandbox".to_string(),
++        )
++    };
++    let profile = config
++        .permissions
++        .permission_profile()
++        .intersect_with_read_only()
++        .ok_or_else(unsupported)?;
++    config
++        .permissions
++        .set_permission_profile(profile)
++        .map_err(|err| CodexErr::InvalidRequest(err.to_string()))?;
++    let restrict = |state: &mut EnvironmentConfigState| -> Result<(), CodexErr> {
++        match state {
++            EnvironmentConfigState::Ready(env) => {
++                let profile = env
++                    .permission_profile
++                    .permission_profile()
++                    .intersect_with_read_only()
++                    .ok_or_else(unsupported)?;
++                env.permission_profile = crate::config::PermissionProfileSnapshot::legacy(profile);
++            }
++            EnvironmentConfigState::Pending => {
++                return Err(CodexErr::InvalidRequest(
++                    "cannot enforce a read-only role until the environment is ready".to_string(),
++                ));
++            }
++            EnvironmentConfigState::Failed(_) | EnvironmentConfigState::FromThread => {}
++        }
++        Ok(())
++    };
++    if let Some(snapshot) = inherited_environments {
++        for state in &mut snapshot.environments {
++            match state {
++                TurnEnvironmentState::Ready(env) => restrict(&mut env.selection.config)?,
++                TurnEnvironmentState::Starting(env) => restrict(&mut env.selection.config)?,
++                TurnEnvironmentState::Failed { .. } => {}
++            }
++        }
++    }
++    for request in environment_requests.into_iter().flatten() {
++        restrict(&mut request.config)?;
++    }
++    Ok(())
++}
++
+ fn fork_history_from_snapshot(
+     snapshot: ForkSnapshot,
+     history: InitialHistory,
+--- a/core/src/tools/orchestrator.rs
++++ b/core/src/tools/orchestrator.rs
+@@ -124,6 +124,12 @@
+         let otel_tn = flat_tool_name(&tool_ctx.tool_name).into_owned();
+         let otel_ci = &tool_ctx.call_id;
+         let strict_auto_review = turn_ctx.strict_auto_review_enabled();
++        let read_only = turn_ctx.config.read_only_agent;
++        if read_only && tool.sandbox_permissions(req).requests_sandbox_override() {
++            return Err(ToolError::Rejected(
++                "read-only workers cannot expand sandbox permissions".to_string(),
++            ));
++        }
+         // 1) Approval
+ 
+         let environment = tool.turn_environment(req);
+@@ -210,12 +216,17 @@
+         // 2) First attempt under the selected sandbox.
+         let has_denied_reads = file_system_sandbox_policy
+             .has_denied_read_restrictions_for_convention(environment.executor_path_convention());
+-        let sandbox_override = sandbox_override_for_first_attempt(
+-            tool.sandbox_permissions(req),
+-            &requirement,
+-            has_denied_reads,
+-            /*already_approved*/ initial_approval_source.is_some(),
+-        );
++        // Saved command approvals must not lift a role's filesystem ceiling.
++        let sandbox_override = if read_only {
++            SandboxOverride::NoOverride
++        } else {
++            sandbox_override_for_first_attempt(
++                tool.sandbox_permissions(req),
++                &requirement,
++                has_denied_reads,
++                /*already_approved*/ initial_approval_source.is_some(),
++            )
++        };
+         let (escalated_profile, writable_root_metadata) = if sandbox_override
+             == SandboxOverride::EscalatedSandboxWithRestrictions
+         {
+@@ -397,7 +408,7 @@
+                     );
+                     return Err(ToolError::Codex(err));
+                 }
+-                if !tool.escalate_on_failure() {
++                if read_only || !tool.escalate_on_failure() {
+                     otel.sandbox_outcome(
+                         &otel_tn,
+                         otel_ci,
+--- a/thread-manager-sample/src/main.rs
++++ b/thread-manager-sample/src/main.rs
+@@ -352,6 +352,7 @@
+         agent_max_depth: 1,
+         agent_roles: BTreeMap::new(),
+         agent_roles_with_provider_selection: BTreeSet::new(),
++        read_only_agent: false,
+         memories: MemoriesConfig::default(),
+         sqlite: SqliteConfig::from_sqlite_home_with_nfs_enforcement(
+             codex_home.clone(),
