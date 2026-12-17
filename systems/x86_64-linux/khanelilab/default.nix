@@ -25,6 +25,7 @@ in
     ./reports.nix
     ./secrets.nix
     ./storage.nix
+    ./syncthing.nix
     ./tunnel.nix
     ./virtual-machines.nix
     ./workloads.nix
