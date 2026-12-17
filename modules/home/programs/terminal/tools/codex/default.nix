@@ -217,6 +217,7 @@ in
             empty = "{}";
             jqOperation = ''
               $dynamic
+              | if .features.multi_agent == true then del(.features.multi_agent) else . end
               | if (.agents | type) == "object" then
                   .agents |= with_entries(select(
                     .key as $name
@@ -236,7 +237,7 @@ in
             path = "${codexConfigPath}/config.toml";
             staticSettings = tomlFormat.generate "codex-no-settings" { };
             mode = "600";
-            verboseMsg = "Pruning retired managed Codex agents and catalogs";
+            verboseMsg = "Pruning retired managed Codex settings";
           }
         );
       }
@@ -345,7 +346,7 @@ in
           # Expose /daybreak without enabling Daybreak for ordinary threads.
           cli_daybreak = true;
           memories = !aiTools.codex.okfMemoryEnabled;
-          multi_agent = true;
+          # Gateway workers need V1's plaintext task payloads.
           multi_agent_v2 = false;
           omit_skill_descriptions = false;
           prevent_idle_sleep = true;
