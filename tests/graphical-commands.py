@@ -469,6 +469,26 @@ for key, command in (
     key = key.replace("Shift+", "SHIFT + ").replace("Alt+", "ALT + ")
     assert f"run-as-service {command}" in hypr_capture[key]
 
+shortcut_rows = runpy.run_path(
+    str(root / "modules/home/programs/graphical/launchers/vicinae/shortcuts.py")
+)["rows"]
+for desktop, groups, expected_row in (
+    ("sway", {"": binds}, "Super+Shift+M  |  Mute microphone"),
+    ("niri", {"": data["niri"]["workspaces"]}, "Super+0  |  focus workspace 10"),
+    (
+        "hyprland",
+        {
+            "": [["SUPER + S", {"expr": 'hl.dsp.submap("screenshot")'}]],
+            "screenshot": [b["_args"] for b in data["hyprland"]["capture"]],
+        },
+        "Super+S then Alt+S  |  [screenshot] Annotate display screenshot",
+    ),
+):
+    rows = list(
+        shortcut_rows(desktop, groups, {"desktop-level mic": "Mute microphone"})
+    )
+    assert expected_row in rows, (desktop, rows)
+
 watcher = load_script(
     "niri-wallpaper-watch", data["niri"]["wallpaperExec"][0], ("niri", "jq", "swaybg")
 )
