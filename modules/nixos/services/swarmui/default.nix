@@ -100,8 +100,6 @@ let
   '';
 in
 {
-  imports = [ ./starter-presets.nix ];
-
   options.khanelinix.services.swarmui = {
     enable = lib.mkEnableOption "SwarmUI image and video generation web interface";
 
@@ -238,15 +236,6 @@ in
               touch ${runtimeName}/.khanelinix-runtime
             fi
 
-            if [[ ! -e src/Extensions/.khanelinix-migrated ]]; then
-              for oldExtensions in Extensions *-swarmui-*/src/Extensions; do
-                if [[ -d "$oldExtensions" && ! -L "$oldExtensions" ]]; then
-                  cp -rn --no-preserve=mode,ownership "$oldExtensions"/. src/Extensions/
-                fi
-              done
-              touch src/Extensions/.khanelinix-migrated
-            fi
-
             install -d ${runtimeName}/src/bin
             for sourceFile in \
               GlobalSuppressions.cs \
@@ -272,38 +261,6 @@ in
             if [[ ! -e Data/Settings.fds ]]; then
               install -m 0640 ${initialSettings} Data/Settings.fds
             fi
-
-            ${lib.optionalString (cfg.outputDir != null) ''
-              if [[ ! -e Data/.khanelinix-output-migrated-v1 ]]; then
-                outputDir=${lib.escapeShellArg (toString cfg.outputDir)}
-                migrationList=$(mktemp Data/.output-migration.XXXXXX)
-                trap 'rm -f -- "$migrationList"' EXIT
-                find Output -mindepth 1 -print0 >"$migrationList"
-
-                while IFS= read -r -d $'\0' sourcePath; do
-                  relativePath="''${sourcePath#Output/}"
-                  destinationPath="$outputDir/$relativePath"
-                  destinationParent="''${destinationPath%/*}"
-
-                  if [[ ! -d "$destinationParent" || -L "$destinationParent" || ! -w "$destinationParent" ]]; then
-                    continue
-                  fi
-
-                  if [[ -d "$sourcePath" && ! -L "$sourcePath" ]]; then
-                    if [[ ! -e "$destinationPath" && ! -L "$destinationPath" ]]; then
-                      mkdir -m 0775 -- "$destinationPath"
-                    fi
-                  elif [[ ! -e "$destinationPath" && ! -L "$destinationPath" ]]; then
-                    cp -P --no-preserve=mode,ownership \
-                      -- "$sourcePath" "$destinationPath"
-                  fi
-                done <"$migrationList"
-
-                rm -f -- "$migrationList"
-                trap - EXIT
-                touch Data/.khanelinix-output-migrated-v1
-              fi
-            ''}
 
             # OutputPath is declarative; keep all other user-owned paths intact.
             ${manageOutputPath}

@@ -213,7 +213,6 @@ in
 
         presetDir=/var/lib/comfyui/user/default/workflows/khanelinix
         presetState=/var/lib/comfyui/khanelinix-presets
-        backupDir=/var/lib/comfyui/user/default/workflow-backups/khanelinix
 
         install -d -m 0755 "$presetState"
 
@@ -247,46 +246,6 @@ in
           chmod 0644 "$destination"
           sha256sum < "$destination" | cut -d ' ' -f 1 > "$marker"
         }
-
-        # Retiring a preset name runs once. Leaving it unconditional would move
-        # the file again every activation, including one the user later saved
-        # back under that name.
-        archivePreset() {
-          name=$1
-          source=$presetDir/$name
-          marker=$presetState/$name.retired
-
-          if [[ -e "$marker" ]]; then
-            return
-          fi
-
-          if [[ -e "$source" ]]; then
-            timestamp=$(date -u +%Y%m%dT%H%M%SZ)
-
-            install -d -m 0755 "$backupDir"
-            mv "$source" "$backupDir/$name.$timestamp"
-          fi
-
-          rm -f "$presetState/$name.sha256"
-          touch "$marker"
-        }
-
-        archivePreset 01-qwen-image-2512.json
-        archivePreset 01-qwen-image-2512-scaled.json
-        archivePreset 01-qwen-image-2512-bf16.json
-        archivePreset 01-qwen-image-2512-gguf.json
-        archivePreset 03-wan2.2-video.json
-        archivePreset 03-wan2.2-image-to-video.json
-        archivePreset 03-wan2.2-text-to-video.json
-        archivePreset 03-wan2.1-text-to-video.json
-        archivePreset 03-wan2.2-14b-text-to-video-q5.json
-        archivePreset 03-wan2.2-5b-video.json
-        archivePreset 04-sdxl-cyberrealistic-v10.json
-        archivePreset 04-sdxl-cyberrealistic-v10-hires.json
-        archivePreset 04-sdxl-cyberrealistic.json
-        archivePreset 05-sd15-realistic-vision-hires.json
-        archivePreset 05-sd15-realistic-vision-r2.json
-        archivePreset 04-sdxl-cyberrealistic-r2.json
 
         seedPreset \
           ${workflowPresets}/01-qwen-image-2512.json \
