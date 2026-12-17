@@ -39,6 +39,45 @@ let
     };
   };
 
+  desktopScripts =
+    let
+      desktop = import ../../desktop-actions.nix {
+        inherit
+          config
+          lib
+          osConfig
+          pkgs
+          ;
+      };
+      client = lib.getExe' config.services.swaync.package "swaync-client";
+      launch =
+        name: title: command:
+        mkScript name title "exec ${runSeparately}${command}";
+    in
+    map (item: launch item.name item.label item.command) desktop.settings
+    ++ map (
+      p: mkScript "power-profile-${p.mode}" "Power profile: ${p.label}" "exec ${p.command}"
+    ) desktop.power
+    ++ [
+      (launch "find-window" "Find window" "window-actions")
+      (launch "move-window" "Move window to display" "window-actions move")
+      (launch "rescue-window" "Rescue window to current workspace" "window-actions rescue")
+      (launch "keyboard-shortcuts" "Keyboard shortcuts" "desktop-shortcuts")
+      (launch "systemd-services" "Search system and user services (isd)"
+        "${lib.getExe pkgs.kitty} ${lib.getExe pkgs.isd}"
+      )
+    ]
+    ++ lib.optionals config.services.swaync.enable [
+      (mkScript "notifications" "Toggle notification center" "exec ${client} -t -sw")
+      (mkScript "do-not-disturb" "Toggle Do Not Disturb" "exec ${client} -d -sw")
+    ]
+    ++ lib.optional config.khanelinix.suites.wlroots.enable (
+      mkScript "microphone" "Toggle microphone mute" "exec desktop-level mic"
+    )
+    ++ lib.optional (config.khanelinix.suites.wlroots.enable && config.services.swaync.enable) (
+      launch "meeting-mode" "Toggle meeting mode" "meeting-mode"
+    );
+
   screenshot = niriAction: hyprshotArgs: swayCapture: ''
     ${lib.optionalString wms.niri.enable ''
       if [[ -n ''${NIRI_SOCKET:-} ]]; then
@@ -164,7 +203,7 @@ in
 {
   options.khanelinix.programs.graphical.launchers.vicinae = {
     enable = lib.mkEnableOption "vicinae in the desktop environment";
-    workspacePalette.enable = lib.mkEnableOption "Vicinae capture and session commands";
+    workspacePalette.enable = lib.mkEnableOption "Vicinae desktop, capture and session commands";
   };
 
   config = lib.mkIf cfg.enable {
@@ -177,7 +216,9 @@ in
 
     xdg.dataFile = lib.mkIf workspacePalette (
       builtins.listToAttrs (
-        lib.optionals (wms.hyprland.enable || wms.niri.enable || wms.sway.enable) captureScripts
+        lib.optionals (wms.hyprland.enable || wms.niri.enable || wms.sway.enable) (
+          desktopScripts ++ captureScripts
+        )
         ++ sessionScripts
       )
     );
