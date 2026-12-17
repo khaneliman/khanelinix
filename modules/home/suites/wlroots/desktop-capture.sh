@@ -71,29 +71,36 @@ sway:window)
     capture=(grim -g "$geometry" -)
     ;;
 niri:window)
-    # Niri reports fractional, output-relative positions. Clip before adding the output origin.
-    monitor=$(niri msg --json focused-output)
-    geometry=$(niri msg --json focused-window | jq -er --argjson monitor "$monitor" '
-        def axis($i; $origin; $limit):
-            ((.tile_pos_in_workspace_view[$i] | numbers) + (.window_offset_in_tile[$i] | numbers) | round) as $pos
-            | (.window_size[$i] | numbers) as $size
-            | ([$pos, 0] | max) as $start
-            | ([$pos + $size, $limit] | min) as $end
-            | select($end > $start)
-            | [$origin + $start, $end - $start];
-        $monitor.logical as $o | .layout
-        | axis(0; $o.x | numbers; $o.width | numbers) as [$x, $w]
-        | axis(1; $o.y | numbers; $o.height | numbers) as [$y, $h]
-        | "\($x),\($y) \($w)x\($h)"')
-    capture=(grim -g "$geometry" -)
+    niri_msg=(timeout --kill-after=1s 5s niri msg)
+    id=$("${niri_msg[@]}" --json focused-window | jq -er '.id | numbers')
+    capture=("${niri_msg[@]}" action screenshot-window --id "$id")
+    # Niri always copies the PNG, even when saving or annotating.
+    if [[ $action == copy ]]; then
+        exec "${capture[@]}" --write-to-disk false
+    fi
     ;;
 esac
 
 pending=
-image=$(mktemp --tmpdir="${XDG_RUNTIME_DIR:?}" desktop-capture.XXXXXXXX.png)
-trap 'rm -f -- "$image" ${pending:+"$pending"}' EXIT
-# Hyprshot forks the producer. Wait for its stdout to close before reading the PNG.
-"${capture[@]}" | cat >"$image"
+dir=$(mktemp -d --tmpdir="${XDG_RUNTIME_DIR:?}" desktop-capture.XXXXXXXX)
+image=$dir/image.png
+trap 'rm -f -- "$image" ${pending:+"$pending"}; rmdir -- "$dir"' EXIT
+if [[ $wm:$target == niri:window ]]; then
+    # Niri writes asynchronously. Removing the private directory on timeout
+    # prevents a late write from recreating the screenshot.
+    (
+        exec < <(exec "${niri_msg[@]}" --json event-stream)
+        stream=$!
+        trap 'kill "$stream" 2>/dev/null || :' EXIT
+        # The initial state confirms the subscription before we request capture.
+        read -r _
+        "${capture[@]}" --path "$image"
+        jq -ne --arg path "$image" 'first(inputs | select(.ScreenshotCaptured.path == $path))' >/dev/null
+    )
+else
+    # Hyprshot forks the producer. Wait for its stdout to close before reading the PNG.
+    "${capture[@]}" | cat >"$image"
+fi
 [[ -s $image ]] || exit 1
 
 case "$action" in
