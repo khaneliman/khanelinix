@@ -89,6 +89,7 @@ box {
 
 #custom-notification,
 #custom-github,
+#custom-privacy,
 #custom-tailscale,
 #custom-codexbar,
 #idle_inhibitor,
@@ -335,6 +336,7 @@ label:focus {
   border: 2px solid @theme_border;
 }
 
+#custom-privacy,
 #cpu {
   color: @theme_danger;
 }

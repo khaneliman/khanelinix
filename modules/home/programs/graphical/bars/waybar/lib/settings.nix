@@ -19,6 +19,9 @@ let
   calendar-module = import ../modules/calendar.nix {
     inherit config lib pkgs;
   };
+  privacy-module = import ../modules/privacy.nix {
+    inherit lib osConfig pkgs;
+  };
   tailscale-module = import ../modules/tailscale.nix {
     inherit
       config
@@ -117,6 +120,7 @@ let
       commonAttributes
       (if barType == "fullSize" then fullSizeModules else condensedModules)
       (mkIf hasAgendaTooltip calendar-module.module)
+      privacy-module
       (mkIf tailscale-module.enabled tailscale-module.module)
       custom-modules
       default-modules

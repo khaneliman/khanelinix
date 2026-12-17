@@ -32,6 +32,7 @@
       ++ lib.optionals (config.khanelinix.services.sops.enable or false) [ "custom/github" ]
       ++ lib.optionals tailscaleEnabled [ "custom/tailscale" ]
       ++ [
+        "custom/privacy"
         "bluetooth"
         "group/audio"
       ];
