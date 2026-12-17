@@ -392,15 +392,21 @@ class MacOSBackendTest(unittest.TestCase):
         *,
         displays: list[dict[str, Any]],
         spaces: list[dict[str, Any]],
+        windows: list[dict[str, Any]] | None = None,
         popup_payload: dict[str, Any] | None = None,
         fail_on_screencapture: int | None = None,
         delegated_terminal: bool = False,
         stray_first_window_space: int | None = None,
+        create_space_noop: bool = False,
     ) -> tuple[FakeRunner, dict[str, Any]]:
         state: dict[str, Any] = {
             "displays": [dict(d) for d in displays],
             "spaces": [dict(s) for s in spaces],
-            "windows": [{"id": 50, "pid": 42, "space": 1, "title": "existing"}],
+            "windows": (
+                [dict(w) for w in windows]
+                if windows is not None
+                else [{"id": 50, "pid": 42, "space": 1, "title": "existing"}]
+            ),
             "next_space_id": 900,
             "next_win_id": 200,
             "captures": 0,
@@ -436,7 +442,31 @@ class MacOSBackendTest(unittest.TestCase):
                 return subprocess.CompletedProcess(
                     cmd, 0, json.dumps(state["windows"]), ""
                 )
+            if cmd[:4] == ["yabai", "-m", "display", "--focus"]:
+                target_disp = int(cmd[4])
+                focused = next(
+                    (d for d in state["displays"] if d.get("has-focus")), None
+                )
+                if focused is not None and int(focused["index"]) == target_disp:
+                    return subprocess.CompletedProcess(
+                        cmd, 1, "", "cannot focus an already focused display."
+                    )
+                for d in state["displays"]:
+                    d["has-focus"] = int(d["index"]) == target_disp
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            if cmd[:4] == ["yabai", "-m", "space", "--focus"]:
+                target_space = int(cmd[4])
+                focused = next((s for s in state["spaces"] if s.get("has-focus")), None)
+                if focused is not None and int(focused["index"]) == target_space:
+                    return subprocess.CompletedProcess(
+                        cmd, 1, "", "cannot focus an already focused space."
+                    )
+                for s in state["spaces"]:
+                    s["has-focus"] = int(s["index"]) == target_space
+                return subprocess.CompletedProcess(cmd, 0, "", "")
             if cmd[:4] == ["yabai", "-m", "space", "--create"]:
+                if create_space_noop:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
                 disp = int(cmd[4])
                 on_disp = [s for s in state["spaces"] if int(s["display"]) == disp]
                 insert_idx = max((int(s["index"]) for s in on_disp), default=0) + 1
@@ -482,6 +512,12 @@ class MacOSBackendTest(unittest.TestCase):
             cmd: list[str], env: Mapping[str, str] | None, pid: int
         ) -> FakeProcess:
             del env
+            if Path(cmd[0]).name == "caffeinate":
+                return FakeProcess(
+                    pid,
+                    cmd,
+                    on_terminate=lambda c=cmd: runner.events.append(("terminate", c)),
+                )
             win_id = state["next_win_id"]
             state["next_win_id"] += 1
             title = ""
@@ -490,14 +526,14 @@ class MacOSBackendTest(unittest.TestCase):
                     title = cmd[i + 1]
                 elif arg.startswith("--title="):
                     title = arg.split("=", 1)[1]
-            showcase_idx = max(
-                (int(s["index"]) for s in state["spaces"] if int(s["id"]) >= 900),
-                default=1,
+            focused_idx = next(
+                (int(s["index"]) for s in state["spaces"] if s.get("has-focus")),
+                1,
             )
             win_space = (
                 stray_first_window_space
                 if stray_first_window_space is not None and win_id == 200
-                else showcase_idx
+                else focused_idx
             )
             state["windows"].append(
                 {
@@ -609,8 +645,9 @@ class MacOSBackendTest(unittest.TestCase):
             self.assertIn("assets/screenshots/macos-desktop.webp", readme)
             self.assertIn("https://example.com/nixos.png", readme)
 
-        # Focused display 2 targeted; space 5 created on display 2 with BSP layout.
-        self.assertIn(["yabai", "-m", "display", "--focus", "2"], runner.commands)
+        # Focused display 2 already focused (so no redundant display --focus 2);
+        # space 5 created on display 2 with BSP layout.
+        self.assertNotIn(["yabai", "-m", "display", "--focus", "2"], runner.commands)
         self.assertIn(["yabai", "-m", "space", "--create", "2"], runner.commands)
         self.assertIn(["yabai", "-m", "space", "--focus", "5"], runner.commands)
         self.assertIn(
@@ -624,8 +661,21 @@ class MacOSBackendTest(unittest.TestCase):
         self.assertIn(["yabai", "-m", "window", "--focus", "201"], runner.commands)
         self.assertIn(["yabai", "-m", "window", "--focus", "200"], runner.commands)
 
-        # DIRENV stripped from spawned terminal environments.
-        for _, spawn_env, _ in runner.spawned:
+        # DIRENV stripped from spawned terminal environments; caffeinate keeps display awake.
+        term_spawns = [
+            (cmd, spawn_env, proc)
+            for cmd, spawn_env, proc in runner.spawned
+            if Path(cmd[0]).name != "caffeinate"
+        ]
+        caff_spawns = [
+            (cmd, proc)
+            for cmd, _, proc in runner.spawned
+            if Path(cmd[0]).name == "caffeinate"
+        ]
+        self.assertEqual(len(caff_spawns), 1)
+        self.assertTrue(caff_spawns[0][1].terminated)
+        self.assertEqual(len(term_spawns), 3)
+        for _, spawn_env, _ in term_spawns:
             self.assertIsNotNone(spawn_env)
             assert spawn_env is not None
             self.assertNotIn("DIRENV_DIR", spawn_env)
@@ -647,10 +697,18 @@ class MacOSBackendTest(unittest.TestCase):
             ["sketchybar", "--set", "battery", "popup.drawing=off"], runner.commands
         )
 
-        # Teardown order: terminals terminated BEFORE space focus restore & destroy.
+        # Teardown order: terminals terminated BEFORE space focus restore & destroy,
+        # and caffeinate terminates after yabai restore completes.
         term_indices = [
-            i for i, (kind, _) in enumerate(runner.events) if kind == "terminate"
+            i
+            for i, (kind, payload) in enumerate(runner.events)
+            if kind == "terminate" and Path(payload[0]).name != "caffeinate"
         ]
+        caff_term_idx = next(
+            i
+            for i, (kind, payload) in enumerate(runner.events)
+            if kind == "terminate" and Path(payload[0]).name == "caffeinate"
+        )
         destroy_idx = runner.events.index(
             ("run", ["yabai", "-m", "space", "--destroy", "5"])
         )
@@ -660,8 +718,97 @@ class MacOSBackendTest(unittest.TestCase):
         self.assertEqual(len(term_indices), 3)
         self.assertLess(max(term_indices), restore_idx)
         self.assertLess(restore_idx, destroy_idx)
+        self.assertLess(destroy_idx, caff_term_idx)
         # Showcase space removed from simulated state.
         self.assertEqual([s["id"] for s in state["spaces"]], [101, 102, 203, 204])
+
+    def test_yabai_reuses_empty_space_when_create_is_unavailable(self) -> None:
+        displays = [
+            {
+                "index": 1,
+                "has-focus": True,
+                "frame": {"x": 0.0, "y": 0.0, "w": 1728.0, "h": 1117.0},
+            }
+        ]
+        spaces = [
+            {
+                "id": 3,
+                "index": 1,
+                "display": 1,
+                "label": "main",
+                "type": "bsp",
+                "windows": [10, 8643],
+                "is-visible": False,
+                "has-focus": False,
+            },
+            {
+                "id": 5,
+                "index": 2,
+                "display": 1,
+                "label": "code",
+                "type": "bsp",
+                "windows": [11, 8643],
+                "is-visible": True,
+                "has-focus": True,
+            },
+            {
+                "id": 289,
+                "index": 3,
+                "display": 1,
+                "label": "",
+                "type": "stack",
+                "windows": [8643],
+                "is-visible": False,
+                "has-focus": False,
+            },
+        ]
+        windows = [
+            {"id": 10, "pid": 10, "space": 1, "is-sticky": False, "is-hidden": False},
+            {"id": 11, "pid": 11, "space": 2, "is-sticky": False, "is-hidden": False},
+            {"id": 8643, "pid": 99, "space": 3, "is-sticky": True, "is-hidden": False},
+        ]
+        runner, state = self._make_yabai_world(
+            displays=displays,
+            spaces=spaces,
+            windows=windows,
+            create_space_noop=True,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_fake_repo(tmp)
+            config = us.CaptureConfig(
+                repo_root=root,
+                platform_name="macos",
+                shots=us.select_shots("macos", "desktop"),
+                terminal="kitty",
+                image_format="png",
+                output_dir=root / "out",
+                settle_secs=0.0,
+                update_readme=False,
+            )
+            backend = us.MacOSBackend(config, runner, env={})
+            us.ScreenshotSession(
+                config,
+                backend,
+                runner,
+                us.ImageOptimizer(runner),
+                us.ReadmeGalleryUpdater(),
+            ).execute()
+
+        # Reused unlabeled empty space 3 (sticky window 8643 ignored), forced bsp,
+        # restored stack layout and original space 2, and did NOT destroy space 3.
+        self.assertIn(["yabai", "-m", "space", "--focus", "3"], runner.commands)
+        self.assertIn(
+            ["yabai", "-m", "config", "--space", "3", "layout", "bsp"], runner.commands
+        )
+        self.assertIn(
+            ["yabai", "-m", "config", "--space", "3", "layout", "stack"],
+            runner.commands,
+        )
+        self.assertIn(["yabai", "-m", "space", "--focus", "2"], runner.commands)
+        self.assertFalse(
+            any(c[:4] == ["yabai", "-m", "space", "--destroy"] for c in runner.commands)
+        )
+        self.assertEqual([s["id"] for s in state["spaces"]], [3, 5, 289])
 
     def test_yabai_cross_display_handles_space_index_shift_and_wallpaper(self) -> None:
         displays = [
@@ -744,7 +891,8 @@ class MacOSBackendTest(unittest.TestCase):
             )
             session.execute()
 
-        # Created space 4 on display 1, set wallpaper via osascript.
+        # Switched focus from display 2 to display 1, created space 4, set wallpaper via osascript.
+        self.assertIn(["yabai", "-m", "display", "--focus", "1"], runner.commands)
         self.assertIn(["yabai", "-m", "space", "--create", "1"], runner.commands)
         self.assertIn(["yabai", "-m", "space", "--focus", "4"], runner.commands)
         self.assertTrue(

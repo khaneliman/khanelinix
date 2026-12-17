@@ -500,7 +500,8 @@ class ReadmeGalleryUpdater:
         start_marker = f"<!-- screenshots:{platform_key}:start -->"
         end_marker = f"<!-- screenshots:{platform_key}:end -->"
         body = self.render_markdown(entries)
-        block = f"{start_marker}\n\n{body}\n{end_marker}"
+        end_sep = "\n" if body.endswith("</table>") else "\n\n"
+        block = f"{start_marker}\n\n{body}{end_sep}{end_marker}"
 
         pattern = re.compile(
             re.escape(start_marker) + r".*?" + re.escape(end_marker),
@@ -1256,6 +1257,30 @@ class YabaiSpaceManager(MacOSWindowManager):
             )
         return match
 
+    @staticmethod
+    def _find_empty_space(
+        target_spaces: Sequence[Mapping[str, Any]],
+        windows: Sequence[Mapping[str, Any]],
+    ) -> Mapping[str, Any] | None:
+        non_sticky_ids = {
+            int(w["id"])
+            for w in windows
+            if "id" in w and not w.get("is-sticky") and not w.get("is-hidden")
+        }
+        empties = [
+            s
+            for s in target_spaces
+            if not s.get("is-native-fullscreen")
+            and not any(int(wid) in non_sticky_ids for wid in (s.get("windows") or []))
+        ]
+        if not empties:
+            return None
+        # Prefer unlabeled empty spaces (e.g., spare space 8), then highest index.
+        return max(
+            empties,
+            key=lambda s: (0 if s.get("label") else 1, int(s["index"])),
+        )
+
     def _restore_spaces(
         self,
         *,
@@ -1264,17 +1289,37 @@ class YabaiSpaceManager(MacOSWindowManager):
         prev_target_space: _SpaceRef,
         prev_space: _SpaceRef,
         showcase_space: _SpaceRef,
+        destroy_showcase: bool,
+        prev_showcase_layout: str | None = None,
     ) -> None:
         self.runner.sleep(0.3)
         current_spaces = self._query_list_safe("--spaces")
         target_restore = prev_target_space.resolve(current_spaces)
         current_showcase = showcase_space.resolve(current_spaces)
+        if (
+            not destroy_showcase
+            and current_showcase is not None
+            and prev_showcase_layout
+            and prev_showcase_layout != "bsp"
+        ):
+            self.runner.run(
+                [
+                    "yabai",
+                    "-m",
+                    "config",
+                    "--space",
+                    str(current_showcase),
+                    "layout",
+                    prev_showcase_layout,
+                ],
+                check=False,
+            )
         if target_restore is not None and target_restore != current_showcase:
             self.runner.run(
                 ["yabai", "-m", "space", "--focus", str(target_restore)],
                 check=False,
             )
-        if current_showcase is not None:
+        if destroy_showcase and current_showcase is not None:
             self.runner.run(
                 ["yabai", "-m", "space", "--destroy", str(current_showcase)],
                 check=False,
@@ -1326,26 +1371,42 @@ class YabaiSpaceManager(MacOSWindowManager):
             )
         )
         before_keys = {self._space_key(s) for s in target_spaces_before}
-        self._seen_window_ids = {
-            int(w["id"]) for w in self._query_list_safe("--windows") if "id" in w
-        }
+        windows_before = self._query_list_safe("--windows")
+        self._seen_window_ids = {int(w["id"]) for w in windows_before if "id" in w}
 
-        self.runner.run(["yabai", "-m", "display", "--focus", str(target_display)])
-        self.runner.run(["yabai", "-m", "space", "--create", str(target_display)])
+        if target_display != prev_display:
+            self.runner.run(["yabai", "-m", "display", "--focus", str(target_display)])
+        self.runner.run(
+            ["yabai", "-m", "space", "--create", str(target_display)], check=False
+        )
 
-        spaces_after = self._query_json("--spaces")
-        created_candidates = [
-            s
-            for s in spaces_after
-            if int(s.get("display", -1)) == target_display
-            and self._space_key(s) not in before_keys
-        ]
-        if not created_candidates:
+        def find_created_space() -> dict[str, Any] | None:
+            candidates = [
+                s
+                for s in self._query_list_safe("--spaces")
+                if int(s.get("display", -1)) == target_display
+                and self._space_key(s) not in before_keys
+            ]
+            if not candidates:
+                return None
+            return max(candidates, key=lambda s: int(s["index"]))
+
+        showcase_obj: Mapping[str, Any] | None = poll_until(
+            self.runner, find_created_space, timeout=1.5, interval=0.15
+        )
+        destroy_showcase = showcase_obj is not None
+        if showcase_obj is None:
+            showcase_obj = self._find_empty_space(target_spaces_before, windows_before)
+        if showcase_obj is None:
             raise RuntimeError(
-                f"yabai did not create a new space on display {target_display}."
+                f"yabai did not create a new space on display {target_display} "
+                "and no empty space was found to reuse."
             )
-        showcase_ref = _SpaceRef.from_obj(
-            max(created_candidates, key=lambda s: int(s["index"]))
+        showcase_ref = _SpaceRef.from_obj(showcase_obj)
+        prev_showcase_layout = (
+            str(showcase_obj["type"])
+            if isinstance(showcase_obj.get("type"), str)
+            else None
         )
         self._showcase_space = showcase_ref.index
 
@@ -1356,9 +1417,14 @@ class YabaiSpaceManager(MacOSWindowManager):
             prev_target_space=prev_target_space,
             prev_space=prev_space,
             showcase_space=showcase_ref,
+            destroy_showcase=destroy_showcase,
+            prev_showcase_layout=prev_showcase_layout,
         )
 
-        self.runner.run(["yabai", "-m", "space", "--focus", str(showcase_ref.index)])
+        if not showcase_obj.get("has-focus"):
+            self.runner.run(
+                ["yabai", "-m", "space", "--focus", str(showcase_ref.index)]
+            )
         self.runner.run(
             [
                 "yabai",
@@ -1662,6 +1728,11 @@ class MacOSBackend(DesktopBackend):
         panes: Sequence[PaneSpec],
     ) -> None:
         del tmp_dir
+        caffeinate = self.runner.which("caffeinate")
+        if caffeinate:
+            caff_proc = self.runner.spawn([caffeinate, "-u", "-d"])
+            stack.callback(terminate_proc, caff_proc)
+            self.runner.sleep(0.3)
         wm = self._wm or detect_macos_wm(self.runner)
         self._target = wm.prepare_space(
             stack, self.options.display, self.config.wallpaper
