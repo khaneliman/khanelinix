@@ -42,10 +42,10 @@ in
           vimMode = true;
         };
 
-        # Appearance/theme is owned by the active khanelinix theme module
-        # (modules/home/theme/<family>/apps.nix); do not set app.json
-        # appearance or cssTheme here, since that would create a second
-        # source of truth for the active theme family.
+        # Theming owns appearance: Stylix's obsidian target sets fonts and a
+        # color snippet, and a theme family can override it in
+        # theme/<family>/apps.nix. Setting appearance or cssTheme here would
+        # create a second source of truth.
         hotkeys = {
           # Mirrors the zk `daily` alias: jump straight to today's note.
           # Upstream ships no default hotkey for this command.
