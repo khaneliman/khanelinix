@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  osConfig ? { },
   pkgs,
   ...
 }:
@@ -129,6 +130,33 @@ in
   };
 
   config = lib.mkIf (layout != null) {
+    home.packages = lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && builtins.length layout.outputs >= 2) [
+      (pkgs.writeShellApplication {
+        name = "display-profiles";
+        runtimeInputs =
+          let
+            client =
+              name:
+              let
+                wm = config.wayland.windowManager.${name};
+              in
+              lib.optional wm.enable (
+                if wm.package != null then wm.package else osConfig.programs.${name}.package or pkgs.${name}
+              );
+          in
+          [
+            pkgs.python3
+            pkgs.zenity
+          ]
+          ++ client "hyprland"
+          ++ client "sway"
+          ++ client "niri";
+        text = ''
+          exec python3 -I ${./display-profiles.py} ${lib.escapeShellArg (builtins.toJSON layout.outputs)} "$@"
+        '';
+      })
+    ];
+
     assertions = [
       {
         assertion = lib.allUnique outputNames;
