@@ -21,29 +21,6 @@ let
   };
 
   record = getExe pkgs.khanelinix.record-screen;
-  screenshot = pkgs.writeShellScript "swaync-screenshot" ''
-    set -eu
-    desktop="''${XDG_CURRENT_DESKTOP:-}"
-    if [[ :''${desktop,,}: == *:hyprland:* || ( -z $desktop && -n ''${HYPRLAND_INSTANCE_SIGNATURE:-} ) ]]; then
-      if [[ $1 == area ]]; then
-        exec ${getExe pkgs.grimblast} --notify --freeze save area
-      fi
-      exec ${getExe pkgs.grimblast} --notify save screen
-    fi
-
-    args=()
-    if [[ $1 == area ]]; then
-      geometry=$(${getExe pkgs.slurp}) || exit 0
-      [[ -n $geometry ]] || exit 0
-      args=(-g "$geometry")
-    fi
-
-    # Don't replace the clipboard if the compositor rejects the capture.
-    image=$(${getExe' pkgs.coreutils "mktemp"} --tmpdir="$XDG_RUNTIME_DIR" swaync.XXXXXXXX.png)
-    trap '${getExe' pkgs.coreutils "rm"} -f "$image"' EXIT
-    ${getExe pkgs.grim} "''${args[@]}" "$image"
-    ${getExe' pkgs.wl-clipboard "wl-copy"} --type image/png < "$image"
-  '';
 
   # Keep destructive actions in a separate chooser, away from the menu opener.
   session =
@@ -150,13 +127,18 @@ in
       "menu#screenshot-buttons" = {
         label = "   Capture  ";
         position = "left";
-        actions = [
-          (launch "Screenshot full screen" "${screenshot} screen")
-          (launch "Screenshot selection" "${screenshot} area")
-          (launch "Record region" "${record} area")
-          (launch "Record screen" "${record} screen")
-          (launch "Stop recording" "${record} stop")
-        ];
+        actions =
+          lib.optionals config.khanelinix.suites.wlroots.enable [
+            (launch "Copy display" "desktop-capture screen copy")
+            (launch "Copy selection" "desktop-capture area copy")
+            (launch "Copy active window" "desktop-capture window copy")
+            (launch "Save selection" "desktop-capture area save")
+            (launch "Annotate selection" "desktop-capture area annotate")
+          ]
+          ++ [
+            (launch "Recording options…" "${record} options")
+            (launch "Stop recording" "${record} stop")
+          ];
       };
       "buttons#session" = {
         position = "right";

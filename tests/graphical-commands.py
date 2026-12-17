@@ -107,11 +107,15 @@ elif name == "tailscale":
     print(os.environ.get("TAILSCALE_IP", ""))
     sys.exit(int(os.environ.get("TAILSCALE_STATUS", "0")))
 elif name == "swaymsg":
-    print(json.dumps({"nodes": [{"focused": not os.environ.get("NO_FOCUS"), "name": "spaces and " + chr(34) + "quotes", "rect": {"x": 1, "y": 2, "width": 30, "height": 40}}]}))
+    print(json.dumps({"nodes": [{"app_id": "test", "focused": not os.environ.get("NO_FOCUS"), "name": "spaces and " + chr(34) + "quotes", "rect": {"x": 1, "y": 2, "width": 30, "height": 40}}]}))
 elif name == "slurp":
     if os.environ.get("CANCEL"):
         sys.exit(1)
     print("1,2 30x40")
+elif name == "desktop-capture":
+    os.execvp("bash", ["bash", os.environ["CAPTURE_SCRIPT"], *sys.argv[1:]])
+elif name in ("hyprshot", "grimblast"):
+    print("image")
 elif name == "grim":
     if os.environ.get("CAPTURE_ERROR"):
         sys.exit(1)
@@ -184,6 +188,8 @@ for name in set(data["packages"]) - {"jq"} | {
     "wl-screenrec",
     "swayosd-client",
     "desktop-audio",
+    "desktop-capture",
+    "hyprshot",
     "display-profiles",
     "meeting-mode",
     "wpctl",
@@ -198,6 +204,10 @@ for name in set(data["packages"]) - {"jq"} | {
 env = {
     "HOME": str(scratch),
     "AUDIO_SCRIPT": str(root / "modules/home/suites/wlroots/desktop-audio.py"),
+    "CAPTURE_SCRIPT": str(root / "modules/home/suites/wlroots/desktop-capture.sh"),
+    "CAPTURE_HYPRLAND": "hyprshot",
+    "CAPTURE_ANNOTATOR": "satty",
+    "CAPTURE_DIR": str(scratch / "My Pictures" / "screenshots"),
     "XDG_RUNTIME_DIR": str(scratch),
     "PATH": str(bin_dir) + ":" + os.environ["PATH"],
     "CALL_LOG": str(log),
@@ -473,12 +483,9 @@ assert calls[0]["name"] == "swaync" and not calls[0]["argv"]
 menus = widgets["menubar"]
 fallback = panel["fallback"]
 session = fallback["buttons#session"]["actions"][0]
-screen, area, *recording = menus["menu#screenshot-buttons"]["actions"]
-load_script(
-    "swaync-screenshot",
-    screen["command"].split()[-2],
-    ("grimblast", "grim", "slurp", "wl-copy"),
-)
+screen, area, window, save, annotate, *recording = menus["menu#screenshot-buttons"][
+    "actions"
+]
 load_script("swaync-session", session["command"].split()[-1], ("zenity", "systemctl"))
 
 
@@ -675,29 +682,64 @@ for action, mode in zip(
 ):
     assert action["command"] == data["packages"]["powerprofilesctl"] + " set " + mode
 
-for action, mode in zip(recording, ("area", "screen", "stop"), strict=True):
+for action, mode in zip(recording, ("options", "stop"), strict=True):
     (call,) = launch(action)
     assert (call["name"], call["argv"]) == ("record_screen", [mode])
-for action, mode, options in ((area, "area", ["--freeze"]), (screen, "screen", [])):
-    (call,) = launch(action, XDG_CURRENT_DESKTOP="Hyprland:wlroots")
-    assert call["name"] == "grimblast" and call["argv"] == [
-        "--notify",
-        *options,
-        "save",
-        mode,
-    ]
-    for desktop in ("sway", "niri"):
-        calls = launch(
-            action, XDG_CURRENT_DESKTOP=desktop, HYPRLAND_INSTANCE_SIGNATURE="stale"
-        )
-        capture, copy = calls[-2:]
-        assert capture["name"] == "grim"
-        assert capture["argv"][:-1] == (["-g", "1,2 30x40"] if mode == "area" else [])
-        assert not Path(capture["argv"][-1]).exists()
-        assert copy["name"] == "wl-copy" and copy["stdin"] == "image"
-assert [c["name"] for c in launch(area, CANCEL="1")] == ["slurp"]
-result, calls = run(screen["command"], {"CAPTURE_ERROR": "1"}, check=False)
-assert result.returncode and [c["name"] for c in calls] == ["swaync-client", "grim"]
+
+for desktop in ("sway", "niri", "Hyprland:wlroots"):
+    display = {"focused": True, "name": "DP-2"}
+    monitors = (
+        display if desktop == "niri" else [{"focused": False, "name": "DP-1"}, display]
+    )
+    session_env = {
+        "XDG_CURRENT_DESKTOP": desktop,
+        "HYPRLAND_INSTANCE_SIGNATURE": "stale",
+    }
+    calls = launch(screen, MONITORS=json.dumps(monitors), **session_env)
+    assert calls[0]["argv"] == ["screen", "copy"]
+    assert calls[-3]["argv"] == ["-o", "DP-2", "-"]
+    assert calls[-2]["name"] == "wl-copy" and calls[-2]["stdin"] == "image\n"
+    calls = launch(area, **session_env)
+    assert calls[0]["argv"] == ["area", "copy"]
+    assert calls[1]["name"] == (
+        "hyprshot" if desktop.startswith("Hyprland") else "slurp"
+    )
+    assert calls[-2]["name"] == "wl-copy" and calls[-2]["stdin"] == "image\n"
+
+sway = {"XDG_CURRENT_DESKTOP": "sway"}
+calls = launch(window, **sway)
+assert calls[0]["argv"] == ["window", "copy"]
+assert calls[-3]["argv"] == ["-g", "1,2 30x40", "-"]
+assert calls[-2]["name"] == "wl-copy"
+for app, annotation_args in (("satty", ["--filename", "-"]), ("swappy", ["-f", "-"])):
+    recipient = launch(annotate, CAPTURE_ANNOTATOR=app, **sway)[-1]
+    assert (recipient["name"], recipient["argv"], recipient["stdin"]) == (
+        app,
+        annotation_args,
+        "image\n",
+    )
+
+saved = Path(env["CAPTURE_DIR"])
+before = set(saved.glob("*.png"))
+for _ in range(2):
+    calls = launch(save, **sway)
+    assert not any(c["name"] == "wl-copy" for c in calls)
+new = set(saved.glob("*.png")) - before
+assert len(new) == 2
+for path in new:
+    assert path.stat().st_mode & 0o777 == 0o600 and path.read_text() == "image\n"
+    path.unlink()
+
+assert [c["name"] for c in launch(area, CANCEL="1", **sway)] == [
+    "desktop-capture",
+    "slurp",
+]
+for action, failure in ((area, "CAPTURE_ERROR"), (window, "NO_FOCUS")):
+    result, calls = run(action["command"], sway | {failure: "1"}, check=False)
+    assert result.returncode and not any(
+        c["name"] in ("wl-copy", "notify-send") for c in calls
+    )
+assert not list(scratch.glob("desktop-capture.*.png"))
 
 
 # Run the recorder body with a private state directory and stubbed recording/save tools.
