@@ -21,14 +21,19 @@ in
       # See: https://docs.syncthing.net/
       enable = true;
 
-      # Device IDs only exist after the first run, so pairing stays manual. Keep
-      # both override options off so devices and folder shares added in the web
-      # interface survive the next activation.
+      # Keep overrides off so devices and folders added in the web interface,
+      # such as a phone, survive activation. A declared folder is still
+      # re-posted whole, so share it through settings, not the web interface.
       overrideDevices = false;
       overrideFolders = false;
 
       # Knowledge workspace shared with the zk notebook directory
-      settings.folders.knowledge.path = "${config.home.homeDirectory}/${config.khanelinix.programs.terminal.tools.zk.notebookDirectory}";
+      settings.folders.knowledge = {
+        path = "${config.home.homeDirectory}/${config.khanelinix.programs.terminal.tools.zk.notebookDirectory}";
+        # Home Manager writes .obsidian on each device, partly as Nix store
+        # symlinks that would dangle elsewhere; its workspace state is local.
+        ignorePatterns = [ "/.obsidian" ];
+      };
 
       tray.enable = pkgs.stdenv.hostPlatform.isLinux;
     };
