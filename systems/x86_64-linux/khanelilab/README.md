@@ -26,6 +26,7 @@ host.
 | GitHub-Triage                              | Native nginx serving the existing Hermes reports                       |
 | Remaining 24 containers                    | Docker, pinned to the source running image digests in `images.nix`     |
 | Music Assistant, bgutil-pot-provider       | Docker (`music-assistant.nix`), pinned in `images.nix` (added 2026-12) |
+| Syncthing                                  | Home Manager user service, same SOPS identity (added 2026-12)          |
 | HomeAssistant                              | Existing HAOS VM, including Supervisor; not native Home Assistant Core |
 | FreeIPA                                    | Existing identity/DNS/CA VM                                            |
 
