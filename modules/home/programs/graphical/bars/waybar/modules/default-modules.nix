@@ -215,7 +215,9 @@ in
 
   network =
     let
-      nm-editor = "${getExe' pkgs.networkmanagerapplet "nm-connection-editor"}";
+      settings = import (lib.getFile "modules/home/programs/graphical/network-action.nix") {
+        inherit lib osConfig pkgs;
+      };
     in
     {
       interval = 1;
@@ -225,7 +227,7 @@ in
       format-linked = "󰈁 {ifname} (No IP)";
       format-disconnected = " Disconnected";
       format-alt = "{ifname}: {ipaddr}/{cidr}";
-      on-click-right = lib.mkIf (osConfig.networking.networkmanager.enable or false) "${nm-editor}";
+      on-click-right = settings.command;
     };
 
   pulseaudio = {
