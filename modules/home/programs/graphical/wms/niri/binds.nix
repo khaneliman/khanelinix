@@ -118,41 +118,23 @@ in
           else
             ''grim -g "$(slurp)" - | swappy -f -'';
 
-        workspaceDigitBinds = builtins.listToAttrs (
-          map (
-            ws:
-            let
-              key = if ws == 10 then "0" else toString ws;
-            in
-            {
-              name = "Ctrl+Alt+${key}";
-              value.focus-workspace = ws;
-            }
-          ) (lib.range 1 10)
+        namedWorkspaces = lib.concatMap (output: output.workspaces) (
+          config.khanelinix.system.display.layout.outputs or [ ]
         );
-
-        workspaceMoveBinds = builtins.listToAttrs (
+        workspaceBinds = lib.mergeAttrsList (
           map (
             ws:
             let
               key = if ws == 10 then "0" else toString ws;
+              # Numeric indices are local to an output. App rules use global names.
+              target = if lib.elem ws namedWorkspaces then toString ws else ws;
             in
             {
-              name = "Ctrl+Alt+Super+${key}";
-              value.move-column-to-workspace = ws;
-            }
-          ) (lib.range 1 10)
-        );
-
-        workspaceSilentMoveBinds = builtins.listToAttrs (
-          map (
-            ws:
-            let
-              key = if ws == 10 then "0" else toString ws;
-            in
-            {
-              name = "Mod+Shift+${key}";
-              value.move-column-to-workspace = ws;
+              "Mod+${key}".focus-workspace = target;
+              "Ctrl+Alt+${key}".focus-workspace = target;
+              "Mod+Ctrl+${key}".move-column-to-workspace = target;
+              "Mod+Shift+${key}".move-column-to-workspace = target;
+              "Ctrl+Alt+Super+${key}".move-column-to-workspace = target;
             }
           ) (lib.range 1 10)
         );
@@ -284,18 +266,6 @@ in
         "Mod+Ctrl+Page_Down".move-column-to-workspace-down = { };
         "Mod+Ctrl+Page_Up".move-column-to-workspace-up = { };
 
-        "Mod+1".focus-workspace = 1;
-        "Mod+2".focus-workspace = 2;
-        "Mod+3".focus-workspace = 3;
-        "Mod+4".focus-workspace = 4;
-        "Mod+5".focus-workspace = 5;
-
-        "Mod+Ctrl+1".move-column-to-workspace = 1;
-        "Mod+Ctrl+2".move-column-to-workspace = 2;
-        "Mod+Ctrl+3".move-column-to-workspace = 3;
-        "Mod+Ctrl+4".move-column-to-workspace = 4;
-        "Mod+Ctrl+5".move-column-to-workspace = 5;
-
         "Mod+Comma".consume-or-expel-window-left = { };
         "Mod+Period".consume-or-expel-window-right = { };
 
@@ -387,8 +357,6 @@ in
           "stop"
         ];
       }
-      // workspaceDigitBinds
-      // workspaceMoveBinds
-      // workspaceSilentMoveBinds;
+      // workspaceBinds;
   };
 }
