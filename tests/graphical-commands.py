@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import UTC
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -954,6 +955,85 @@ pid.unlink()
 video.unlink()
 
 
+def check_voxtype_ai():
+    import importlib.util
+    from datetime import datetime, timedelta
+
+    path = root / "modules/home/services/voxtype/voxtype-ai.py"
+    spec = importlib.util.spec_from_file_location("voxtype_ai", path)
+    ai = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ai)
+    state = scratch / "voxtype-ai-state"
+    os.environ["XDG_STATE_HOME"] = str(state)
+    notes = []
+    ai.notify = lambda *message: notes.append(message)
+    mode = {"instruction": "Rewrite.", "examples": [], "context": True, "timeout": 1}
+    config = {
+        "endpoint": "http://127.0.0.1:9/v1",
+        "model": "fixture",
+        "defaultMode": "prompt",
+        "modes": {"prompt": mode},
+        "appModes": [
+            {"app": "^slack$", "title": None, "mode": "message"},
+            {"app": "kitty", "title": "claude", "mode": "prompt"},
+            {"app": "kitty", "title": None, "mode": "plain"},
+        ],
+        "history": {"enable": True, "retentionDays": 30},
+    }
+
+    # Per-app rules win, "plain" streams, and only the toggle enables the default.
+    for app, title, requested, enabled, expected in (
+        ("Slack", "", None, False, "message"),
+        ("kitty", "claude code", None, False, "prompt"),
+        ("kitty", "nvim", None, True, None),
+        ("firefox", "", None, False, None),
+        ("firefox", "", None, True, "prompt"),
+        ("slack", "", "plain", True, None),
+        ("firefox", "", "clean", False, "clean"),
+    ):
+        ai.ai_enabled = lambda enabled=enabled: enabled
+        assert ai.resolve_mode(config, app, title, requested) == expected, app
+
+    # Context is labeled and truncated; examples become chat turns.
+    example = {"input": "um fix it", "output": "Fix it."}
+    messages = ai.build_messages(
+        mode | {"examples": [example]},
+        "the words",
+        {"app": "kitty", "selection": "x" * 5000, "clipboard": ""},
+    )
+    assert "Active app: kitty" in messages[0]["content"]
+    assert "x" * 2001 not in messages[0]["content"]
+    assert "Clipboard" not in messages[0]["content"]
+    assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
+    assert messages[-1]["content"] == "the words"
+
+    # An unreachable model types the raw transcript and says so.
+    text, ok, _ = ai.rewrite(config, "prompt", "keep me")
+    assert (text, ok) == ("keep me", False) and notes, notes
+    ai.chat = lambda *_args, **_kwargs: "Rewritten."
+    assert ai.rewrite(config, "prompt", "raw")[:2] == ("Rewritten.", True)
+
+    # History prunes past retention and lists newest first.
+    now = datetime(2026, 12, 17, tzinfo=UTC)
+    entry = {"mode": "prompt", "app": "", "raw": "r", "text": "t", "ok": True}
+    ai.append_history(config, entry | {"raw": "old"}, now - timedelta(days=40))
+    ai.append_history(config, entry | {"raw": "first"}, now - timedelta(days=1))
+    ai.append_history(config, entry | {"raw": "second"}, now)
+    assert [e["raw"] for _, e in ai.numbered(ai.read_history())] == ["second", "first"]
+    ai.append_history(config | {"history": {"enable": False}}, entry, now)
+    assert len(ai.read_history()) == 2
+
+    # The eval gate catches dropped technical terms and slow rewrites.
+    raw = "update modules/home/default.nix and pass --no-link to nix build"
+    summary, rows = ai.evaluate([raw], lambda r: ("Update default.nix.", True, 500))
+    assert rows[0]["dropped"] == ["--no-link", "modules/home/default.nix"], rows
+    assert not summary["pass"]
+    summary, _ = ai.evaluate([raw], lambda r: (r[:-3], True, 900))
+    assert summary["pass"], summary
+    summary, _ = ai.evaluate([raw], lambda r: (r[:-3], True, 2500))
+    assert not summary["pass"]
+
+
 def check_privacy():
     privacy = runpy.run_path(
         str(root / "modules/home/programs/graphical/bars/waybar/modules/privacy.py")
@@ -1038,6 +1118,7 @@ def check_privacy():
 
 
 check_privacy()
+check_voxtype_ai()
 
 # Native Wlogout layout is newline-separated objects, not a JSON array.
 layout = [json.loads(line) for line in data["wlogout"].splitlines()]

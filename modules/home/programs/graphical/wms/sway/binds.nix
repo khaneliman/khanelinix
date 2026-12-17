@@ -37,6 +37,7 @@ in
           voxtype-cancel = "voxtype record cancel";
           voxtype-stop = "voxtype record stop";
           voxtype-learn = "voxtype learn --from-selection";
+          voxtype-dictate = "voxtype-ai dictate";
           listOrFallback = list: fallback: if list == [ ] then fallback else builtins.elemAt list 0;
 
           # utility commands
@@ -209,12 +210,16 @@ in
             })
             (lib.mkOptionDefault (
               lib.optionalAttrs config.khanelinix.services.voxtype.enable {
-                "F13" = "exec ${mkStartCommand voxtype-toggle}";
-                "Ctrl+Alt+d" = "exec ${mkStartCommand voxtype-toggle}";
+                # Starts in the mode the AI toggle or per-app rules select.
+                "F13" = "exec ${mkStartCommand voxtype-dictate}";
+                "Ctrl+Alt+d" = "exec ${mkStartCommand voxtype-dictate}";
                 "F14" = "exec ${mkStartCommand voxtype-cancel}";
                 "Ctrl+Alt+Shift+d" = "exec ${mkStartCommand voxtype-cancel}";
                 # Select a corrected dictation, then teach VoxType the fixes.
                 "Ctrl+Alt+f" = "exec ${mkStartCommand voxtype-learn}";
+                # Pick an AI mode for the next dictation, or flip AI dictation.
+                "F15" = "mode voxtype_mode";
+                "Ctrl+Alt+m" = "mode voxtype_mode";
               }
             ))
             (lib.mkOptionDefault (
@@ -262,6 +267,17 @@ in
               "Ctrl+Alt+Shift+d" = "exec ${mkStartCommand voxtype-cancel}, mode default";
               "F12" = "exec ${mkStartCommand voxtype-cancel}, mode default";
             };
+
+            voxtype_mode = lib.optionalAttrs config.khanelinix.services.voxtype.enable (
+              lib.mapAttrs' (
+                name: mode:
+                lib.nameValuePair mode.key "exec ${mkStartCommand "voxtype-ai dictate --mode ${name}"}, mode default"
+              ) (lib.filterAttrs (_: mode: mode.key != null) config.khanelinix.services.voxtype.ai.modes)
+              // {
+                "f" = "exec ${mkStartCommand "voxtype-ai toggle"}, mode default";
+                "Escape" = "mode default";
+              }
+            );
 
             voxtype_suppress = lib.optionalAttrs config.khanelinix.services.voxtype.enable {
               "Super_L" = "nop";

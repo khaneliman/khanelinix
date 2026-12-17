@@ -165,14 +165,23 @@ in
         };
 
         voxtypeBinds = lib.optionalAttrs config.khanelinix.services.voxtype.enable {
+          # Starts or stops in the mode the AI toggle or per-app rules select.
           "F13".spawn = [
-            "voxtype"
-            "record"
-            "toggle"
+            "voxtype-ai"
+            "dictate"
           ];
           "Ctrl+Alt+D".spawn = [
-            "voxtype"
-            "record"
+            "voxtype-ai"
+            "dictate"
+          ];
+          # Niri has no modal keymaps, so it gets the AI toggle without the
+          # per-mode submap.
+          "F15".spawn = [
+            "voxtype-ai"
+            "toggle"
+          ];
+          "Ctrl+Alt+M".spawn = [
+            "voxtype-ai"
             "toggle"
           ];
           "F14".spawn = [

@@ -36,6 +36,8 @@ let
   );
 in
 {
+  imports = [ ./ai.nix ];
+
   options.khanelinix.services.voxtype = {
     enable = lib.mkEnableOption "Voxtype speech-to-text daemon";
   };

@@ -127,6 +127,21 @@ let
       (mkIf hasAgendaTooltip calendar-module.module)
       privacy-module
       (mkIf tailscale-module.enabled tailscale-module.module)
+      (mkIf (config.khanelinix.services.voxtype.enable or false) {
+        "custom/voxtype-ai" =
+          let
+            inherit (config.khanelinix.services.voxtype) ai;
+          in
+          {
+            exec = "${lib.getExe ai.package} status";
+            return-type = "json";
+            format = "{}";
+            interval = "once";
+            signal = ai.waybarSignal;
+            on-click = "${lib.getExe ai.package} toggle";
+            tooltip = true;
+          };
+      })
       custom-modules
       default-modules
       group-modules

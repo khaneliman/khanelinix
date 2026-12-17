@@ -36,6 +36,7 @@
       ++ lib.optionals (config.services.swaync.enable && config.khanelinix.suites.wlroots.enable) [
         "custom/meeting"
       ]
+      ++ lib.optionals (config.khanelinix.services.voxtype.enable or false) [ "custom/voxtype-ai" ]
       ++ [
         "custom/recording"
         "custom/privacy"

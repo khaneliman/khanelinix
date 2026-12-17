@@ -78,6 +78,8 @@ def describe(command, levels):
         "voxtype record toggle": "Toggle dictation (Voxtype)",
         "voxtype record cancel": "Cancel dictation (Voxtype)",
         "voxtype record stop": "Finish dictation (Voxtype)",
+        "voxtype-ai dictate": "Toggle dictation in the selected mode (Voxtype)",
+        "voxtype-ai toggle": "Toggle AI dictation (Voxtype)",
         "kill": "Close window",
         "kitty": "Open terminal (kitty)",
         "firefox": "Open browser (firefox)",

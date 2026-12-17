@@ -156,6 +156,10 @@ let
         from = "$voxtype-learn";
         to = "voxtype learn --from-selection";
       }
+      {
+        from = "$voxtype-dictate";
+        to = "voxtype-ai dictate";
+      }
     ];
 
   replaceCommandVars =
@@ -408,12 +412,26 @@ in
               # that does not involve Super/Windows.
               # Fallback chords use Ctrl+Alt, not Super: a Super tap leaks to
               # Citrix/RDP sessions and opens the Windows Start menu.
-              (mkExecBind "" "F13" "$voxtype-toggle")
-              (mkExecBind "CTRL_ALT" "D" "$voxtype-toggle")
+              # Starts in the mode the AI toggle or per-app rules select.
+              (mkExecBind "" "F13" "$voxtype-dictate")
+              (mkExecBind "CTRL_ALT" "D" "$voxtype-dictate")
               (mkExecBind "" "F14" "$voxtype-cancel")
               (mkExecBind "CTRL_ALT_SHIFT" "D" "$voxtype-cancel")
               # Select a corrected dictation, then teach VoxType the fixes.
               (mkExecBind "CTRL_ALT" "F" "$voxtype-learn")
+              # Pick an AI mode for the next dictation, or flip AI dictation.
+              (mkBind {
+                mods = "";
+                key = "F15";
+                dispatcher = "submap";
+                args = "voxtype_mode";
+              })
+              (mkBind {
+                mods = "CTRL_ALT";
+                key = "M";
+                dispatcher = "submap";
+                args = "voxtype_mode";
+              })
             ];
 
             # Background tools binds (background-graphical.slice)
@@ -846,6 +864,26 @@ in
                 args = "reset";
               })
             ];
+          };
+        };
+
+        voxtype_mode = lib.mkIf config.khanelinix.services.voxtype.enable {
+          onDispatch = "reset";
+          settings = {
+            bind = map mkLuaBind (
+              lib.mapAttrsToList (name: mode: mkExecBind "" mode.key "voxtype-ai dictate --mode ${name}") (
+                lib.filterAttrs (_: mode: mode.key != null) config.khanelinix.services.voxtype.ai.modes
+              )
+              ++ [
+                (mkExecBind "" "F" "voxtype-ai toggle")
+                (mkBind {
+                  mods = "";
+                  key = "escape";
+                  dispatcher = "submap";
+                  args = "reset";
+                })
+              ]
+            );
           };
         };
 
