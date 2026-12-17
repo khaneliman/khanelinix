@@ -18,7 +18,14 @@ let
     );
     niri."" = niri.settings.binds;
   };
-  index = pkgs.writeText "desktop-shortcuts.json" (builtins.toJSON bindings);
+  index = pkgs.writeText "desktop-shortcuts.json" (
+    builtins.toJSON {
+      inherit bindings;
+      levels = lib.mapAttrs' (_: key: lib.nameValuePair "desktop-level ${key.action}" key.description) (
+        import ../../wms/level-keys.nix
+      );
+    }
+  );
 in
 pkgs.writeShellScriptBin "desktop-shortcuts" ''
   exec ${lib.getExe pkgs.python3} -I ${./shortcuts.py} ${./window-actions.py} ${index}

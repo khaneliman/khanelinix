@@ -48,7 +48,7 @@ def actions(desktop, bindings):
         yield from bindings.items()
 
 
-def describe(command):
+def describe(command, levels):
     command = re.sub(r"/nix/store/[^/\s]+/bin/|/nix/store/[a-z0-9]+-", "", command)
     command = re.sub(
         r"^(?:exec |run-as-service |uwsm app .*? -- |(?:bash|sh) -l?c '?)+", "", command
@@ -60,18 +60,24 @@ def describe(command):
         return "Color picker"
     if "swaymsg -t get_tree" in command or "hyprprop" in command:
         return "Inspect active window"
-    if re.search(r"\b(grim|grimblast|hyprshot)\b", command):
-        target = "screen"
-        if re.search(r"slurp|region|area", command):
-            target = "area"
-        elif re.search(r"active|window", command):
-            target = "window"
-        if re.search(r"satty|swappy", command):
-            return f"Annotate {target} screenshot"
-        if re.search(r"wl-copy|clipboard-only|copy ", command):
-            return f"Copy {target} screenshot to clipboard"
-        return f"Save {target} screenshot"
+    if capture := re.fullmatch(r"desktop-capture (area|window|screen) (\w+)", command):
+        target = {"area": "selection", "window": "active window", "screen": "display"}[
+            capture[1]
+        ]
+        return f"{capture[2].capitalize()} {target} screenshot"
+    if command in levels:
+        return levels[command]
     return {
+        "desktop-shortcuts": "Search keyboard shortcuts",
+        "window-actions": "Find window",
+        "record_screen options": "Recording options: area, display and audio",
+        "record_screen screen": "Record display with desktop audio",
+        "record_screen area": "Record area (silent)",
+        "record_screen stop": "Stop recording",
+        "screenshot show-pointer=False": "Open native screenshot picker",
+        "voxtype record toggle": "Toggle dictation (Voxtype)",
+        "voxtype record cancel": "Cancel dictation (Voxtype)",
+        "voxtype record stop": "Finish dictation (Voxtype)",
         "kill": "Close window",
         "kitty": "Open terminal (kitty)",
         "firefox": "Open browser (firefox)",
@@ -81,15 +87,38 @@ def describe(command):
     }.get(command, command)
 
 
-def rows(desktop, groups):
+def key_name(combo):
+    aliases = {
+        "Mod4": "Super",
+        "Mod": "Super",
+        "SUPER": "Super",
+        "SHIFT": "Shift",
+        "ALT": "Alt",
+        "CTRL": "Ctrl",
+        "Control": "Ctrl",
+        "semicolon": ";",
+        "slash": "/",
+        "period": ".",
+        "comma": ",",
+        "SPACE": "Space",
+        "RETURN": "Enter",
+        "Return": "Enter",
+    }
+    keys = combo.removeprefix("--no-repeat ").replace(" + ", "+").split("+")
+    return "+".join(
+        aliases.get(key, key.upper() if len(key) == 1 else key) for key in keys
+    )
+
+
+def rows(desktop, groups, levels):
     shortcuts = {}
     triggers = {}
     for mode, bindings in groups.items():
         for key, command in actions(desktop, bindings):
             if not command or command in ("nop", "true"):
                 continue
-            key = key.replace(" + ", "+")
-            label = describe(command)
+            key = key_name(key)
+            label = describe(command, levels)
             if not mode and label.startswith(("mode ", "submap ")):
                 triggers[label.split(" ", 1)[1]] = key
             shortcuts.setdefault((mode, key), []).append(label)
@@ -106,8 +135,11 @@ def main():
     picker = runpy.run_path(sys.argv[1])
     desktop = picker["compositor"]().__name__
     with open(sys.argv[2]) as index:
-        groups = json.load(index).get(desktop, {})
-    picker["choose"](f"{desktop.title()} shortcuts", rows(desktop, groups))
+        data = json.load(index)
+    groups = data["bindings"].get(desktop, {})
+    picker["choose"](
+        f"{desktop.title()} shortcuts", rows(desktop, groups, data["levels"])
+    )
 
 
 if __name__ == "__main__":
