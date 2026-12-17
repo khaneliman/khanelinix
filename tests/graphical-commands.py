@@ -78,6 +78,17 @@ with open(os.environ["CALL_LOG"], "a") as out:
     out.write(json.dumps(call) + "\\n")
 if name == "pkill":
     sys.exit(int(os.environ.get("PKILL_RESULT", "1")))
+elif name == "niri" and "DISPLAY_LAYOUT" in os.environ:
+    # Unplug the secondary output as soon as the preview disables it.
+    disconnected = '"off"' in Path(os.environ["CALL_LOG"]).read_text()
+    if sys.argv[-1] == "outputs":
+        outputs = json.loads(os.environ["DISPLAY_LAYOUT"])
+        if disconnected:
+            del outputs["DP-2"]
+        print(json.dumps(outputs))
+    else:
+        missing = disconnected and "DP-2" in sys.argv and "off" not in sys.argv
+        print(json.dumps("OutputWasMissing" if missing else "Applied"))
 elif name in ("niri", "swaymsg", "hyprctl") and "MONITORS" in os.environ:
     print(os.environ["MONITORS"])
 elif name == "niri" and sys.argv[1:] == ["msg", "--json", "event-stream"]:
@@ -234,6 +245,28 @@ def run(command, extra=None, check=True):
         assert result.returncode == 0, (command, result.stderr)
     return result, calls
 
+
+# A canceled preview must clear the off flag even for an unplugged Niri output.
+layout = [
+    {
+        "name": name,
+        "mode": {"width": width, "height": 1080, "refresh": 60},
+        "position": {"x": x, "y": 0},
+        "scale": 1,
+    }
+    for name, width, x in (("DP-1", 2560, 0), ("DP-2", 1920, 2560))
+]
+observed = {
+    o["name"]: {"current_mode": 0, "modes": [o["mode"]], "logical": {"scale": 1}}
+    for o in layout
+}
+profiles = root / "modules/home/system/display/display-profiles.py"
+_, calls = run(
+    [sys.executable, str(profiles), json.dumps(layout), "ultrawide"],
+    {"XDG_CURRENT_DESKTOP": "niri", "DISPLAY_LAYOUT": json.dumps(observed)},
+)
+assert [c["argv"][4] for c in calls if "DP-2" in c["argv"]][-1] == "on"
+assert any(c["name"] == "zenity" and "--default-cancel" in c["argv"] for c in calls)
 
 # Stale sockets must not direct dictation hooks to a different compositor.
 for desktop, tool, reset in (
