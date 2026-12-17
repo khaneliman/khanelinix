@@ -10,6 +10,7 @@ let
   inherit (lib.khanelinix) suiteProfileIncludes;
 
   cfg = config.khanelinix.programs.graphical.launchers.vicinae;
+  workspacePalette = cfg.workspacePalette.enable && pkgs.stdenv.hostPlatform.isLinux;
   raycastRev = "fcd7c9490d3e3c5877c063e2088b55ef293fbf91";
   businessIncludes = suiteProfileIncludes config config.khanelinix.suites.business;
   socialIncludes = suiteProfileIncludes config config.khanelinix.suites.social;
@@ -167,7 +168,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    xdg.dataFile = lib.mkIf (cfg.workspacePalette.enable && pkgs.stdenv.hostPlatform.isLinux) (
+    home.packages = lib.optional workspacePalette (
+      pkgs.writeShellScriptBin "window-actions" ''
+        exec ${lib.getExe pkgs.python3} -I ${./window-actions.py} "$@"
+      ''
+    );
+
+    xdg.dataFile = lib.mkIf workspacePalette (
       builtins.listToAttrs (
         lib.optionals (wms.hyprland.enable || wms.niri.enable || wms.sway.enable) captureScripts
         ++ sessionScripts
