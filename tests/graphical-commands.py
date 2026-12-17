@@ -647,11 +647,25 @@ assert [c["name"] for c in launch(area, CANCEL="1")] == ["slurp"]
 result, calls = run(screen["command"], {"CAPTURE_ERROR": "1"}, check=False)
 assert result.returncode and [c["name"] for c in calls] == ["swaync-client", "grim"]
 
+
 # Run the recorder body with a private state directory and stubbed recording/save tools.
+def check_recording(calls, target, device="@DEFAULT_MONITOR@"):
+    (argv,) = (c["argv"] for c in calls if c["name"] == "wl-screenrec")
+    assert argv[-2:] == target, argv
+    if device is None:
+        assert not any(arg.startswith("--audio") for arg in argv), argv
+    else:
+        assert "--audio" in argv and "--audio-device" in argv, argv
+        assert argv[argv.index("--audio-device") + 1] == device, argv
+
+
 recorder = scratch / "recorder.sh"
 recorder.write_text(data["recorder"])
-record = ["bash", "-euo", "pipefail", str(recorder), "screen"]
+bash = ["bash", "-euo", "pipefail"]
+record = bash + [str(recorder)]
+screen = record + ["screen"]
 size = {"width": 1920, "height": 1080}
+monitors = [{"name": "DP-1", "focused": True, **size}]
 for desktop, reply, tool in (
     ("niri", {"name": "DP-1", "current_mode": 1, "modes": [None, size]}, "niri"),
     (
@@ -659,10 +673,10 @@ for desktop, reply, tool in (
         [{"focused": False}, {"name": "DP-1", "focused": True, "current_mode": size}],
         "swaymsg",
     ),
-    ("Hyprland", [{"name": "DP-1", "focused": True, **size}], "hyprctl"),
+    ("Hyprland", monitors, "hyprctl"),
 ):
     _, calls = run(
-        record,
+        screen,
         {
             "XDG_CURRENT_DESKTOP": desktop,
             "MONITORS": json.dumps(reply),
@@ -670,24 +684,64 @@ for desktop, reply, tool in (
         },
     )
     assert calls[0]["name"] == tool
-    assert next(c for c in calls if c["name"] == "wl-screenrec")["argv"][-2:] == [
-        "-o",
-        "DP-1",
-    ]
+    check_recording(calls, ["-o", "DP-1"])
     copy = next(c for c in calls if c["name"] == "wl-copy")
     assert copy["stdin"] == "video" and not copy["recorder_lock"], copy
-_, calls = run(record + ["HDMI-1", "1920", "1080"])
+_, calls = run(screen + ["HDMI-1", "1920", "1080"])
 assert not any(c["name"] in ("niri", "swaymsg", "hyprctl") for c in calls)
-assert next(c for c in calls if c["name"] == "wl-screenrec")["argv"][-2:] == [
-    "-o",
-    "HDMI-1",
-]
+check_recording(calls, ["-o", "HDMI-1"])
 for reply in ("[]", "invalid", '[{"name":"DP-1","focused":true,"current_mode":{}}]'):
-    result, calls = run(record, {"SWAYSOCK": "test", "MONITORS": reply}, check=False)
+    result, calls = run(screen, {"SWAYSOCK": "test", "MONITORS": reply}, check=False)
     assert result.returncode and [c["name"] for c in calls] == [
         "swaymsg",
         "notify-send",
     ]
+
+override = {"RECORD_SCREEN_AUDIO_DEVICE": "speakers.monitor"}
+for choice, extra, target, device in (
+    ("Screen|Desktop audio", {}, ["-o", "DP-1"], "@DEFAULT_MONITOR@"),
+    ("Screen|Desktop audio", override, ["-o", "DP-1"], "speakers.monitor"),
+    ("Area|Microphone", override, ["-g", "1,2 30x40"], "@DEFAULT_SOURCE@"),
+    ("Screen|Silent", override, ["-o", "DP-1"], None),
+):
+    _, calls = run(
+        record + ["options"],
+        {"CHOICE": choice, "MONITORS": json.dumps(monitors), **extra},
+    )
+    check_recording(calls, target, device)
+
+# Use the test shell's own PID and output path in /proc, with a fixed elapsed time.
+pid = scratch / "record_screen/pid"
+video = pid.with_name("recording.mp4")
+video.write_text("existing")
+active = bash + [
+    "-c",
+    """
+    kill() { exit 1; }
+    pid="$XDG_RUNTIME_DIR/record_screen/pid"
+    echo "$$" > "$pid"
+    unset EPOCHSECONDS
+    EPOCHSECONDS=$(( $(stat -c %Y "$pid") + ${ELAPSED:-0} ))
+    source "$@"
+    [[ $(<"$pid") == "$$" ]]
+    """,
+    str(video),
+    str(recorder),
+]
+_, (chooser,) = run(active + ["options"])
+assert chooser["name"] == "zenity" and "--forms" in chooser["argv"]
+assert video.read_text() == "existing"
+for seconds, elapsed in (("62", "01:02"), ("3723", "1:02:03")):
+    result, calls = run(active + ["status"], {"ELAPSED": seconds})
+    status = json.loads(result.stdout)
+    assert not calls and status["class"] == "recording"
+    assert status["text"] == f"● {elapsed}", status
+for stale in (pid.read_text().strip(), str(os.getpid()), "invalid"):
+    pid.write_text(stale + "\n")
+    result, calls = run(record + ["status"])
+    assert not calls and json.loads(result.stdout) == {"text": ""}
+pid.unlink()
+video.unlink()
 
 # Native Wlogout layout is newline-separated objects, not a JSON array.
 layout = [json.loads(line) for line in data["wlogout"].splitlines()]
