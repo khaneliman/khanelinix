@@ -8,6 +8,8 @@
 }:
 let
   cfg = config.khanelinix.services.voxtype;
+  inherit (config.khanelinix.programs.graphical) wms;
+  mode = pkgs.writeShellScript "voxtype-mode" (builtins.readFile ./mode.sh);
   hyprlandPackage =
     if osConfig ? programs.hyprland.enable && osConfig.programs.hyprland.enable then
       osConfig.programs.hyprland.package
@@ -64,14 +66,10 @@ in
               pkgs.wl-clipboard
               pkgs.wtype
             ]
-            ++ lib.optional config.khanelinix.programs.graphical.wms.hyprland.enable hyprlandPackage
-            ++ lib.optional (
-              !config.khanelinix.programs.graphical.wms.hyprland.enable
-              && config.khanelinix.programs.graphical.wms.sway.enable
-            ) config.wayland.windowManager.sway.package
+            ++ lib.optional wms.hyprland.enable hyprlandPackage
+            ++ lib.optional wms.sway.enable config.wayland.windowManager.sway.package
           );
         };
-        wayland.display = "wayland-1";
         settings = lib.mkMerge [
           {
             state_file = "auto";
@@ -112,25 +110,12 @@ in
             };
           }
 
-          (lib.mkIf config.khanelinix.programs.graphical.wms.hyprland.enable {
+          (lib.mkIf (wms.hyprland.enable || wms.sway.enable) {
             output = {
-              pre_recording_command = "hyprctl --instance 0 dispatch 'hl.dsp.submap(\"voxtype_suppress\")'";
-              post_output_command = "hyprctl --instance 0 dispatch 'hl.dsp.submap(\"reset\")'";
+              pre_recording_command = "${mode} voxtype_suppress";
+              post_output_command = "${mode} reset";
             };
           })
-
-          (lib.mkIf
-            (
-              !config.khanelinix.programs.graphical.wms.hyprland.enable
-              && config.khanelinix.programs.graphical.wms.sway.enable
-            )
-            {
-              output = {
-                pre_recording_command = "swaymsg mode voxtype_suppress";
-                post_output_command = "swaymsg mode default";
-              };
-            }
-          )
         ];
       };
 
