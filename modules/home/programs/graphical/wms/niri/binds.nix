@@ -191,6 +191,9 @@ in
         };
       in
       launcherBinds
+      // lib.mapAttrs' (key: command: lib.nameValuePair "Mod+${key}" { spawn = command; }) (
+        import ../palette-keys.nix config
+      )
       // pickerBind
       // voxtypeBinds
       // lib.mapAttrs (_: key: {

@@ -102,6 +102,11 @@ in
         {
           keybindings = lib.mkMerge [
             (lib.mkOptionDefault (
+              lib.mapAttrs' (key: command: lib.nameValuePair "${swayCfg.modifier}+${key}" "exec ${command}") (
+                import ../palette-keys.nix config
+              )
+            ))
+            (lib.mkOptionDefault (
               lib.mapAttrs (_: key: "exec desktop-level ${key.action}") (import ../level-keys.nix)
             ))
             (

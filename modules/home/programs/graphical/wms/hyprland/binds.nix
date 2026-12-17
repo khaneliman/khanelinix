@@ -458,7 +458,8 @@ in
               in
               lib.optional (count > 0) (mkExecBind "CTRL" "SPACE" "$($launcher)")
               ++ lib.optional (count > 1) (mkExecBind "ALT" "SPACE" "$($launcher-alt)")
-              ++ lib.optional (count > 2) (mkExecBind "$mainMod" "SPACE" "$($launcher-backup)");
+              ++ lib.optional (count > 2) (mkExecBind "$mainMod" "SPACE" "$($launcher-backup)")
+              ++ lib.mapAttrsToList (mkExecBind "$mainMod") (import ../palette-keys.nix config);
 
             # App launch binds
             appBinds = [
