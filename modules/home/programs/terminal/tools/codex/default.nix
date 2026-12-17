@@ -88,19 +88,6 @@ let
     + lib.optionalString gatewayEnabled (
       " -c " + lib.escapeShellArg "model_catalog_json=${builtins.toJSON gateway.bundledCatalogPath}"
     );
-  codexRepairMessageIds = pkgs.writeShellApplication {
-    name = "codex-repair-message-ids";
-    runtimeInputs = with pkgs; [
-      coreutils
-      findutils
-      jq
-      lsof
-    ];
-    text = ''
-      codex_home_default=${lib.escapeShellArg codexConfigPath}
-      ${builtins.readFile ./repair-message-ids.sh}
-    '';
-  };
   disabledSystemSkillConfig = map (name: {
     path = "${codexConfigPath}/skills/.system/${name}/SKILL.md";
     enabled = false;
@@ -210,16 +197,15 @@ in
           '') (lib.attrNames aiTools.codex.plugins)
         );
 
-        # Mutable settings keep keys dropped from `settings`. A retained local
-        # catalog replaces the account catalog and hides entitled models.
-        codexDropManagedCatalog = lib.hm.dag.entryAfter [ "codexMutableSettings" ] (
+        # Mutable settings retain removed keys; prune retired Nix-managed agent
+        # roles whose store files will no longer stay pinned.
+        codexPruneRetiredAgents = lib.hm.dag.entryAfter [ "codexMutableSettings" ] (
           lib.hm.generators.mkImpureConfigMerger {
             inherit pkgs;
             format = "toml";
             empty = "{}";
             jqOperation = ''
               $dynamic
-              | if .features.multi_agent == true then del(.features.multi_agent) else . end
               | if (.agents | type) == "object" then
                   .agents |= with_entries(select(
                     .key as $name
@@ -230,16 +216,11 @@ in
                             else true end)
                   ))
                 else . end
-              | if (.model_catalog_json // "" | startswith(${builtins.toJSON gateway.catalogPrefix})) then
-                del(.model_catalog_json)
-              else
-                .
-              end
             '';
             path = "${codexConfigPath}/config.toml";
             staticSettings = tomlFormat.generate "codex-no-settings" { };
             mode = "600";
-            verboseMsg = "Pruning retired managed Codex settings";
+            verboseMsg = "Pruning retired managed Codex agent roles";
           }
         );
       }
@@ -259,16 +240,14 @@ in
           || verboseEcho "codex-browser-use-linux-chromium install failed (non-fatal); run codex-browser-doctor"
         '';
       };
-      packages = [
-        codexRepairMessageIds
-      ]
-      ++ lib.optionals gatewayEnabled [
-        gateway.direct
-        gateway.command
-      ]
-      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-        pkgs.khanelinix.codex-browser-use-linux-chromium
-      ];
+      packages =
+        lib.optionals gatewayEnabled [
+          gateway.direct
+          gateway.command
+        ]
+        ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+          pkgs.khanelinix.codex-browser-use-linux-chromium
+        ];
       shellAliases = {
         codex-daybreak = "codex --strict-config --profile daybreak";
         codex-deep = "codex --strict-config --profile deep";

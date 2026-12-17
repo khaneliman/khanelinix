@@ -110,7 +110,6 @@ let
 in
 {
   inherit
-    catalogPrefix
     catalogPath
     bundledCatalogPath
     modelAlias
