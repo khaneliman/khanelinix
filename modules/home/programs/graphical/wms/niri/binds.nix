@@ -197,6 +197,7 @@ in
       // pickerBind
       // voxtypeBinds
       // lib.mapAttrs (_: key: {
+        _props.repeat = key.repeat;
         spawn = [
           "desktop-level"
           key.action
@@ -211,10 +212,13 @@ in
         "Mod+B".spawn = browserCommand;
         "Mod+Shift+E".spawn = explorerCommand;
         "Mod+L".spawn = lockCommand;
-        "Mod+Shift+M".spawn = [
-          "desktop-level"
-          "mic"
-        ];
+        "Mod+Shift+M" = {
+          _props.repeat = false;
+          spawn = [
+            "desktop-level"
+            "mic"
+          ];
+        };
         "Mod+N".spawn = notificationCommand;
         "Mod+V".spawn = [
           "sh"

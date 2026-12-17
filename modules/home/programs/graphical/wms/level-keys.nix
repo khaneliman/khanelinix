@@ -1,5 +1,8 @@
 let
-  key = action: description: { inherit action description; };
+  key = action: description: {
+    inherit action description;
+    repeat = action != "mute" && action != "mic";
+  };
 in
 {
   XF86AudioRaiseVolume = key "up" "Raise volume";

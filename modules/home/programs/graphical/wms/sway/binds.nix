@@ -107,7 +107,10 @@ in
               )
             ))
             (lib.mkOptionDefault (
-              lib.mapAttrs (_: key: "exec desktop-level ${key.action}") (import ../level-keys.nix)
+              lib.mapAttrs' (
+                name: key:
+                lib.nameValuePair "${lib.optionalString (!key.repeat) "--no-repeat "}${name}" "exec desktop-level ${key.action}"
+              ) (import ../level-keys.nix)
             ))
             (
               let
@@ -146,7 +149,7 @@ in
               "${swayCfg.modifier}+e" = "exec ${mkStartCommand { slice = "b"; } "${swayCfg.terminal} yazi"}";
               "${swayCfg.modifier}+Control+l" = mkForce "exec ${screen-locker} --grace 0";
               "${swayCfg.modifier}+t" = "exec ${mkStartCommand { slice = "b"; } "${swayCfg.terminal} btop"}";
-              "${swayCfg.modifier}+Shift+m" = "exec desktop-level mic";
+              "--no-repeat ${swayCfg.modifier}+Shift+m" = "exec desktop-level mic";
               "${swayCfg.modifier}+n" = "exec ${notification_center} -t -sw";
               "${swayCfg.modifier}+v" = "exec ${cliphist}";
               "${swayCfg.modifier}+w" = "exec ${mkStartCommand looking-glass}";

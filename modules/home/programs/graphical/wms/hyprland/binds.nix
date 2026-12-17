@@ -873,11 +873,7 @@ in
               args = "desktop-level ${binding.action}";
               flags = {
                 locked = binding.action != "mic";
-                repeating =
-                  !lib.elem binding.action [
-                    "mute"
-                    "mic"
-                  ];
+                repeating = binding.repeat;
               };
             })
           ) (import ../level-keys.nix)

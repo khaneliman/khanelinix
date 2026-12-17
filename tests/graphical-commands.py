@@ -341,7 +341,10 @@ for key, action, change in (
 ):
     argv = ["desktop-level", action]
     assert data["niri"]["argv"][key] == argv
-    assert binds[key] == "exec " + " ".join(argv)
+    repeat = action not in ("mute", "mic")
+    sway_key = key if repeat else f"--no-repeat {key}"
+    assert binds[sway_key] == "exec " + " ".join(argv)
+    assert f"{key} repeat={str(repeat).lower()}" in data["niri"]["kdl"]
     _, calls = run(["bash", "-eu", str(levels), action])
     assert [calls[0]["name"], *calls[0]["argv"]] == change.split()
     assert calls[-1]["name"] == "swayosd-client"
@@ -350,7 +353,9 @@ for key, action, change in (
     )
     assert dispatch["expr"] == f'hl.dsp.exec_cmd("run-as-service {" ".join(argv)}")'
     assert flags.get("locked", False) == (action != "mic")
-    assert flags.get("repeating", False) == (action not in ("mute", "mic"))
+    assert flags.get("repeating", False) == repeat
+assert binds["--no-repeat Mod4+Shift+m"] == "exec desktop-level mic"
+assert "Mod+Shift+M repeat=false" in data["niri"]["kdl"]
 assert binds["Mod4+u"] == "output * power on"
 for workspace in range(1, 11):
     digit = workspace % 10
