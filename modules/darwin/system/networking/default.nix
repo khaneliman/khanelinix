@@ -87,7 +87,6 @@ in
           echo >&2 "Skipping Application Firewall audit: socketfilterfw is unavailable."
         else
           applicationFirewallAllowedApps="${applicationFirewallAllowedAppsFile}"
-          backupDir="/var/backups/khanelinix-alf"
 
           "$alf" --listapps \
             | /usr/bin/sed -n 's/^[[:space:]]*[0-9][0-9]*[[:space:]]:[[:space:]]//p' \
@@ -118,49 +117,12 @@ in
 
           while IFS= read -r allowedApp; do
             if [ -e "$allowedApp" ]; then
-              resolvedApp="$(${lib.getExe' pkgs.coreutils "readlink"} -f "$allowedApp")"
-              case "$resolvedApp" in
-                /nix/store/*)
-                  if [ -f "$resolvedApp" ] && [ "$(/usr/bin/stat -f %l "$resolvedApp")" -gt 1 ]; then
-                    indexHash="$("${lib.getExe' config.nix.package "nix"}" hash path --type sha256 --base32 "$resolvedApp")"
-                    indexPath="/nix/store/.links/$indexHash"
-                    if [ -f "$indexPath" ] && [ ! -L "$indexPath" ] \
-                      && [ "$(/usr/bin/stat -f '%d:%i' "$resolvedApp")" = "$(/usr/bin/stat -f '%d:%i' "$indexPath")" ]; then
-                      # Remove only the optimiser's alias, not the store file.
-                      # ALF otherwise scans .links during code identity discovery.
-                      /usr/bin/install -d -m 0700 -o root -g wheel "$backupDir"
-                      if ! /usr/bin/cmp -s "$indexPath" "$backupDir/$indexHash"; then
-                        backupTmp="$(/usr/bin/mktemp "$backupDir/.$indexHash.XXXXXX")"
-                        if ! /bin/cp "$indexPath" "$backupTmp" \
-                          || ! /usr/bin/cmp -s "$indexPath" "$backupTmp"; then
-                          /bin/rm -f "$backupTmp"
-                          echo >&2 "Failed to back up optimiser index entry for $allowedApp"
-                          exit 1
-                        fi
-                        /bin/mv -f "$backupTmp" "$backupDir/$indexHash"
-                      fi
-                      /usr/bin/cmp "$indexPath" "$backupDir/$indexHash"
-                      # Persist the restart until it succeeds, even if activation
-                      # stops after unlinking or the firewall cannot be restarted.
-                      /usr/bin/touch "$backupDir/restart-needed"
-                      /bin/rm -f "$indexPath"
-                      echo >&2 "Removed backed-up optimiser index entry for $allowedApp"
-                    fi
-                  fi
-                  ;;
-              esac
               "$alf" --add "$allowedApp" >/dev/null 2>&1 || true
               "$alf" --unblockapp "$allowedApp" >/dev/null 2>&1 || true
             else
               echo >&2 "Skipping missing Application Firewall app: $allowedApp"
             fi
           done < "$applicationFirewallAllowedApps"
-
-          if [ -e "$backupDir/restart-needed" ]; then
-            # A queued identity lookup can remain stuck after unlinking its alias.
-            /usr/bin/killall socketfilterfw
-            /bin/rm -f "$backupDir/restart-needed"
-          fi
         fi
 
         anchorName="khanelinix-exo"

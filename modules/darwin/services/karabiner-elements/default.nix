@@ -78,20 +78,6 @@ in
       pkgutil --forget org.pqrs.Karabiner-Elements > /dev/null 2>&1 || true
       pkgutil --forget org.pqrs.Karabiner-DriverKit-VirtualHIDDevice > /dev/null 2>&1 || true
 
-      # Unload legacy launchd jobs from pre-16 installs and old module
-      # revisions. bootout is a no-op when the label is absent; stale
-      # enable-override records persist in launchd's database and are inert.
-      for label in org.pqrs.karabiner.karabiner_grabber org.pqrs.karabiner.karabiner_observer org.nixos.setsuid_karabiner_session_monitor; do
-        launchctl bootout system/"$label" 2> /dev/null || true
-      done
-      # Activation PATH provides GNU stat; BSD stat owns the -f format flag.
-      consoleUserUid=$(/usr/bin/stat -f %u /dev/console || echo 0)
-      if [ "$consoleUserUid" != "0" ]; then
-        for label in org.pqrs.karabiner.karabiner_session_monitor org.nixos.activate_karabiner_system_ext org.nixos.karabiner_non_privileged_agents_v2; do
-          launchctl bootout gui/"$consoleUserUid"/"$label" 2> /dev/null || true
-        done
-      fi
-
       # Missing trees also force a refresh; the marker alone cannot see
       # out-of-band deletion or a partially copied tree from an aborted run.
       if [ "$(cat '${packageMarker}' 2> /dev/null)" != '${cfg.package}' ] \

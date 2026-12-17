@@ -47,25 +47,11 @@ in
         lib.mkAfter ''
           autoMaster="/etc/auto_master"
           autoMasterEntry="/Volumes/austinserver auto_austinserver -nosuid"
-          staleAutoMasterEntry="/mnt auto_austinserver -nobrowse,nosuid"
-          staleSyntheticFile="/etc/synthetic.d/khanelinix-mnt"
 
           echo >&2 "Configuring austinserver autofs mounts..."
 
-          if [ -f "$staleSyntheticFile" ]; then
-            /bin/rm -f "$staleSyntheticFile"
-            echo >&2 "Removed stale /mnt synthetic mountpoint manifest."
-          fi
-
           if [ ! -f "$autoMaster" ]; then
             /usr/bin/touch "$autoMaster"
-          fi
-
-          if /usr/bin/grep -Fxq "$staleAutoMasterEntry" "$autoMaster"; then
-            autoMasterTmp="$(/usr/bin/mktemp /tmp/khanelinix-auto-master.XXXXXX)"
-            /usr/bin/grep -Fxv "$staleAutoMasterEntry" "$autoMaster" > "$autoMasterTmp" || true
-            /bin/cat "$autoMasterTmp" > "$autoMaster"
-            /bin/rm -f "$autoMasterTmp"
           fi
 
           if ! /usr/bin/grep -Fq "$autoMasterEntry" "$autoMaster"; then
@@ -84,27 +70,13 @@ in
           cleanupAustinserverAutofs() (
             autoMaster="/etc/auto_master"
             autoMasterEntry="/Volumes/austinserver auto_austinserver -nosuid"
-            staleAutoMasterEntry="/mnt auto_austinserver -nobrowse,nosuid"
-            staleSyntheticFile="/etc/synthetic.d/khanelinix-mnt"
-            changed=0
 
-            if [ -f "$staleSyntheticFile" ]; then
-              /bin/rm -f "$staleSyntheticFile"
-              changed=1
-            fi
-
-            if [ -f "$autoMaster" ] && /usr/bin/grep -Fxq \
-              -e "$autoMasterEntry" -e "$staleAutoMasterEntry" "$autoMaster"; then
+            if [ -f "$autoMaster" ] && /usr/bin/grep -Fxq "$autoMasterEntry" "$autoMaster"; then
               autoMasterTmp="$(/usr/bin/mktemp /tmp/khanelinix-auto-master.XXXXXX)"
               trap '/bin/rm -f "$autoMasterTmp"' EXIT
-              /usr/bin/grep -Fxv -e "$autoMasterEntry" -e "$staleAutoMasterEntry" \
-                "$autoMaster" > "$autoMasterTmp" || test "$?" -eq 1
+              /usr/bin/grep -Fxv "$autoMasterEntry" "$autoMaster" > "$autoMasterTmp" || test "$?" -eq 1
               /bin/cp "$autoMaster" "$autoMaster.khanelinix.bak"
               /bin/cat "$autoMasterTmp" > "$autoMaster"
-              changed=1
-            fi
-
-            if [ "$changed" -eq 1 ]; then
               echo >&2 "Removing austinserver autofs mounts..."
               /usr/sbin/automount -vc
             fi
