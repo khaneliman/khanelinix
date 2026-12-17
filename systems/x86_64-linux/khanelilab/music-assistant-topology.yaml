@@ -1,0 +1,139 @@
+# Secret-free declarative export of Music Assistant UI customizations from
+# AustinServer (captured 2026-12-16).
+#
+# Music Assistant atomically rewrites /mnt/pool/appdata/music-assistant/settings.json
+# together with its Fernet encryption key, encrypted provider credentials,
+# server_id, and volatile discovery state. Retain that directory across cutover
+# rather than mounting this file over settings.json.
+core:
+  ai:
+    speech_engine: hass/tts.piper
+  metadata:
+    language: en_US
+configured_providers:
+  music:
+    - domain: plex
+      local_server_port: 32400
+      local_server_ssl: false
+    - domain: ytmusic
+      po_token_server_url: http://127.0.0.1:4416
+    - domain: apple_music
+  plugins:
+    - hass
+    - mcp_server
+    - party
+    - radio_playlist
+    - recommendations
+  players:
+    - airplay
+    - chromecast
+    - dlna
+    - hass_players
+    - sendspin
+    - sync_group
+player_overrides:
+  sendspin_cast_opt_in:
+    - player_id: plc031c77b5c05
+      role: Kitchen display
+      model: Google Nest Hub
+    - player_id: pldff50d5aef29
+      role: Office speaker
+      model: Google Nest Mini
+    - player_id: pl5a2b07d8b0ab
+      role: Home Theater speaker
+      model: Google Nest Mini
+    - player_id: pl26f87aab7010
+      role: Upstairs bedroom speaker 1
+      model: Google Nest Mini
+    - player_id: pl2b957f4073c2
+      role: Upstairs bedroom speaker 2
+      model: Google Nest Mini
+  disabled_players:
+    - player_id: pl69e5d45e7111
+      role: Laptop AirPlay receiver
+      provider: airplay
+  disabled_protocols:
+    - player_id: pl1684360b16e2
+      role: Home Theater TV
+      provider: chromecast
+sync_groups:
+  - name: Whole House
+    ha_entity_id: media_player.whole_house
+    live_player_id: pl20c8933e918e
+    live_protocol_id: syncgroup_ypyjfqg6
+    dynamic_members: true
+    members:
+      - player_id: pl26f87aab7010
+        role: Upstairs bedroom speaker 1
+        model: Google Nest Mini
+        provider: chromecast
+      - player_id: pl2b957f4073c2
+        role: Upstairs bedroom speaker 2
+        model: Google Nest Mini
+        provider: chromecast
+      - player_id: pl2eaed199ab7c
+        role: Home Theater AVR
+        model: Pioneer VSX-LX304 AV Receiver
+        provider: airplay
+      - player_id: pl5a2b07d8b0ab
+        role: Home Theater speaker
+        model: Google Nest Mini
+        provider: chromecast
+      - player_id: plc031c77b5c05
+        role: Kitchen display
+        model: Google Nest Hub
+        provider: chromecast
+      - player_id: pl5d9e0ffb5e43
+        role: Living Room soundbar
+        model: Klipsch Flexus Core 300
+        provider: airplay
+      - player_id: pldff50d5aef29
+        role: Office speaker
+        model: Google Nest Mini
+        provider: chromecast
+  - name: Basement
+    ha_entity_id: media_player.basement
+    live_player_id: pl34d39237da95
+    live_protocol_id: syncgroup_drrdwdcy
+    dynamic_members: true
+    members:
+      - player_id: pl2eaed199ab7c
+        role: Home Theater AVR
+        model: Pioneer VSX-LX304 AV Receiver
+        provider: airplay
+      - player_id: pl5a2b07d8b0ab
+        role: Home Theater speaker
+        model: Google Nest Mini
+        provider: chromecast
+  - name: Main Floor
+    ha_entity_id: media_player.main_floor
+    live_player_id: pl1f7a6ae97274
+    live_protocol_id: syncgroup_uy6qay2m
+    dynamic_members: true
+    members:
+      - player_id: plc031c77b5c05
+        role: Kitchen display
+        model: Google Nest Hub
+        provider: chromecast
+      - player_id: pl5d9e0ffb5e43
+        role: Living Room soundbar
+        model: Klipsch Flexus Core 300
+        provider: airplay
+      - player_id: pldff50d5aef29
+        role: Office speaker
+        model: Google Nest Mini
+        provider: chromecast
+  - name: Upstairs
+    ha_entity_id: media_player.upstairs
+    live_player_id: pl3b9aebb36fab
+    live_protocol_id: syncgroup_js3eqksq
+    dynamic_members: true
+    members:
+      - player_id: pl26f87aab7010
+        role: Upstairs bedroom speaker 1
+        model: Google Nest Mini
+        provider: chromecast
+      - player_id: pl2b957f4073c2
+        role: Upstairs bedroom speaker 2
+        model: Google Nest Mini
+        provider: chromecast

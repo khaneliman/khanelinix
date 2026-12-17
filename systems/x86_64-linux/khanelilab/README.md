@@ -25,14 +25,18 @@ host.
 | Unraid-Cloudflared-Tunnel                  | Native token-managed tunnel; routes remain remotely managed            |
 | GitHub-Triage                              | Native nginx serving the existing Hermes reports                       |
 | Remaining 24 containers                    | Docker, pinned to the source running image digests in `images.nix`     |
+| Music Assistant, bgutil-pot-provider       | Docker (`music-assistant.nix`), pinned in `images.nix` (added 2026-12) |
 | HomeAssistant                              | Existing HAOS VM, including Supervisor; not native Home Assistant Core |
 | FreeIPA                                    | Existing identity/DNS/CA VM                                            |
 
 `workloads.nix` selects active services. `containers.nix` preserves Docker
-networks, aliases and publications. `media.nix` preserves UID 99/GID 100 and
-service-local `/config`, `/data`, `/media` and `/plexlogs` paths where required.
-Native package versions can differ from the source containers. A successful Nix
-build does not prove that an application can upgrade its existing database.
+networks, aliases and publications. `music-assistant.nix` adds the standalone
+Music Assistant server (host networking, official image for bundled commercial
+provider credentials) and its loopback-only `bgutil-pot-provider` sidecar.
+`media.nix` preserves UID 99/GID 100 and service-local `/config`, `/data`,
+`/media` and `/plexlogs` paths where required. Native package versions can
+differ from the source containers. A successful Nix build does not prove that an
+application can upgrade its existing database.
 
 ## Checking and updating image pins
 
@@ -176,12 +180,45 @@ changed. The main user's pre-existing Home Manager secrets also require their
 personal SSH/age identity or a deliberate rekey; the imported server key does
 not replace it.
 
+## Music Assistant and Home Assistant state
+
+`music-assistant.nix` and `images.nix` manage container wiring, image digests,
+and firewall ports (`8095`, `8097`, and `8927` TCP) declaratively. Application
+customizations split across two boundaries:
+
+- **Music Assistant runtime state** (`/mnt/pool/appdata/music-assistant`): Music
+  Assistant atomically rewrites `settings.json` on sync and task runs and stores
+  its Fernet encryption key, encrypted provider credentials (Apple Music,
+  YouTube Music, Plex, Home Assistant), `server_id`, discovered player IDs, and
+  sync groups inside that single file alongside live SQLite databases
+  (`library.db`, `auth.db`, `audio_analysis.db` with WAL files) and WebRTC keys.
+  Stop `music-assistant` before backing up or copying this directory so SQLite
+  WAL files and `settings.json` stay consistent, and preserve the directory
+  intact across cutover so Home Assistant's `music_assistant` integration keeps
+  matching `server_id` and player IDs. `music-assistant-topology.yaml` tracks a
+  secret-free reference export of the four sync groups (`Whole House`,
+  `Basement`, `Main Floor`, `Upstairs`), Cast Sendspin opt-ins, and
+  `speech_engine` (`hass/tts.piper`) for audit or rebuild.
+- **Home Assistant customizations**: Live Home Assistant runs inside the HAOS VM
+  (`haos-recovered.qcow2`), so host NixOS does not write `/config` inside the
+  guest. `home-assistant/packages/music-assistant-quiet-hours.yaml` exports the
+  `Speaker Party Override` helper and `Speaker group quiet hours` (20:00-08:00)
+  automation as a standard Home Assistant package. `music-assistant.nix` wires
+  it into `services.home-assistant` if `khanelinix.services.home-assistant` is
+  ever enabled. To adopt it inside HAOS instead of UI storage, enable
+  `homeassistant: { packages: !include_dir_named packages }` in
+  `/config/configuration.yaml`, copy the file to `/config/packages/`, and delete
+  the UI-created helper and automation before reloading so neither duplicates.
+
 ## Network and share checks
 
 - On the same physical server, the target statically takes over the UniFi
   reservation `192.168.1.10/24`, gateway `192.168.1.1`. Stop the source first.
-  Only the main LAN (`192.168.1.0/24`) is trusted on `br0`. Tailscale SSH stays
-  enabled without advertising subnet or exit routes.
+  Only the main LAN (`192.168.1.0/24`) is trusted on `br0`;
+  `music-assistant.nix` opens TCP `8095`, `8097`, and `8927` for routed IoT VLAN
+  20 speakers such as the Pioneer AVR. Test playback to VLAN 20 speakers during
+  cutover rehearsal, as AirPlay can also negotiate ephemeral ports. Tailscale
+  SSH stays enabled without advertising subnet or exit routes.
 - The wired NIC is matched by permanent MAC and named `lan0`, then attached to
   `bond0`. The bridge `br0` uses that MAC too. Check both against the UniFi
   reservation before takeover and after any hardware change.
