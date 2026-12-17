@@ -20,7 +20,6 @@ let
 
   runSeparately = lib.optionalString tools.run-as-service.enable "run-as-service ";
   recordScreen = lib.getExe pkgs.khanelinix.record-screen;
-  jq = lib.getExe pkgs.jq;
 
   mkScript = name: title: body: {
     name = "vicinae/scripts/workspace/${name}.sh";
@@ -78,49 +77,33 @@ let
       launch "meeting-mode" "Toggle meeting mode" "meeting-mode"
     );
 
-  screenshot = niriAction: hyprshotArgs: swayCapture: ''
-    ${lib.optionalString wms.niri.enable ''
-      if [[ -n ''${NIRI_SOCKET:-} ]]; then
-        exec niri msg action ${niriAction}
-      fi
-    ''}
-    ${lib.optionalString wms.hyprland.enable ''
-      if [[ -n ''${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-        exec hyprshot --clipboard-only ${hyprshotArgs}
-      fi
-    ''}
-    ${lib.optionalString wms.sway.enable ''
-      if [[ -n ''${SWAYSOCK:-} ]]; then
-        ${swayCapture}
-        exit
-      fi
-    ''}
-    echo "No supported Wayland compositor is running" >&2
-    exit 1
-  '';
+  screenshots =
+    target: label:
+    let
+      name = "screenshot-${target}";
+      note = lib.optionalString (target == "window" && wms.niri.enable) " (also copies on Niri)";
+      command = "exec ${runSeparately}desktop-capture ${target}";
+    in
+    [
+      (mkScript name "Copy ${label} screenshot" "${command} copy")
+      (mkScript "save-${name}" "Save ${label} screenshot${note}" "${command} save")
+      (mkScript "annotate-${name}" "Annotate ${label} screenshot${note}" "${command} annotate")
+    ];
 
-  captureScripts = [
-    (mkScript "screenshot-area" "Screenshot Area" (
-      screenshot "screenshot --show-pointer false" "-m region --freeze" ''
-        geometry=$(slurp)
-        grim -g "$geometry" - | wl-copy
-      ''
-    ))
-    (mkScript "screenshot-window" "Screenshot Window" (
-      screenshot "screenshot-window --write-to-disk false" "-m window -m active" ''
-        geometry=$(swaymsg -t get_tree | ${jq} -er '
-          .. | objects | select(.focused == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"
-        ')
-        grim -g "$geometry" - | wl-copy
-      ''
-    ))
-    (mkScript "screenshot-screen" "Screenshot Screen" (
-      screenshot "screenshot-screen --write-to-disk false" "-m output -m active" "grim - | wl-copy"
-    ))
-    (mkScript "record-area" "Record Area" "exec ${runSeparately}${recordScreen} area")
-    (mkScript "record-screen" "Record Screen" "exec ${runSeparately}${recordScreen} screen")
-    (mkScript "record-stop" "Stop Recording" "exec ${runSeparately}${recordScreen} stop")
-  ];
+  captureScripts =
+    screenshots "area" "selection"
+    ++ screenshots "window" "active window"
+    ++ screenshots "screen" "display"
+    ++ [
+      (mkScript "record-options" "Recording options: area, display and audio"
+        "exec ${runSeparately}${recordScreen} options"
+      )
+      (mkScript "record-area" "Record area (silent)" "exec ${runSeparately}${recordScreen} area")
+      (mkScript "record-screen" "Record display with desktop audio"
+        "exec ${runSeparately}${recordScreen} screen"
+      )
+      (mkScript "record-stop" "Stop recording" "exec ${runSeparately}${recordScreen} stop")
+    ];
 
   limuxLayouts = emulators.limux.enable && emulators.limux.layouts.enable;
   ensureLimux = ''
