@@ -16,9 +16,20 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol, TypeVar
+
+T = TypeVar("T")
+
+RECOVERABLE_CLEANUP_ERRORS = (
+    OSError,
+    RuntimeError,
+    ValueError,
+    subprocess.SubprocessError,
+)
 
 
 @dataclass(frozen=True)
@@ -28,6 +39,59 @@ class ShotSpec:
     title: str
     alt: str
     description: str
+
+
+@dataclass(frozen=True)
+class PaneSpec:
+    window_class: str
+    title: str
+    command: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class LinuxOptions:
+    mode: str = "2560x1440@60"
+    scale: float = 1.0
+    sanitize: bool = True
+    waybar_config: Path = field(
+        default_factory=lambda: Path.home() / ".config/waybar/config"
+    )
+    waybar_style: Path = field(
+        default_factory=lambda: Path.home() / ".config/waybar/style.css"
+    )
+    launcher_query: str = "neovim"
+
+
+@dataclass(frozen=True)
+class MacOSOptions:
+    display: int | None = None
+    popup_item: str = "battery"
+
+
+@dataclass(frozen=True)
+class CaptureConfig:
+    repo_root: Path
+    platform_name: str
+    shots: tuple[ShotSpec, ...]
+    terminal: str
+    image_format: str
+    output_dir: Path
+    settle_secs: float = 7.0
+    keep_stage: bool = False
+    update_readme: bool = True
+    wallpaper: str | None = None
+    linux: LinuxOptions = field(default_factory=LinuxOptions)
+    macos: MacOSOptions = field(default_factory=MacOSOptions)
+
+
+@dataclass(frozen=True)
+class PlatformSpec:
+    name: str
+    readme_key: str
+    label: str
+    shots: Mapping[str, ShotSpec]
+    default_shots: tuple[str, ...]
+    backend_factory: Callable[[CaptureConfig, CommandRunner], DesktopBackend]
 
 
 LINUX_SHOTS: dict[str, ShotSpec] = {
@@ -73,8 +137,9 @@ MACOS_SHOTS: dict[str, ShotSpec] = {
 
 DEFAULT_LINUX_SHOTS = ("desktop", "control-center", "launcher")
 DEFAULT_MACOS_SHOTS = ("desktop", "bar")
+PREPOPULATED_SKETCHYBAR_POPUPS = ("battery", "power_modes", "brew", "wifi", "tailscale")
 
-NVIM_SHOWCASE_CMD = [
+NVIM_SHOWCASE_CMD: tuple[str, ...] = (
     "nvim",
     "-n",
     "-c",
@@ -84,7 +149,45 @@ NVIM_SHOWCASE_CMD = [
         "vim.defer_fn(clear, 3500); vim.defer_fn(clear, 6000)"
     ),
     "flake.nix",
-]
+)
+
+
+def sh_quote(value: str) -> str:
+    return "'" + value.replace("'", "'\"'\"'") + "'"
+
+
+def lua_quote(value: str) -> str:
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def resolve_explicit_wallpaper(wallpaper: str | None) -> Path | None:
+    if not wallpaper:
+        return None
+    path = Path(wallpaper).expanduser().resolve()
+    if not path.is_file():
+        raise RuntimeError(f"Wallpaper file not found: {path}")
+    return path
+
+
+def parse_mode(mode: str) -> tuple[int, int, int]:
+    match = re.fullmatch(r"(\d+)x(\d+)(?:@(\d+))?", mode.strip())
+    if not match:
+        raise ValueError(
+            f"Invalid --mode {mode!r}; expected WIDTHxHEIGHT or WIDTHxHEIGHT@HZ."
+        )
+    return int(match.group(1)), int(match.group(2)), int(match.group(3) or 60)
+
+
+def compute_headless_position(
+    monitors: Sequence[Mapping[str, Any]], gap: int = 640
+) -> str:
+    max_right = 0
+    for mon in monitors:
+        scale = float(mon.get("scale") or 1.0)
+        logical_w = round(float(mon.get("width", 0)) / scale)
+        max_right = max(max_right, int(mon.get("x", 0)) + logical_w)
+    return f"{max_right + gap}x0"
 
 
 def find_repo_root(start: Path | None = None) -> Path:
@@ -113,46 +216,332 @@ def detect_platform(override: str | None = None) -> str:
     raise RuntimeError(f"Unsupported platform: {system}")
 
 
-def parse_mode(mode: str) -> tuple[int, int, int]:
-    match = re.fullmatch(r"(\d+)x(\d+)(?:@(\d+))?", mode.strip())
-    if not match:
+def select_shots(plat: str, raw_shots: str | None) -> tuple[ShotSpec, ...]:
+    spec = PLATFORMS.get(plat)
+    if spec is None:
+        raise RuntimeError(f"Unsupported platform: {plat}")
+    names = (
+        [item.strip() for item in raw_shots.split(",") if item.strip()]
+        if raw_shots
+        else list(spec.default_shots)
+    )
+    unknown = [name for name in names if name not in spec.shots]
+    if unknown:
         raise ValueError(
-            f"Invalid --mode {mode!r}; expected WIDTHxHEIGHT or WIDTHxHEIGHT@HZ."
+            f"Unknown {plat} shot(s): {', '.join(unknown)}. "
+            f"Available: {', '.join(spec.shots)}"
         )
-    width = int(match.group(1))
-    height = int(match.group(2))
-    refresh = int(match.group(3) or 60)
-    return width, height, refresh
+    return tuple(spec.shots[name] for name in names)
 
 
-def compute_headless_position(monitors: list[dict[str, Any]], gap: int = 640) -> str:
-    max_right = 0
-    for mon in monitors:
-        scale = float(mon.get("scale") or 1.0)
-        logical_w = round(float(mon.get("width", 0)) / scale)
-        right = int(mon.get("x", 0)) + logical_w
-        max_right = max(max_right, right)
-    return f"{max_right + gap}x0"
-
-
-def run_cmd(
-    argv: list[str],
-    *,
-    env: dict[str, str] | None = None,
-    timeout: float = 15,
-    check: bool = True,
-) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        argv,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=check,
+def build_showcase_panes(
+    repo_root: Path, shell_bin: str | None = None
+) -> tuple[PaneSpec, ...]:
+    shell = shell_bin or shutil.which("zsh") or shutil.which("sh") or "sh"
+    return (
+        PaneSpec(
+            window_class="khanelinix-showcase-nvim",
+            title="nvim flake.nix",
+            command=NVIM_SHOWCASE_CMD,
+        ),
+        PaneSpec(
+            window_class="khanelinix-showcase-yazi",
+            title="yazi",
+            command=("yazi", str(repo_root / "flake.nix")),
+        ),
+        PaneSpec(
+            window_class="khanelinix-showcase-fetch",
+            title="fastfetch",
+            command=(shell, "-c", "clear && fastfetch && exec sleep 600"),
+        ),
     )
 
 
-def discover_hyprland_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+class ProcessHandle(Protocol):
+    pid: int
+    stdout: Any
+
+    def poll(self) -> int | None: ...
+    def terminate(self) -> None: ...
+    def kill(self) -> None: ...
+    def wait(self, timeout: float | None = None) -> int: ...
+
+
+class CommandRunner(Protocol):
+    def run(
+        self,
+        argv: Sequence[str],
+        *,
+        env: Mapping[str, str] | None = None,
+        timeout: float = 15.0,
+        check: bool = True,
+    ) -> subprocess.CompletedProcess[str]: ...
+
+    def spawn(
+        self,
+        argv: Sequence[str],
+        *,
+        env: Mapping[str, str] | None = None,
+        stdout: Any = subprocess.DEVNULL,
+        stderr: Any = subprocess.DEVNULL,
+        text: bool = False,
+        start_new_session: bool = False,
+    ) -> ProcessHandle: ...
+
+    def which(self, name: str) -> str | None: ...
+    def sleep(self, seconds: float) -> None: ...
+    def monotonic(self) -> float: ...
+
+
+class SubprocessRunner:
+    """Default production CommandRunner backed by subprocess and time."""
+
+    def run(
+        self,
+        argv: Sequence[str],
+        *,
+        env: Mapping[str, str] | None = None,
+        timeout: float = 15.0,
+        check: bool = True,
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            list(argv),
+            env=dict(env) if env is not None else None,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=check,
+        )
+
+    def spawn(
+        self,
+        argv: Sequence[str],
+        *,
+        env: Mapping[str, str] | None = None,
+        stdout: Any = subprocess.DEVNULL,
+        stderr: Any = subprocess.DEVNULL,
+        text: bool = False,
+        start_new_session: bool = False,
+    ) -> subprocess.Popen[Any]:
+        return subprocess.Popen(
+            list(argv),
+            env=dict(env) if env is not None else None,
+            stdout=stdout,
+            stderr=stderr,
+            text=text,
+            start_new_session=start_new_session,
+        )
+
+    def which(self, name: str) -> str | None:
+        return shutil.which(name)
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def monotonic(self) -> float:
+        return time.monotonic()
+
+
+def terminate_proc(proc: ProcessHandle) -> None:
+    if proc.poll() is not None:
+        return
+    try:
+        proc.terminate()
+        proc.wait(timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            proc.kill()
+            proc.wait(timeout=2)
+
+
+def poll_until(
+    runner: CommandRunner,
+    probe: Callable[[], T | None],
+    *,
+    timeout: float,
+    interval: float = 0.15,
+) -> T | None:
+    deadline = runner.monotonic() + timeout
+    while runner.monotonic() < deadline:
+        result = probe()
+        if result is not None:
+            return result
+        runner.sleep(interval)
+    return None
+
+
+class TerminalLauncher:
+    """Builds and launches sanitized showcase terminal windows."""
+
+    def __init__(self, runner: CommandRunner, terminal: str, *, macos: bool) -> None:
+        self.runner = runner
+        self.terminal = terminal
+        self.macos = macos
+
+    def clean_env(self, base_env: Mapping[str, str]) -> dict[str, str]:
+        env = {k: v for k, v in base_env.items() if not k.startswith("DIRENV_")}
+        env["DIRENV_LOG_FORMAT"] = ""
+        return env
+
+    def build_argv(self, pane: PaneSpec, cwd: Path) -> list[str]:
+        if self.terminal == "kitty":
+            args = ["kitty"]
+            if not self.macos:
+                args.extend(["--class", pane.window_class])
+            args.extend(["--title", pane.title, "-d", str(cwd), *pane.command])
+            return args
+        if self.terminal == "ghostty":
+            args = ["ghostty"]
+            if not self.macos:
+                args.append(f"--class={pane.window_class}")
+            args.extend(
+                [
+                    f"--title={pane.title}",
+                    f"--working-directory={cwd}",
+                    "-e",
+                    *pane.command,
+                ]
+            )
+            return args
+        raise ValueError(f"Unsupported terminal: {self.terminal}")
+
+    def launch(
+        self,
+        stack: contextlib.ExitStack,
+        pane: PaneSpec,
+        cwd: Path,
+        env: Mapping[str, str],
+    ) -> ProcessHandle:
+        proc = self.runner.spawn(
+            self.build_argv(pane, cwd),
+            env=self.clean_env(env),
+            start_new_session=True,
+        )
+        stack.callback(terminate_proc, proc)
+        return proc
+
+
+class ImageOptimizer:
+    """Converts captured PNG frames into optimized WebP or PNG outputs."""
+
+    def __init__(self, runner: CommandRunner) -> None:
+        self.runner = runner
+
+    def preflight(self, image_format: str) -> None:
+        if image_format == "webp":
+            if not self.runner.which("cwebp"):
+                raise RuntimeError(
+                    "cwebp not found on PATH; install libwebp or pass --format png."
+                )
+            return
+        if image_format != "png":
+            raise ValueError(f"Unsupported format: {image_format}")
+
+    def optimize(self, src_png: Path, dst: Path, image_format: str) -> Path:
+        self.preflight(image_format)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if image_format == "webp":
+            cwebp = self.runner.which("cwebp")
+            if not cwebp:
+                raise RuntimeError(
+                    "cwebp not found on PATH; install libwebp or pass --format png."
+                )
+            self.runner.run(
+                [cwebp, "-quiet", "-q", "92", "-m", "6", str(src_png), "-o", str(dst)],
+                timeout=30,
+            )
+            return dst
+        shutil.copy2(src_png, dst)
+        oxipng = self.runner.which("oxipng")
+        if oxipng:
+            self.runner.run(
+                [oxipng, "-q", "-o", "4", "--strip", "safe", str(dst)],
+                timeout=60,
+            )
+        return dst
+
+
+class ReadmeGalleryUpdater:
+    """Renders and updates per-platform screenshot blocks in README.md."""
+
+    @staticmethod
+    def render_markdown(entries: Sequence[tuple[ShotSpec, str]]) -> str:
+        if not entries:
+            return ""
+        hero_spec, hero_rel = entries[0]
+        lines = [f"![{hero_spec.alt}]({hero_rel})"]
+        rest = entries[1:]
+        if rest:
+            lines.append("")
+            if len(rest) == 1:
+                spec, rel = rest[0]
+                lines.append(f"![{spec.alt}]({rel})")
+            else:
+                columns = 3 if len(rest) == 3 else 2
+                lines.append("<table>")
+                for idx in range(0, len(rest), columns):
+                    row = rest[idx : idx + columns]
+                    lines.append("  <tr>")
+                    for spec, rel in row:
+                        colspan = f' colspan="{columns}"' if len(row) == 1 else ""
+                        lines.append(
+                            f'    <td align="center"{colspan}><img alt="{spec.alt}" src="{rel}" /><br/><sub>{spec.title}</sub></td>'
+                        )
+                    lines.append("  </tr>")
+                lines.append("</table>")
+        return "\n".join(lines)
+
+    def update_text(
+        self,
+        readme_text: str,
+        platform_key: str,
+        entries: Sequence[tuple[ShotSpec, str]],
+    ) -> str:
+        start_marker = f"<!-- screenshots:{platform_key}:start -->"
+        end_marker = f"<!-- screenshots:{platform_key}:end -->"
+        body = self.render_markdown(entries)
+        block = f"{start_marker}\n\n{body}\n{end_marker}"
+
+        pattern = re.compile(
+            re.escape(start_marker) + r".*?" + re.escape(end_marker),
+            flags=re.DOTALL,
+        )
+        if pattern.search(readme_text):
+            return pattern.sub(lambda _: block, readme_text, count=1)
+
+        heading = "### NixOS" if platform_key == "nixos" else "### macOS"
+        section_re = re.compile(
+            r"(^" + re.escape(heading) + r")\s*\n(.*?)(?=^#{2,3}\s|\Z)",
+            flags=re.MULTILINE | re.DOTALL,
+        )
+        match = section_re.search(readme_text)
+        if not match:
+            raise RuntimeError(f"Could not find '{heading}' heading in README.md.")
+
+        replacement = f"{match.group(1)}\n\n{block}\n\n"
+        return readme_text[: match.start()] + replacement + readme_text[match.end() :]
+
+    def update_file(
+        self,
+        repo_root: Path,
+        platform_key: str,
+        captured: Sequence[tuple[ShotSpec, Path]],
+    ) -> Path:
+        readme_path = repo_root / "README.md"
+        entries = [
+            (spec, os.path.relpath(path, repo_root).replace(os.sep, "/"))
+            for spec, path in captured
+        ]
+        updated = self.update_text(
+            readme_path.read_text(encoding="utf-8"),
+            platform_key,
+            entries,
+        )
+        readme_path.write_text(updated, encoding="utf-8")
+        return readme_path
+
+
+def discover_hyprland_env(base_env: Mapping[str, str] | None = None) -> dict[str, str]:
     env = dict(os.environ if base_env is None else base_env)
     runtime_dir = Path(env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
     if not env.get("HYPRLAND_INSTANCE_SIGNATURE"):
@@ -170,8 +559,9 @@ def discover_hyprland_env(base_env: dict[str, str] | None = None) -> dict[str, s
             if candidates:
                 env["HYPRLAND_INSTANCE_SIGNATURE"] = candidates[0].name
     if not env.get("WAYLAND_DISPLAY"):
-        sockets = sorted(runtime_dir.glob("wayland-*"))
-        sockets = [s for s in sockets if not s.name.endswith(".lock")]
+        sockets = sorted(
+            s for s in runtime_dir.glob("wayland-*") if not s.name.endswith(".lock")
+        )
         if sockets:
             env["WAYLAND_DISPLAY"] = sockets[0].name
     if not env.get("HYPRLAND_INSTANCE_SIGNATURE"):
@@ -179,59 +569,6 @@ def discover_hyprland_env(base_env: dict[str, str] | None = None) -> dict[str, s
             "HYPRLAND_INSTANCE_SIGNATURE not found. Run inside an active Hyprland session."
         )
     return env
-
-
-def hyprctl_json(args: list[str], env: dict[str, str]) -> Any:
-    res = run_cmd(["hyprctl", "-j", *args], env=env)
-    return json.loads(res.stdout)
-
-
-def hyprctl_eval(lua_expr: str, env: dict[str, str]) -> str:
-    res = run_cmd(["hyprctl", "eval", lua_expr], env=env)
-    reply = res.stdout.strip()
-    if reply and reply != "ok":
-        raise RuntimeError(f"hyprctl eval failed for {lua_expr!r}: {reply}")
-    return reply
-
-
-def lua_quote(value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
-
-
-def resolve_hyprpaper_wallpaper(
-    env: dict[str, str], explicit: str | None = None
-) -> str | None:
-    if explicit:
-        path = Path(explicit).expanduser().resolve()
-        if not path.is_file():
-            raise RuntimeError(f"Wallpaper file not found: {path}")
-        return str(path)
-
-    active = run_cmd(["hyprctl", "hyprpaper", "listactive"], env=env, check=False)
-    if active.returncode == 0 and active.stdout.strip():
-        mapping: dict[str, str] = {}
-        for line in active.stdout.splitlines():
-            if ":" in line:
-                mon, wp = line.split(":", 1)
-                wp = wp.strip()
-                if wp and Path(wp).is_file():
-                    mapping[mon.strip()] = wp
-        for preferred in ("DP-1", "DP-3"):
-            if preferred in mapping:
-                return mapping[preferred]
-        if mapping:
-            return next(iter(mapping.values()))
-
-    conf = Path.home() / ".config/hypr/hyprpaper.conf"
-    if conf.is_file():
-        for line in conf.read_text(encoding="utf-8", errors="replace").splitlines():
-            stripped = line.strip()
-            if stripped.startswith("path="):
-                candidate = stripped.split("=", 1)[1].strip()
-                if Path(candidate).is_file():
-                    return candidate
-    return None
 
 
 def build_headless_waybar_config(
@@ -243,17 +580,18 @@ def build_headless_waybar_config(
     demo_dbus_address: str | None,
 ) -> list[dict[str, Any]]:
     bars = source_config if isinstance(source_config, list) else [source_config]
-    selected = None
-    for bar in bars:
-        if not isinstance(bar, dict):
-            continue
-        if bar.get("output") == "DP-1" or "group/stats" in (
-            bar.get("modules-right") or []
-        ):
-            selected = bar
-            break
-    if selected is None:
-        selected = next((b for b in bars if isinstance(b, dict)), None)
+    selected = next(
+        (
+            bar
+            for bar in bars
+            if isinstance(bar, dict)
+            and (
+                bar.get("output") == "DP-1"
+                or "group/stats" in (bar.get("modules-right") or [])
+            )
+        ),
+        None,
+    ) or next((bar for bar in bars if isinstance(bar, dict)), None)
     if selected is None:
         raise RuntimeError("Waybar config contains no bar objects.")
 
@@ -303,696 +641,1176 @@ def build_headless_waybar_config(
     if demo_dbus_address:
         notif_mod = bar.get("custom/notification")
         if isinstance(notif_mod, dict) and isinstance(notif_mod.get("exec"), str):
-            quoted = sh_quote(demo_dbus_address)
-            notif_mod["exec"] = f"DBUS_SESSION_BUS_ADDRESS={quoted} {notif_mod['exec']}"
+            notif_mod["exec"] = (
+                f"DBUS_SESSION_BUS_ADDRESS={sh_quote(demo_dbus_address)} "
+                f"{notif_mod['exec']}"
+            )
 
     return [bar]
 
 
-def sh_quote(value: str) -> str:
-    return "'" + value.replace("'", "'\"'\"'") + "'"
+class HyprlandClient:
+    """Encapsulates Hyprland 0.57+ Lua IPC and polling primitives."""
 
+    def __init__(self, runner: CommandRunner, env: dict[str, str]) -> None:
+        self.runner = runner
+        self.env = env
 
-def terminal_argv(
-    terminal: str,
-    *,
-    window_class: str,
-    title: str,
-    cwd: Path,
-    command: list[str],
-    macos: bool = False,
-) -> list[str]:
-    if terminal == "kitty":
-        args = ["kitty"]
-        if not macos:
-            args.extend(["--class", window_class])
-        args.extend(["--title", title, "-d", str(cwd), *command])
-        return args
-    if terminal == "ghostty":
-        args = ["ghostty"]
-        if not macos:
-            args.append(f"--class={window_class}")
-        args.extend(
-            [
-                f"--title={title}",
-                f"--working-directory={cwd}",
-                "-e",
-                *command,
-            ]
+    def query_json(self, *args: str) -> Any:
+        res = self.runner.run(["hyprctl", "-j", *args], env=self.env)
+        return json.loads(res.stdout)
+
+    def eval_lua(self, expr: str) -> str:
+        res = self.runner.run(["hyprctl", "eval", expr], env=self.env)
+        reply = res.stdout.strip()
+        if reply and reply != "ok":
+            raise RuntimeError(f"hyprctl eval failed for {expr!r}: {reply}")
+        return reply
+
+    def focus_monitor(self, monitor_name: str) -> None:
+        self.eval_lua(
+            f"hl.dispatch(hl.dsp.focus({{monitor={lua_quote(monitor_name)}}}))"
         )
-        return args
-    raise ValueError(f"Unsupported terminal: {terminal}")
 
-
-def optimize_image(src_png: Path, dst: Path, image_format: str) -> Path:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if image_format == "webp":
-        cwebp = shutil.which("cwebp")
-        if not cwebp:
-            raise RuntimeError(
-                "cwebp not found on PATH; install libwebp or pass --format png."
-            )
-        run_cmd(
-            [cwebp, "-quiet", "-q", "92", "-m", "6", str(src_png), "-o", str(dst)],
-            timeout=30,
+    def focus_workspace(self, workspace_name: str) -> None:
+        self.eval_lua(
+            f"hl.dispatch(hl.dsp.focus({{workspace={lua_quote(workspace_name)}}}))"
         )
-        return dst
-    if image_format == "png":
-        shutil.copy2(src_png, dst)
-        oxipng = shutil.which("oxipng")
-        if oxipng:
-            run_cmd([oxipng, "-q", "-o", "4", "--strip", "safe", str(dst)], timeout=60)
-        return dst
-    raise ValueError(f"Unsupported format: {image_format}")
 
-
-def start_demo_dbus(env: dict[str, str]) -> tuple[subprocess.Popen[str], str]:
-    proc = subprocess.Popen(
-        ["dbus-daemon", "--session", "--nofork", "--print-address=1"],
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-    )
-    assert proc.stdout is not None
-    address = proc.stdout.readline().strip()
-    if not address:
-        proc.terminate()
-        raise RuntimeError("Failed to start isolated demo dbus-daemon.")
-    return proc, address
-
-
-def start_demo_swaync(
-    env: dict[str, str], demo_dbus: str, monitor_name: str
-) -> tuple[subprocess.Popen[str], dict[str, str]]:
-    demo_env = dict(env)
-    demo_env["DBUS_SESSION_BUS_ADDRESS"] = demo_dbus
-    proc = subprocess.Popen(
-        ["swaync"],
-        env=demo_env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        text=True,
-    )
-    deadline = time.monotonic() + 8.0
-    while time.monotonic() < deadline:
-        probe = run_cmd(["swaync-client", "-sw", "-c"], env=demo_env, check=False)
-        if probe.returncode == 0:
-            break
-        time.sleep(0.15)
-    else:
-        proc.terminate()
-        raise RuntimeError("Isolated demo swaync did not become ready in time.")
-
-    run_cmd(
-        ["swaync-client", "-sw", "--change-cc-monitor", monitor_name],
-        env=demo_env,
-        check=False,
-    )
-    run_cmd(
-        ["swaync-client", "-sw", "--change-noti-monitor", monitor_name],
-        env=demo_env,
-        check=False,
-    )
-    if shutil.which("notify-send"):
-        run_cmd(
-            [
-                "notify-send",
-                "-a",
-                "NixOS",
-                "Generation activated",
-                "khanelinix TokyoNight desktop ready",
-            ],
-            env=demo_env,
-            check=False,
+    def focus_window(self, address: str) -> None:
+        self.eval_lua(
+            f"hl.dispatch(hl.dsp.focus({{window={lua_quote('address:' + address)}}}))"
         )
-        run_cmd(
-            [
-                "notify-send",
-                "-a",
-                "Tailscale",
-                "Tailnet connected",
-                "Fleet routes healthy across peers",
-            ],
-            env=demo_env,
-            check=False,
+
+    def move_window(self, address: str, workspace_name: str) -> None:
+        self.eval_lua(
+            "hl.dispatch(hl.dsp.window.move({"
+            f"workspace={lua_quote(workspace_name)}, follow=false, "
+            f"window={lua_quote('address:' + address)}}}))"
         )
-        time.sleep(0.25)
-        run_cmd(["swaync-client", "-sw", "--hide-all"], env=demo_env, check=False)
-    return proc, demo_env
 
+    def create_headless_monitor(
+        self,
+        stack: contextlib.ExitStack,
+        *,
+        mode: str,
+        scale: float,
+    ) -> tuple[str, str, str | None, str | None]:
+        width, height, refresh = parse_mode(mode)
+        monitors_before = self.query_json("monitors")
+        prev_focused = next((m for m in monitors_before if m.get("focused")), None)
+        prev_monitor = prev_focused["name"] if prev_focused else None
+        prev_workspace = (
+            str(prev_focused["activeWorkspace"]["name"])
+            if prev_focused and prev_focused.get("activeWorkspace")
+            else None
+        )
+        before_names = {m["name"] for m in monitors_before}
+        position = compute_headless_position(monitors_before)
 
-def wait_for_layer(
-    env: dict[str, str],
-    monitor_name: str,
-    namespace_substring: str,
-    *,
-    timeout: float = 6.0,
-) -> bool:
-    deadline = time.monotonic() + timeout
-    needle = namespace_substring.lower()
-    while time.monotonic() < deadline:
-        layers = hyprctl_json(["layers"], env)
-        mon_layers = layers.get(monitor_name, {}).get("levels", {})
-        for entries in mon_layers.values():
-            for entry in entries:
-                ns = str(entry.get("namespace", "")).lower()
-                if needle in ns:
-                    return True
-        time.sleep(0.15)
-    return False
-
-
-def wait_for_client(
-    env: dict[str, str],
-    window_class: str,
-    *,
-    timeout: float = 8.0,
-) -> dict[str, Any]:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        for client in hyprctl_json(["clients"], env):
-            if client.get("class") == window_class:
-                return client
-        time.sleep(0.15)
-    raise RuntimeError(f"Timed out waiting for window class {window_class!r}.")
-
-
-def capture_linux_shots(
-    repo_root: Path,
-    shots: list[ShotSpec],
-    *,
-    mode: str,
-    scale: float,
-    terminal: str,
-    wallpaper: str | None,
-    waybar_config_path: Path,
-    waybar_style_path: Path,
-    launcher_query: str,
-    output_dir: Path,
-    image_format: str,
-    sanitize: bool,
-    keep_stage: bool,
-    settle_secs: float,
-) -> list[tuple[ShotSpec, Path]]:
-    width, height, refresh = parse_mode(mode)
-    env = discover_hyprland_env()
-
-    monitors_before = hyprctl_json(["monitors"], env)
-    prev_focused = next((m for m in monitors_before if m.get("focused")), None)
-    prev_monitor = prev_focused["name"] if prev_focused else None
-    prev_workspace = (
-        str(prev_focused["activeWorkspace"]["name"])
-        if prev_focused and prev_focused.get("activeWorkspace")
-        else None
-    )
-
-    before_names = {m["name"] for m in monitors_before}
-    position = compute_headless_position(monitors_before)
-    resolved_wallpaper = resolve_hyprpaper_wallpaper(env, wallpaper)
-
-    headless_name: str | None = None
-    procs: list[subprocess.Popen[Any]] = []
-    vicinae_opened = False
-    captured: list[tuple[ShotSpec, Path]] = []
-
-    with tempfile.TemporaryDirectory(prefix="khanelinix-screenshots-") as tmp:
-        tmp_dir = Path(tmp)
-        try:
-            run_cmd(["hyprctl", "output", "create", "headless"], env=env)
-            deadline = time.monotonic() + 5.0
-            while time.monotonic() < deadline:
-                current = hyprctl_json(["monitors"], env)
-                added = [m for m in current if m["name"] not in before_names]
-                if added:
-                    headless_name = added[0]["name"]
-                    break
-                time.sleep(0.1)
-            if not headless_name:
-                raise RuntimeError("Hyprland did not create a headless monitor.")
-
-            timing = f"{width}x{height}@{refresh}"
-            hyprctl_eval(
-                f"hl.monitor({{output={lua_quote(headless_name)}, disabled=false, "
-                f"mode={lua_quote(timing)}, position={lua_quote(position)}, scale={scale}}})",
-                env,
-            )
-
-            headless_ws = ""
-            deadline = time.monotonic() + 5.0
-            while time.monotonic() < deadline:
-                mons = hyprctl_json(["monitors"], env)
-                match = next((m for m in mons if m["name"] == headless_name), None)
-                if (
-                    match
-                    and match.get("width") == width
-                    and match.get("height") == height
-                ):
-                    headless_ws = str(match["activeWorkspace"]["name"])
-                    break
-                time.sleep(0.1)
-            if not headless_ws:
-                raise RuntimeError(
-                    f"Headless monitor {headless_name} did not reach {width}x{height}."
-                )
-
-            if resolved_wallpaper:
-                run_cmd(
-                    [
-                        "hyprctl",
-                        "hyprpaper",
-                        "wallpaper",
-                        f"{headless_name},{resolved_wallpaper},cover",
-                    ],
-                    env=env,
-                    check=False,
-                )
-
-            demo_dbus_addr: str | None = None
-            demo_swaync_env: dict[str, str] | None = None
-            if (
-                (sanitize or any(s.name == "control-center" for s in shots))
-                and shutil.which("dbus-daemon")
-                and shutil.which("swaync")
-            ):
-                dbus_proc, demo_dbus_addr = start_demo_dbus(env)
-                procs.append(dbus_proc)
-                swaync_proc, demo_swaync_env = start_demo_swaync(
-                    env, demo_dbus_addr, headless_name
-                )
-                procs.append(swaync_proc)
-
-            if waybar_config_path.is_file() and waybar_style_path.is_file():
-                raw_cfg = json.loads(waybar_config_path.read_text(encoding="utf-8"))
-                headless_wb_cfg = build_headless_waybar_config(
-                    raw_cfg,
-                    output_name=headless_name,
-                    workspace_id=headless_ws,
-                    sanitize=sanitize,
-                    demo_dbus_address=demo_dbus_addr,
-                )
-                wb_cfg_file = tmp_dir / "waybar-config.json"
-                wb_cfg_file.write_text(json.dumps(headless_wb_cfg), encoding="utf-8")
-                wb_proc = subprocess.Popen(
-                    ["waybar", "-c", str(wb_cfg_file), "-s", str(waybar_style_path)],
-                    env=env,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                procs.append(wb_proc)
-                wait_for_layer(env, headless_name, "waybar", timeout=6.0)
-
-            # Focus the headless monitor while staging windows so every terminal lands there.
-            hyprctl_eval(
-                f"hl.dispatch(hl.dsp.focus({{monitor={lua_quote(headless_name)}}}))",
-                env,
-            )
-
-            shell_bin = shutil.which("zsh") or shutil.which("sh") or "sh"
-            term_env = {k: v for k, v in env.items() if not k.startswith("DIRENV_")}
-            term_env["DIRENV_LOG_FORMAT"] = ""
-
-            panes = [
+        self.runner.run(["hyprctl", "output", "create", "headless"], env=self.env)
+        headless_name = poll_until(
+            self.runner,
+            lambda: next(
                 (
-                    "khanelinix-showcase-nvim",
-                    "nvim flake.nix",
-                    NVIM_SHOWCASE_CMD,
+                    m["name"]
+                    for m in self.query_json("monitors")
+                    if m["name"] not in before_names
                 ),
-                (
-                    "khanelinix-showcase-yazi",
-                    "yazi",
-                    ["yazi", str(repo_root / "flake.nix")],
-                ),
-                (
-                    "khanelinix-showcase-fetch",
-                    "fastfetch",
-                    [shell_bin, "-c", "clear && fastfetch && exec sleep 600"],
-                ),
-            ]
-            nvim_address: str | None = None
-            for idx, (win_class, title, cmd) in enumerate(panes):
-                argv = terminal_argv(
-                    terminal,
-                    window_class=win_class,
-                    title=title,
-                    cwd=repo_root,
-                    command=cmd,
-                )
-                proc = subprocess.Popen(
-                    argv,
-                    env=term_env,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    start_new_session=True,
-                )
-                procs.append(proc)
-                client = wait_for_client(env, win_class, timeout=10.0)
-                if idx == 0:
-                    nvim_address = client["address"]
-                if str(client.get("workspace", {}).get("name")) != headless_ws:
-                    hyprctl_eval(
-                        "hl.dispatch(hl.dsp.window.move({"
-                        f"workspace={lua_quote(headless_ws)}, follow=false, "
-                        f"window={lua_quote('address:' + client['address'])}}}))",
-                        env,
-                    )
-                # Keep pane 2 focused before spawning pane 3 so dwindle splits the right column.
-                if idx == 1:
-                    hyprctl_eval(
-                        "hl.dispatch(hl.dsp.focus({"
-                        f"window={lua_quote('address:' + client['address'])}}}))",
-                        env,
-                    )
-                time.sleep(0.25)
+                None,
+            ),
+            timeout=5.0,
+            interval=0.1,
+        )
+        if not headless_name:
+            raise RuntimeError("Hyprland did not create a headless monitor.")
 
-            time.sleep(0.5)
-            if nvim_address:
-                hyprctl_eval(
-                    "hl.dispatch(hl.dsp.focus({"
-                    f"window={lua_quote('address:' + nvim_address)}}}))",
-                    env,
-                )
-
-            time.sleep(settle_secs)
-
-            def park_cursor() -> None:
-                if prev_monitor:
-                    with contextlib.suppress(
-                        OSError, RuntimeError, subprocess.SubprocessError
-                    ):
-                        hyprctl_eval(
-                            f"hl.dispatch(hl.dsp.focus({{monitor={lua_quote(prev_monitor)}}}))",
-                            env,
-                        )
-
-            def grab(spec: ShotSpec, *, move_cursor_off: bool = True) -> None:
-                if move_cursor_off:
-                    park_cursor()
-                    time.sleep(0.15)
-                raw_png = tmp_dir / f"{spec.filename_stem}.png"
-                run_cmd(["grim", "-o", headless_name, str(raw_png)], env=env)
-                dest = output_dir / f"{spec.filename_stem}.{image_format}"
-                optimize_image(raw_png, dest, image_format)
-                captured.append((spec, dest))
-                size_kb = dest.stat().st_size // 1024
-                print(f"Captured {spec.name} -> {dest} ({size_kb} KB)")
-
-            for spec in shots:
-                if spec.name == "desktop":
-                    grab(spec)
-                elif spec.name == "control-center":
-                    if not demo_swaync_env:
-                        raise RuntimeError(
-                            "control-center shot requires dbus-daemon and swaync."
-                        )
-                    run_cmd(["swaync-client", "-sw", "-op"], env=demo_swaync_env)
-                    wait_for_layer(env, headless_name, "swaync", timeout=4.0)
-                    time.sleep(0.45)
-                    grab(spec)
-                    run_cmd(
-                        ["swaync-client", "-sw", "-cp"],
-                        env=demo_swaync_env,
-                        check=False,
-                    )
-                    time.sleep(0.25)
-                elif spec.name == "launcher":
-                    if not shutil.which("vicinae"):
-                        raise RuntimeError("vicinae not found on PATH.")
-                    hyprctl_eval(
-                        f"hl.dispatch(hl.dsp.focus({{monitor={lua_quote(headless_name)}}}))",
-                        env,
-                    )
-                    open_cmd = ["vicinae", "open"]
-                    if launcher_query:
-                        open_cmd.extend(["-q", launcher_query])
-                    run_cmd(open_cmd, env=env)
-                    vicinae_opened = True
-                    wait_for_layer(env, headless_name, "vicinae", timeout=4.0)
-                    time.sleep(0.55)
-                    grab(spec, move_cursor_off=False)
-                    run_cmd(["vicinae", "close"], env=env, check=False)
-                    vicinae_opened = False
-                    time.sleep(0.25)
-
-            if keep_stage:
-                input("Stage kept open (--keep-stage). Press Enter to clean up...")
-        finally:
-            if vicinae_opened:
-                run_cmd(["vicinae", "close"], env=env, check=False)
-            for proc in reversed(procs):
-                terminate_proc(proc)
+        def teardown() -> None:
             if prev_monitor:
-                with contextlib.suppress(
-                    OSError, RuntimeError, subprocess.SubprocessError
-                ):
-                    hyprctl_eval(
-                        f"hl.dispatch(hl.dsp.focus({{monitor={lua_quote(prev_monitor)}}}))",
-                        env,
-                    )
+                with contextlib.suppress(*RECOVERABLE_CLEANUP_ERRORS):
+                    self.focus_monitor(prev_monitor)
                     if prev_workspace:
-                        hyprctl_eval(
-                            f"hl.dispatch(hl.dsp.focus({{workspace={lua_quote(prev_workspace)}}}))",
-                            env,
-                        )
-            if headless_name:
-                run_cmd(
-                    ["hyprctl", "output", "remove", headless_name], env=env, check=False
-                )
+                        self.focus_workspace(prev_workspace)
+            self.runner.run(
+                ["hyprctl", "output", "remove", headless_name],
+                env=self.env,
+                check=False,
+            )
 
-    return captured
+        stack.callback(teardown)
 
+        timing = f"{width}x{height}@{refresh}"
+        self.eval_lua(
+            f"hl.monitor({{output={lua_quote(headless_name)}, disabled=false, "
+            f"mode={lua_quote(timing)}, position={lua_quote(position)}, scale={scale}}})"
+        )
 
-def terminate_proc(proc: subprocess.Popen[Any]) -> None:
-    if proc.poll() is not None:
-        return
-    try:
-        proc.terminate()
-        proc.wait(timeout=3)
-    except (OSError, subprocess.SubprocessError):
-        with contextlib.suppress(OSError, subprocess.SubprocessError):
-            proc.kill()
-            proc.wait(timeout=2)
-
-
-def detect_macos_wm() -> str:
-    if shutil.which("yabai"):
-        probe = run_cmd(["yabai", "-m", "query", "--spaces"], check=False)
-        if probe.returncode == 0:
-            return "yabai"
-    if shutil.which("aerospace"):
-        probe = run_cmd(["aerospace", "list-workspaces", "--focused"], check=False)
-        if probe.returncode == 0:
-            return "aerospace"
-    return "none"
-
-
-def capture_macos_shots(
-    repo_root: Path,
-    shots: list[ShotSpec],
-    *,
-    terminal: str,
-    display_index: int,
-    popup_item: str,
-    output_dir: Path,
-    image_format: str,
-    keep_stage: bool,
-    settle_secs: float,
-) -> list[tuple[ShotSpec, Path]]:
-    wm = detect_macos_wm()
-    prev_space: str | None = None
-    created_yabai_space: int | None = None
-    procs: list[subprocess.Popen[Any]] = []
-    popup_opened = False
-    captured: list[tuple[ShotSpec, Path]] = []
-
-    with tempfile.TemporaryDirectory(prefix="khanelinix-screenshots-") as tmp:
-        tmp_dir = Path(tmp)
-        try:
-            if wm == "yabai":
-                spaces = json.loads(
-                    run_cmd(["yabai", "-m", "query", "--spaces"]).stdout
-                )
-                focused = next((s for s in spaces if s.get("has-focus")), None)
-                if focused:
-                    prev_space = str(focused["index"])
-                run_cmd(["yabai", "-m", "space", "--create"])
-                updated = json.loads(
-                    run_cmd(["yabai", "-m", "query", "--spaces"]).stdout
-                )
-                target = max(updated, key=lambda s: s["index"])
-                created_yabai_space = int(target["index"])
-                run_cmd(["yabai", "-m", "space", "--focus", str(created_yabai_space)])
-                time.sleep(0.4)
-            elif wm == "aerospace":
-                prev_space = run_cmd(
-                    ["aerospace", "list-workspaces", "--focused"]
-                ).stdout.strip()
-                run_cmd(["aerospace", "workspace", "showcase"])
-                time.sleep(0.3)
-
-            shell_bin = shutil.which("zsh") or shutil.which("sh") or "sh"
-            panes = [
-                ("nvim flake.nix", NVIM_SHOWCASE_CMD),
-                ("yazi", ["yazi", str(repo_root / "flake.nix")]),
+        configured = poll_until(
+            self.runner,
+            lambda: next(
                 (
-                    "fastfetch",
-                    [shell_bin, "-c", "clear && fastfetch && exec sleep 600"],
+                    m
+                    for m in self.query_json("monitors")
+                    if m["name"] == headless_name
+                    and m.get("width") == width
+                    and m.get("height") == height
                 ),
-            ]
-            for title, cmd in panes:
-                argv = terminal_argv(
-                    terminal,
-                    window_class="khanelinix-showcase",
-                    title=title,
-                    cwd=repo_root,
-                    command=cmd,
-                    macos=True,
-                )
-                procs.append(
-                    subprocess.Popen(
-                        argv,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-                )
-                time.sleep(0.4)
+                None,
+            ),
+            timeout=5.0,
+            interval=0.1,
+        )
+        if configured is None:
+            raise RuntimeError(
+                f"Headless monitor {headless_name} did not reach {width}x{height}."
+            )
+        return (
+            headless_name,
+            str(configured["activeWorkspace"]["name"]),
+            prev_monitor,
+            prev_workspace,
+        )
 
-            time.sleep(settle_secs)
+    def resolve_wallpaper(self, explicit: str | None = None) -> str | None:
+        explicit_path = resolve_explicit_wallpaper(explicit)
+        if explicit_path is not None:
+            return str(explicit_path)
 
-            def grab(spec: ShotSpec) -> None:
-                raw_png = tmp_dir / f"{spec.filename_stem}.png"
-                run_cmd(
-                    [
-                        "/usr/sbin/screencapture",
-                        "-x",
-                        "-D",
-                        str(display_index),
-                        str(raw_png),
-                    ]
-                )
-                dest = output_dir / f"{spec.filename_stem}.{image_format}"
-                optimize_image(raw_png, dest, image_format)
-                captured.append((spec, dest))
-                size_kb = dest.stat().st_size // 1024
-                print(f"Captured {spec.name} -> {dest} ({size_kb} KB)")
+        active = self.runner.run(
+            ["hyprctl", "hyprpaper", "listactive"], env=self.env, check=False
+        )
+        if active.returncode == 0 and active.stdout.strip():
+            mapping: dict[str, str] = {}
+            for line in active.stdout.splitlines():
+                if ":" in line:
+                    mon, wp = line.split(":", 1)
+                    wp = wp.strip()
+                    if wp and Path(wp).is_file():
+                        mapping[mon.strip()] = wp
+            for preferred in ("DP-1", "DP-3"):
+                if preferred in mapping:
+                    return mapping[preferred]
+            if mapping:
+                return next(iter(mapping.values()))
 
-            for spec in shots:
-                if spec.name == "desktop":
-                    grab(spec)
-                elif spec.name == "bar":
-                    if not shutil.which("sketchybar"):
-                        raise RuntimeError("sketchybar not found on PATH.")
-                    run_cmd(["sketchybar", "--set", popup_item, "popup.drawing=on"])
-                    popup_opened = True
-                    time.sleep(0.5)
-                    grab(spec)
-                    run_cmd(
-                        ["sketchybar", "--set", popup_item, "popup.drawing=off"],
-                        check=False,
-                    )
-                    popup_opened = False
+        conf = Path.home() / ".config/hypr/hyprpaper.conf"
+        if conf.is_file():
+            for line in conf.read_text(encoding="utf-8", errors="replace").splitlines():
+                stripped = line.strip()
+                if stripped.startswith("path="):
+                    candidate = stripped.split("=", 1)[1].strip()
+                    if Path(candidate).is_file():
+                        return candidate
+        return None
 
-            if keep_stage:
-                input("Stage kept open (--keep-stage). Press Enter to clean up...")
-        finally:
-            if popup_opened and shutil.which("sketchybar"):
-                run_cmd(
-                    ["sketchybar", "--set", popup_item, "popup.drawing=off"],
+    def apply_wallpaper(self, monitor_name: str, wallpaper_path: str | None) -> None:
+        if wallpaper_path:
+            self.runner.run(
+                [
+                    "hyprctl",
+                    "hyprpaper",
+                    "wallpaper",
+                    f"{monitor_name},{wallpaper_path},cover",
+                ],
+                env=self.env,
+                check=False,
+            )
+
+    def wait_for_layer(
+        self, monitor_name: str, namespace_substring: str, *, timeout: float = 6.0
+    ) -> bool:
+        needle = namespace_substring.lower()
+
+        def has_layer() -> bool | None:
+            levels = self.query_json("layers").get(monitor_name, {}).get("levels", {})
+            for entries in levels.values():
+                if any(
+                    needle in str(entry.get("namespace", "")).lower()
+                    for entry in entries
+                ):
+                    return True
+            return None
+
+        return poll_until(self.runner, has_layer, timeout=timeout) is True
+
+    def wait_for_client(
+        self, window_class: str, *, timeout: float = 10.0
+    ) -> dict[str, Any]:
+        client = poll_until(
+            self.runner,
+            lambda: next(
+                (
+                    c
+                    for c in self.query_json("clients")
+                    if c.get("class") == window_class
+                ),
+                None,
+            ),
+            timeout=timeout,
+        )
+        if client is None:
+            raise RuntimeError(f"Timed out waiting for window class {window_class!r}.")
+        return client
+
+
+class DemoSwayNC:
+    """Runs an isolated SwayNC + dbus-daemon with clean demo notifications."""
+
+    def __init__(self, runner: CommandRunner, env: Mapping[str, str]) -> None:
+        self.runner = runner
+        self.base_env = dict(env)
+        self.dbus_address: str | None = None
+        self.demo_env: dict[str, str] | None = None
+
+    def start(self, stack: contextlib.ExitStack, monitor_name: str) -> None:
+        if not (self.runner.which("dbus-daemon") and self.runner.which("swaync")):
+            return
+        dbus_proc = self.runner.spawn(
+            ["dbus-daemon", "--session", "--nofork", "--print-address=1"],
+            env=self.base_env,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        stack.callback(terminate_proc, dbus_proc)
+        if dbus_proc.stdout is None:
+            raise RuntimeError("Isolated demo dbus-daemon did not expose stdout.")
+        address = dbus_proc.stdout.readline().strip()
+        if not address:
+            raise RuntimeError("Failed to start isolated demo dbus-daemon.")
+
+        demo_env = dict(self.base_env)
+        demo_env["DBUS_SESSION_BUS_ADDRESS"] = address
+        swaync_proc = self.runner.spawn(["swaync"], env=demo_env)
+        stack.callback(terminate_proc, swaync_proc)
+
+        ready = poll_until(
+            self.runner,
+            lambda: (
+                True
+                if self.runner.run(
+                    ["swaync-client", "-sw", "-c"], env=demo_env, check=False
+                ).returncode
+                == 0
+                else None
+            ),
+            timeout=8.0,
+        )
+        if not ready:
+            raise RuntimeError("Isolated demo swaync did not become ready in time.")
+
+        self.runner.run(
+            ["swaync-client", "-sw", "--change-cc-monitor", monitor_name],
+            env=demo_env,
+            check=False,
+        )
+        self.runner.run(
+            ["swaync-client", "-sw", "--change-noti-monitor", monitor_name],
+            env=demo_env,
+            check=False,
+        )
+        if self.runner.which("notify-send"):
+            for app, summary, body in (
+                (
+                    "NixOS",
+                    "Generation activated",
+                    "khanelinix TokyoNight desktop ready",
+                ),
+                ("Tailscale", "Tailnet connected", "Fleet routes healthy across peers"),
+            ):
+                self.runner.run(
+                    ["notify-send", "-a", app, summary, body],
+                    env=demo_env,
                     check=False,
                 )
-            for proc in reversed(procs):
-                terminate_proc(proc)
-            time.sleep(0.3)
-            if wm == "yabai":
-                if prev_space:
-                    run_cmd(
-                        ["yabai", "-m", "space", "--focus", prev_space], check=False
-                    )
-                if created_yabai_space is not None:
-                    run_cmd(
-                        ["yabai", "-m", "space", "--destroy", str(created_yabai_space)],
-                        check=False,
-                    )
-            elif wm == "aerospace" and prev_space:
-                run_cmd(["aerospace", "workspace", prev_space], check=False)
+            self.runner.sleep(0.25)
+            self.runner.run(
+                ["swaync-client", "-sw", "--hide-all"], env=demo_env, check=False
+            )
 
-    return captured
+        self.dbus_address = address
+        self.demo_env = demo_env
 
-
-def render_gallery_markdown(
-    entries: list[tuple[ShotSpec, str]],
-) -> str:
-    if not entries:
-        return ""
-    hero_spec, hero_rel = entries[0]
-    lines = [f"![{hero_spec.alt}]({hero_rel})"]
-    rest = entries[1:]
-    if rest:
-        lines.append("")
-        if len(rest) == 1:
-            spec, rel = rest[0]
-            lines.append(f"![{spec.alt}]({rel})")
-        else:
-            columns = 3 if len(rest) == 3 else 2
-            lines.append("<table>")
-            for idx in range(0, len(rest), columns):
-                row = rest[idx : idx + columns]
-                lines.append("  <tr>")
-                for spec, rel in row:
-                    colspan = f' colspan="{columns}"' if len(row) == 1 else ""
-                    lines.append(
-                        f'    <td align="center"{colspan}><img alt="{spec.alt}" src="{rel}" /><br/><sub>{spec.title}</sub></td>'
-                    )
-                lines.append("  </tr>")
-            lines.append("</table>")
-    return "\n".join(lines)
+    @contextlib.contextmanager
+    def open_panel(self, hypr: HyprlandClient, monitor_name: str) -> Iterator[None]:
+        if not self.demo_env:
+            raise RuntimeError("control-center shot requires dbus-daemon and swaync.")
+        self.runner.run(["swaync-client", "-sw", "-op"], env=self.demo_env)
+        try:
+            hypr.wait_for_layer(monitor_name, "swaync", timeout=4.0)
+            self.runner.sleep(0.45)
+            yield
+        finally:
+            self.runner.run(
+                ["swaync-client", "-sw", "-cp"], env=self.demo_env, check=False
+            )
+            self.runner.sleep(0.25)
 
 
-def update_readme_section(
-    readme_text: str,
-    platform_key: str,
-    entries: list[tuple[ShotSpec, str]],
-) -> str:
-    start_marker = f"<!-- screenshots:{platform_key}:start -->"
-    end_marker = f"<!-- screenshots:{platform_key}:end -->"
-    body = render_gallery_markdown(entries)
-    block = f"{start_marker}\n\n{body}\n{end_marker}"
+class DesktopBackend(ABC):
+    """Platform-specific workspace staging, overlay control, and capture."""
 
-    pattern = re.compile(
-        re.escape(start_marker) + r".*?" + re.escape(end_marker),
-        flags=re.DOTALL,
-    )
-    if pattern.search(readme_text):
-        return pattern.sub(lambda _: block, readme_text, count=1)
+    platform_key: str
 
-    heading = "### NixOS" if platform_key == "nixos" else "### macOS"
-    section_re = re.compile(
-        r"(^" + re.escape(heading) + r")\s*\n(.*?)(?=^#{2,3}\s|\Z)",
-        flags=re.MULTILINE | re.DOTALL,
-    )
-    match = section_re.search(readme_text)
-    if not match:
-        raise RuntimeError(f"Could not find '{heading}' heading in README.md.")
+    @abstractmethod
+    def preflight(self) -> None: ...
 
-    replacement = f"{match.group(1)}\n\n{block}\n\n"
-    return readme_text[: match.start()] + replacement + readme_text[match.end() :]
+    @abstractmethod
+    def describe_plan(self, config: CaptureConfig) -> list[str]: ...
+
+    @abstractmethod
+    def stage(
+        self,
+        stack: contextlib.ExitStack,
+        tmp_dir: Path,
+        panes: Sequence[PaneSpec],
+    ) -> None: ...
+
+    @abstractmethod
+    def open_overlay(
+        self, shot_name: str
+    ) -> contextlib.AbstractContextManager[bool]: ...
+
+    @abstractmethod
+    def capture_frame(self, raw_png: Path, *, move_cursor_off: bool = True) -> None: ...
 
 
-def select_shots(plat: str, raw_shots: str | None) -> list[ShotSpec]:
-    catalog = LINUX_SHOTS if plat == "linux" else MACOS_SHOTS
-    defaults = DEFAULT_LINUX_SHOTS if plat == "linux" else DEFAULT_MACOS_SHOTS
-    names = (
-        [item.strip() for item in raw_shots.split(",") if item.strip()]
-        if raw_shots
-        else list(defaults)
-    )
-    unknown = [name for name in names if name not in catalog]
-    if unknown:
-        raise ValueError(
-            f"Unknown {plat} shot(s): {', '.join(unknown)}. "
-            f"Available: {', '.join(catalog)}"
+class HyprlandBackend(DesktopBackend):
+    """Captures screenshots on a headless Hyprland output without disrupting live screens."""
+
+    platform_key = "nixos"
+
+    def __init__(
+        self,
+        config: CaptureConfig,
+        runner: CommandRunner,
+        *,
+        env: dict[str, str] | None = None,
+    ) -> None:
+        self.config = config
+        self.options = config.linux
+        self.runner = runner
+        self._explicit_env = env
+        self._resolved_env: dict[str, str] | None = None
+        self._hypr: HyprlandClient | None = None
+        self._demo_swaync: DemoSwayNC | None = None
+        self._headless_name: str | None = None
+        self._prev_monitor: str | None = None
+
+    def preflight(self) -> None:
+        parse_mode(self.options.mode)
+        resolve_explicit_wallpaper(self.config.wallpaper)
+        if not self.runner.which("grim"):
+            raise RuntimeError("grim not found on PATH.")
+        if not self.runner.which(self.config.terminal):
+            raise RuntimeError(f"{self.config.terminal} not found on PATH.")
+        shot_names = {shot.name for shot in self.config.shots}
+        if "control-center" in shot_names and not (
+            self.runner.which("dbus-daemon")
+            and self.runner.which("swaync")
+            and self.runner.which("swaync-client")
+        ):
+            raise RuntimeError(
+                "control-center shot requires dbus-daemon, swaync, and swaync-client on PATH."
+            )
+        if "launcher" in shot_names and not self.runner.which("vicinae"):
+            raise RuntimeError("vicinae not found on PATH.")
+        self._resolved_env = (
+            dict(self._explicit_env)
+            if self._explicit_env is not None
+            else discover_hyprland_env()
         )
-    return [catalog[name] for name in names]
+
+    def describe_plan(self, config: CaptureConfig) -> list[str]:
+        parse_mode(config.linux.mode)
+        return [
+            f"Headless:   {config.linux.mode} (scale {config.linux.scale})",
+            f"Waybar:     {config.linux.waybar_config} + {config.linux.waybar_style}",
+            f"Sanitized:  {config.linux.sanitize}",
+        ]
+
+    def stage(
+        self,
+        stack: contextlib.ExitStack,
+        tmp_dir: Path,
+        panes: Sequence[PaneSpec],
+    ) -> None:
+        env = (
+            self._resolved_env
+            if self._resolved_env is not None
+            else (
+                dict(self._explicit_env)
+                if self._explicit_env is not None
+                else discover_hyprland_env()
+            )
+        )
+        hypr = HyprlandClient(self.runner, env)
+        self._hypr = hypr
+
+        wallpaper = hypr.resolve_wallpaper(self.config.wallpaper)
+        headless_name, headless_ws, prev_monitor, _ = hypr.create_headless_monitor(
+            stack, mode=self.options.mode, scale=self.options.scale
+        )
+        self._headless_name = headless_name
+        self._prev_monitor = prev_monitor
+
+        hypr.apply_wallpaper(headless_name, wallpaper)
+
+        demo_swaync = DemoSwayNC(self.runner, env)
+        if self.options.sanitize or any(
+            s.name == "control-center" for s in self.config.shots
+        ):
+            demo_swaync.start(stack, headless_name)
+        self._demo_swaync = demo_swaync
+
+        self._start_headless_waybar(
+            stack, tmp_dir, hypr, headless_name, headless_ws, demo_swaync.dbus_address
+        )
+
+        hypr.focus_monitor(headless_name)
+        launcher = TerminalLauncher(self.runner, self.config.terminal, macos=False)
+        nvim_address: str | None = None
+
+        for idx, pane in enumerate(panes):
+            launcher.launch(stack, pane, self.config.repo_root, env)
+            client = hypr.wait_for_client(pane.window_class, timeout=10.0)
+            if idx == 0:
+                nvim_address = client["address"]
+            if str(client.get("workspace", {}).get("name")) != headless_ws:
+                hypr.move_window(client["address"], headless_ws)
+            if idx == 1:
+                hypr.focus_window(client["address"])
+            self.runner.sleep(0.25)
+
+        self.runner.sleep(0.5)
+        if nvim_address:
+            hypr.focus_window(nvim_address)
+
+    def _start_headless_waybar(
+        self,
+        stack: contextlib.ExitStack,
+        tmp_dir: Path,
+        hypr: HyprlandClient,
+        headless_name: str,
+        headless_ws: str,
+        demo_dbus_address: str | None,
+    ) -> None:
+        cfg_path = self.options.waybar_config.expanduser().resolve()
+        style_path = self.options.waybar_style.expanduser().resolve()
+        if not (
+            cfg_path.is_file() and style_path.is_file() and self.runner.which("waybar")
+        ):
+            return
+        raw_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        headless_cfg = build_headless_waybar_config(
+            raw_cfg,
+            output_name=headless_name,
+            workspace_id=headless_ws,
+            sanitize=self.options.sanitize,
+            demo_dbus_address=demo_dbus_address,
+        )
+        cfg_file = tmp_dir / "waybar-config.json"
+        cfg_file.write_text(json.dumps(headless_cfg), encoding="utf-8")
+        wb_proc = self.runner.spawn(
+            ["waybar", "-c", str(cfg_file), "-s", str(style_path)],
+            env=hypr.env,
+        )
+        stack.callback(terminate_proc, wb_proc)
+        hypr.wait_for_layer(headless_name, "waybar", timeout=6.0)
+
+    def _require_staged(self) -> tuple[HyprlandClient, str]:
+        if self._hypr is None or self._headless_name is None:
+            raise RuntimeError("HyprlandBackend.stage() must run before capture.")
+        return self._hypr, self._headless_name
+
+    @contextlib.contextmanager
+    def open_overlay(self, shot_name: str) -> Iterator[bool]:
+        hypr, headless_name = self._require_staged()
+        if shot_name == "desktop":
+            yield True
+            return
+        if shot_name == "control-center":
+            if self._demo_swaync is None:
+                raise RuntimeError("control-center shot requires isolated DemoSwayNC.")
+            with self._demo_swaync.open_panel(hypr, headless_name):
+                yield True
+            return
+        if shot_name == "launcher":
+            if not self.runner.which("vicinae"):
+                raise RuntimeError("vicinae not found on PATH.")
+            hypr.focus_monitor(headless_name)
+            open_cmd = ["vicinae", "open"]
+            if self.options.launcher_query:
+                open_cmd.extend(["-q", self.options.launcher_query])
+            self.runner.run(open_cmd, env=hypr.env)
+            try:
+                hypr.wait_for_layer(headless_name, "vicinae", timeout=4.0)
+                self.runner.sleep(0.55)
+                yield False
+            finally:
+                self.runner.run(["vicinae", "close"], env=hypr.env, check=False)
+                self.runner.sleep(0.25)
+            return
+        raise ValueError(f"Unsupported Linux shot: {shot_name}")
+
+    def capture_frame(self, raw_png: Path, *, move_cursor_off: bool = True) -> None:
+        hypr, headless_name = self._require_staged()
+        if move_cursor_off and self._prev_monitor:
+            with contextlib.suppress(*RECOVERABLE_CLEANUP_ERRORS):
+                hypr.focus_monitor(self._prev_monitor)
+            self.runner.sleep(0.15)
+        self.runner.run(["grim", "-o", headless_name, str(raw_png)], env=hypr.env)
+
+
+@dataclass(frozen=True)
+class MacOSCaptureTarget:
+    display_index: int
+    frame: tuple[int, int, int, int] | None = None
+
+
+class MacOSWindowManager(ABC):
+    """Strategy interface for staging spaces and windows on macOS."""
+
+    @abstractmethod
+    def prepare_space(
+        self,
+        stack: contextlib.ExitStack,
+        requested_display: int | None,
+        wallpaper: str | None,
+    ) -> MacOSCaptureTarget: ...
+
+    @abstractmethod
+    def after_pane_launch(
+        self,
+        stack: contextlib.ExitStack,
+        pane_index: int,
+        pane: PaneSpec,
+        proc: ProcessHandle,
+    ) -> None: ...
+
+    @abstractmethod
+    def focus_primary_pane(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class _SpaceRef:
+    space_id: Any
+    index: int | None
+
+    @classmethod
+    def from_obj(cls, space: Mapping[str, Any] | None) -> _SpaceRef:
+        if space is None:
+            return cls(None, None)
+        return cls(space.get("id"), int(space["index"]))
+
+    def resolve(self, spaces: Sequence[Mapping[str, Any]]) -> int | None:
+        if self.space_id is not None:
+            for space in spaces:
+                if space.get("id") == self.space_id and "index" in space:
+                    return int(space["index"])
+        return self.index
+
+
+class YabaiSpaceManager(MacOSWindowManager):
+    """Creates a space on the target display, tracks BSP panes, and restores cleanly."""
+
+    def __init__(self, runner: CommandRunner) -> None:
+        self.runner = runner
+        self._showcase_space: int | None = None
+        self._nvim_window_id: int | None = None
+        self._seen_window_ids: set[int] = set()
+
+    def _query_json(self, *args: str) -> Any:
+        return json.loads(self.runner.run(["yabai", "-m", "query", *args]).stdout)
+
+    def _query_list_safe(self, flag: str) -> list[dict[str, Any]]:
+        res = self.runner.run(["yabai", "-m", "query", flag], check=False)
+        if res.returncode != 0 or not res.stdout.strip():
+            return []
+        try:
+            data = json.loads(res.stdout)
+        except json.JSONDecodeError:
+            return []
+        return data if isinstance(data, list) else []
+
+    @staticmethod
+    def _space_key(space: Mapping[str, Any]) -> tuple[str, Any]:
+        return ("id", space["id"]) if "id" in space else ("index", int(space["index"]))
+
+    @staticmethod
+    def _select_target_display(
+        displays: Sequence[Mapping[str, Any]],
+        prev_display_obj: Mapping[str, Any] | None,
+        requested_display: int | None,
+    ) -> Mapping[str, Any]:
+        if requested_display is None:
+            if prev_display_obj is None:
+                raise RuntimeError("yabai returned no displays.")
+            return prev_display_obj
+        match = next(
+            (d for d in displays if int(d["index"]) == requested_display), None
+        )
+        if match is None:
+            available = ", ".join(str(d["index"]) for d in displays)
+            raise RuntimeError(
+                f"Display {requested_display} not found in yabai (available: {available})."
+            )
+        return match
+
+    def _restore_spaces(
+        self,
+        *,
+        target_display: int,
+        prev_display: int | None,
+        prev_target_space: _SpaceRef,
+        prev_space: _SpaceRef,
+        showcase_space: _SpaceRef,
+    ) -> None:
+        self.runner.sleep(0.3)
+        current_spaces = self._query_list_safe("--spaces")
+        target_restore = prev_target_space.resolve(current_spaces)
+        current_showcase = showcase_space.resolve(current_spaces)
+        if target_restore is not None and target_restore != current_showcase:
+            self.runner.run(
+                ["yabai", "-m", "space", "--focus", str(target_restore)],
+                check=False,
+            )
+        if current_showcase is not None:
+            self.runner.run(
+                ["yabai", "-m", "space", "--destroy", str(current_showcase)],
+                check=False,
+            )
+        after_destroy = self._query_list_safe("--spaces")
+        final_prev_space = prev_space.resolve(after_destroy)
+        if prev_display is not None and prev_display != target_display:
+            self.runner.run(
+                ["yabai", "-m", "display", "--focus", str(prev_display)],
+                check=False,
+            )
+        if final_prev_space is not None and (
+            prev_display != target_display or final_prev_space != target_restore
+        ):
+            self.runner.run(
+                ["yabai", "-m", "space", "--focus", str(final_prev_space)],
+                check=False,
+            )
+
+    def prepare_space(
+        self,
+        stack: contextlib.ExitStack,
+        requested_display: int | None,
+        wallpaper: str | None,
+    ) -> MacOSCaptureTarget:
+        wp_path = resolve_explicit_wallpaper(wallpaper)
+        displays = self._query_json("--displays")
+        spaces_before = self._query_json("--spaces")
+
+        prev_display_obj = next(
+            (d for d in displays if d.get("has-focus")),
+            displays[0] if displays else None,
+        )
+        prev_display = int(prev_display_obj["index"]) if prev_display_obj else None
+        prev_space = _SpaceRef.from_obj(
+            next((s for s in spaces_before if s.get("has-focus")), None)
+        )
+        target_display_obj = self._select_target_display(
+            displays, prev_display_obj, requested_display
+        )
+        target_display = int(target_display_obj["index"])
+        target_spaces_before = [
+            s for s in spaces_before if int(s.get("display", -1)) == target_display
+        ]
+        prev_target_space = _SpaceRef.from_obj(
+            next(
+                (s for s in target_spaces_before if s.get("is-visible")),
+                next((s for s in target_spaces_before if s.get("has-focus")), None),
+            )
+        )
+        before_keys = {self._space_key(s) for s in target_spaces_before}
+        self._seen_window_ids = {
+            int(w["id"]) for w in self._query_list_safe("--windows") if "id" in w
+        }
+
+        self.runner.run(["yabai", "-m", "display", "--focus", str(target_display)])
+        self.runner.run(["yabai", "-m", "space", "--create", str(target_display)])
+
+        spaces_after = self._query_json("--spaces")
+        created_candidates = [
+            s
+            for s in spaces_after
+            if int(s.get("display", -1)) == target_display
+            and self._space_key(s) not in before_keys
+        ]
+        if not created_candidates:
+            raise RuntimeError(
+                f"yabai did not create a new space on display {target_display}."
+            )
+        showcase_ref = _SpaceRef.from_obj(
+            max(created_candidates, key=lambda s: int(s["index"]))
+        )
+        self._showcase_space = showcase_ref.index
+
+        stack.callback(
+            self._restore_spaces,
+            target_display=target_display,
+            prev_display=prev_display,
+            prev_target_space=prev_target_space,
+            prev_space=prev_space,
+            showcase_space=showcase_ref,
+        )
+
+        self.runner.run(["yabai", "-m", "space", "--focus", str(showcase_ref.index)])
+        self.runner.run(
+            [
+                "yabai",
+                "-m",
+                "config",
+                "--space",
+                str(showcase_ref.index),
+                "layout",
+                "bsp",
+            ],
+            check=False,
+        )
+        self.runner.sleep(0.4)
+
+        if wp_path is not None:
+            escaped = str(wp_path).replace("\\", "\\\\").replace('"', '\\"')
+            self.runner.run(
+                [
+                    "osascript",
+                    "-e",
+                    f'tell application "Finder" to set desktop picture to POSIX file "{escaped}"',
+                ],
+                check=False,
+            )
+
+        frame_dict = target_display_obj.get("frame")
+        frame = (
+            (
+                round(float(frame_dict["x"])),
+                round(float(frame_dict["y"])),
+                round(float(frame_dict["w"])),
+                round(float(frame_dict["h"])),
+            )
+            if isinstance(frame_dict, Mapping)
+            else None
+        )
+        return MacOSCaptureTarget(display_index=target_display, frame=frame)
+
+    def _wait_for_window(
+        self, proc: ProcessHandle, pane: PaneSpec, *, timeout: float = 6.0
+    ) -> tuple[dict[str, Any] | None, bool]:
+        def find() -> tuple[dict[str, Any], bool] | None:
+            windows = self._query_list_safe("--windows")
+            pid_match = next(
+                (
+                    w
+                    for w in windows
+                    if int(w.get("pid", -1)) == proc.pid
+                    and int(w.get("id", -1)) not in self._seen_window_ids
+                ),
+                None,
+            )
+            if pid_match is not None:
+                return pid_match, False
+            if proc.poll() is not None:
+                unseen = [
+                    w
+                    for w in windows
+                    if "id" in w and int(w["id"]) not in self._seen_window_ids
+                ]
+                if unseen:
+                    title_match = next(
+                        (
+                            w
+                            for w in unseen
+                            if pane.title.lower() in str(w.get("title", "")).lower()
+                        ),
+                        unseen[-1],
+                    )
+                    return title_match, True
+            return None
+
+        match = poll_until(self.runner, find, timeout=timeout)
+        return match if match is not None else (None, False)
+
+    def after_pane_launch(
+        self,
+        stack: contextlib.ExitStack,
+        pane_index: int,
+        pane: PaneSpec,
+        proc: ProcessHandle,
+    ) -> None:
+        if self._showcase_space is None:
+            return
+        win, delegated = self._wait_for_window(proc, pane)
+        if win is None:
+            self.runner.sleep(0.35)
+            return
+        win_id = int(win["id"])
+        self._seen_window_ids.add(win_id)
+        if delegated:
+            stack.callback(
+                lambda wid=win_id: self.runner.run(
+                    ["yabai", "-m", "window", "--close", str(wid)], check=False
+                )
+            )
+        if int(win.get("space", -1)) != self._showcase_space:
+            self.runner.run(
+                [
+                    "yabai",
+                    "-m",
+                    "window",
+                    str(win_id),
+                    "--space",
+                    str(self._showcase_space),
+                ],
+                check=False,
+            )
+        if pane_index == 0:
+            self._nvim_window_id = win_id
+        elif pane_index == 1:
+            self.runner.run(
+                ["yabai", "-m", "window", "--focus", str(win_id)], check=False
+            )
+        self.runner.sleep(0.25)
+
+    def focus_primary_pane(self) -> None:
+        if self._nvim_window_id is not None:
+            self.runner.sleep(0.4)
+            self.runner.run(
+                ["yabai", "-m", "window", "--focus", str(self._nvim_window_id)],
+                check=False,
+            )
+
+
+class AeroSpaceManager(MacOSWindowManager):
+    """Stages a temporary AeroSpace showcase workspace and restores focus."""
+
+    def __init__(self, runner: CommandRunner) -> None:
+        self.runner = runner
+
+    def prepare_space(
+        self,
+        stack: contextlib.ExitStack,
+        requested_display: int | None,
+        wallpaper: str | None,
+    ) -> MacOSCaptureTarget:
+        del wallpaper
+        prev_workspace = self.runner.run(
+            ["aerospace", "list-workspaces", "--focused"]
+        ).stdout.strip()
+        focused_mon = self.runner.run(
+            ["aerospace", "list-monitors", "--focused", "--format", "%{monitor-id}"],
+            check=False,
+        ).stdout.strip()
+        default_display = int(focused_mon) if focused_mon.isdigit() else 1
+        display_index = (
+            requested_display if requested_display is not None else default_display
+        )
+
+        self.runner.run(["aerospace", "workspace", "showcase"])
+        if prev_workspace:
+            stack.callback(
+                lambda: self.runner.run(
+                    ["aerospace", "workspace", prev_workspace], check=False
+                )
+            )
+        self.runner.sleep(0.3)
+        return MacOSCaptureTarget(display_index=display_index)
+
+    def after_pane_launch(
+        self,
+        stack: contextlib.ExitStack,
+        pane_index: int,
+        pane: PaneSpec,
+        proc: ProcessHandle,
+    ) -> None:
+        del stack, pane_index, pane, proc
+        self.runner.sleep(0.4)
+
+    def focus_primary_pane(self) -> None:
+        pass
+
+
+class FallbackMacOSManager(MacOSWindowManager):
+    """Fallback macOS staging when neither yabai nor AeroSpace is active."""
+
+    def __init__(self, runner: CommandRunner) -> None:
+        self.runner = runner
+
+    def prepare_space(
+        self,
+        stack: contextlib.ExitStack,
+        requested_display: int | None,
+        wallpaper: str | None,
+    ) -> MacOSCaptureTarget:
+        del stack, wallpaper
+        return MacOSCaptureTarget(display_index=requested_display or 1)
+
+    def after_pane_launch(
+        self,
+        stack: contextlib.ExitStack,
+        pane_index: int,
+        pane: PaneSpec,
+        proc: ProcessHandle,
+    ) -> None:
+        del stack, pane_index, pane, proc
+        self.runner.sleep(0.4)
+
+    def focus_primary_pane(self) -> None:
+        pass
+
+
+def detect_macos_wm(runner: CommandRunner) -> MacOSWindowManager:
+    if runner.which("yabai"):
+        probe = runner.run(["yabai", "-m", "query", "--spaces"], check=False)
+        if probe.returncode == 0:
+            return YabaiSpaceManager(runner)
+    if runner.which("aerospace"):
+        probe = runner.run(["aerospace", "list-workspaces", "--focused"], check=False)
+        if probe.returncode == 0:
+            return AeroSpaceManager(runner)
+    return FallbackMacOSManager(runner)
+
+
+class SketchyBarPopup:
+    """Validates and toggles a SketchyBar popup item safely."""
+
+    def __init__(self, runner: CommandRunner) -> None:
+        self.runner = runner
+
+    def validate_item(self, item_name: str) -> None:
+        if not self.runner.which("sketchybar"):
+            raise RuntimeError("sketchybar not found on PATH.")
+        res = self.runner.run(["sketchybar", "--query", item_name], check=False)
+        if res.returncode != 0 or not res.stdout.strip():
+            raise RuntimeError(
+                f"SketchyBar item {item_name!r} was not found. "
+                f"Known pre-populated items: {', '.join(PREPOPULATED_SKETCHYBAR_POPUPS)}."
+            )
+        try:
+            payload = json.loads(res.stdout)
+        except json.JSONDecodeError as err:
+            raise RuntimeError(
+                f"Could not parse sketchybar --query {item_name!r}: {err}"
+            ) from err
+        popup_items = (payload.get("popup") or {}).get("items")
+        if not popup_items:
+            raise RuntimeError(
+                f"SketchyBar item {item_name!r} has no pre-populated popup items "
+                f"(it renders lazily on click/hover). Use one of: "
+                f"{', '.join(PREPOPULATED_SKETCHYBAR_POPUPS)}."
+            )
+
+    @contextlib.contextmanager
+    def open(self, item_name: str) -> Iterator[None]:
+        self.validate_item(item_name)
+        self.runner.run(["sketchybar", "--set", item_name, "popup.drawing=on"])
+        try:
+            self.runner.sleep(0.5)
+            yield
+        finally:
+            self.runner.run(
+                ["sketchybar", "--set", item_name, "popup.drawing=off"],
+                check=False,
+            )
+
+
+class MacOSBackend(DesktopBackend):
+    """Captures macOS screenshots on a temporary yabai/AeroSpace space with SketchyBar."""
+
+    platform_key = "macos"
+
+    def __init__(
+        self,
+        config: CaptureConfig,
+        runner: CommandRunner,
+        *,
+        wm: MacOSWindowManager | None = None,
+        env: Mapping[str, str] | None = None,
+    ) -> None:
+        self.config = config
+        self.options = config.macos
+        self.runner = runner
+        self._wm = wm
+        self._env = dict(os.environ if env is None else env)
+        self._popup = SketchyBarPopup(runner)
+        self._target: MacOSCaptureTarget | None = None
+
+    def preflight(self) -> None:
+        resolve_explicit_wallpaper(self.config.wallpaper)
+        if not self.runner.which(self.config.terminal):
+            raise RuntimeError(f"{self.config.terminal} not found on PATH.")
+        if any(shot.name == "bar" for shot in self.config.shots):
+            self._popup.validate_item(self.options.popup_item)
+
+    def describe_plan(self, config: CaptureConfig) -> list[str]:
+        display_label = (
+            f"display {config.macos.display}"
+            if config.macos.display is not None
+            else "focused display"
+        )
+        return [
+            f"Display:    {display_label} (popup: {config.macos.popup_item})",
+        ]
+
+    def stage(
+        self,
+        stack: contextlib.ExitStack,
+        tmp_dir: Path,
+        panes: Sequence[PaneSpec],
+    ) -> None:
+        del tmp_dir
+        wm = self._wm or detect_macos_wm(self.runner)
+        self._target = wm.prepare_space(
+            stack, self.options.display, self.config.wallpaper
+        )
+        launcher = TerminalLauncher(self.runner, self.config.terminal, macos=True)
+        for idx, pane in enumerate(panes):
+            proc = launcher.launch(stack, pane, self.config.repo_root, self._env)
+            wm.after_pane_launch(stack, idx, pane, proc)
+        wm.focus_primary_pane()
+
+    @contextlib.contextmanager
+    def open_overlay(self, shot_name: str) -> Iterator[bool]:
+        if shot_name == "desktop":
+            yield False
+            return
+        if shot_name == "bar":
+            with self._popup.open(self.options.popup_item):
+                yield False
+            return
+        raise ValueError(f"Unsupported macOS shot: {shot_name}")
+
+    def capture_frame(self, raw_png: Path, *, move_cursor_off: bool = True) -> None:
+        del move_cursor_off
+        if self._target is None:
+            raise RuntimeError("MacOSBackend.stage() must run before capture.")
+        cmd = ["/usr/sbin/screencapture", "-x"]
+        if self._target.frame is not None:
+            x, y, w, h = self._target.frame
+            cmd.extend(["-R", f"{x},{y},{w},{h}"])
+        else:
+            cmd.extend(["-D", str(self._target.display_index)])
+        cmd.append(str(raw_png))
+        self.runner.run(cmd)
+
+
+PLATFORMS: dict[str, PlatformSpec] = {
+    "linux": PlatformSpec(
+        name="linux",
+        readme_key="nixos",
+        label="Linux (Hyprland headless)",
+        shots=LINUX_SHOTS,
+        default_shots=DEFAULT_LINUX_SHOTS,
+        backend_factory=HyprlandBackend,
+    ),
+    "macos": PlatformSpec(
+        name="macos",
+        readme_key="macos",
+        label="macOS (yabai / AeroSpace + SketchyBar)",
+        shots=MACOS_SHOTS,
+        default_shots=DEFAULT_MACOS_SHOTS,
+        backend_factory=MacOSBackend,
+    ),
+}
+
+
+class ScreenshotSession:
+    """Shared cross-platform orchestration for staging, capturing, and updating README."""
+
+    def __init__(
+        self,
+        config: CaptureConfig,
+        backend: DesktopBackend,
+        runner: CommandRunner,
+        optimizer: ImageOptimizer,
+        readme_updater: ReadmeGalleryUpdater,
+    ) -> None:
+        self.config = config
+        self.backend = backend
+        self.runner = runner
+        self.optimizer = optimizer
+        self.readme_updater = readme_updater
+
+    def run_dry(self) -> int:
+        plan_lines = self.backend.describe_plan(self.config)
+        entries = [
+            (
+                spec,
+                os.path.relpath(
+                    self.config.output_dir
+                    / f"{spec.filename_stem}.{self.config.image_format}",
+                    self.config.repo_root,
+                ).replace(os.sep, "/"),
+            )
+            for spec in self.config.shots
+        ]
+        print(f"Platform:   {self.config.platform_name}")
+        print(f"Repo root:  {self.config.repo_root}")
+        print(f"Output dir: {self.config.output_dir}")
+        for line in plan_lines:
+            print(line)
+        print(f"Terminal:   {self.config.terminal}")
+        print("Shots:")
+        for spec, rel in entries:
+            print(f"  - {spec.name} -> {rel}")
+        if self.config.update_readme:
+            print("\nREADME block preview:")
+            print(self.readme_updater.render_markdown(entries))
+        return 0
+
+    def execute(self) -> list[tuple[ShotSpec, Path]]:
+        self.optimizer.preflight(self.config.image_format)
+        self.backend.preflight()
+
+        captured: list[tuple[ShotSpec, Path]] = []
+        panes = build_showcase_panes(
+            self.config.repo_root,
+            shell_bin=self.runner.which("zsh") or self.runner.which("sh") or "sh",
+        )
+
+        with (
+            tempfile.TemporaryDirectory(prefix="khanelinix-screenshots-") as tmp,
+            contextlib.ExitStack() as stack,
+        ):
+            tmp_dir = Path(tmp)
+            self.backend.stage(stack, tmp_dir, panes)
+            self.runner.sleep(self.config.settle_secs)
+
+            for spec in self.config.shots:
+                with self.backend.open_overlay(spec.name) as move_cursor_off:
+                    raw_png = tmp_dir / f"{spec.filename_stem}.png"
+                    self.backend.capture_frame(raw_png, move_cursor_off=move_cursor_off)
+                dest = (
+                    self.config.output_dir
+                    / f"{spec.filename_stem}.{self.config.image_format}"
+                )
+                self.optimizer.optimize(raw_png, dest, self.config.image_format)
+                captured.append((spec, dest))
+                size_kb = dest.stat().st_size // 1024 if dest.exists() else 0
+                print(f"Captured {spec.name} -> {dest} ({size_kb} KB)")
+
+            if self.config.keep_stage:
+                input("Stage kept open (--keep-stage). Press Enter to clean up...")
+
+        if self.config.update_readme and captured:
+            readme_path = self.readme_updater.update_file(
+                self.config.repo_root,
+                self.backend.platform_key,
+                captured,
+            )
+            print(f"Updated {readme_path} ({self.backend.platform_key} section)")
+
+        return captured
+
+
+def create_backend(config: CaptureConfig, runner: CommandRunner) -> DesktopBackend:
+    spec = PLATFORMS.get(config.platform_name)
+    if spec is None:
+        raise RuntimeError(f"Unsupported platform: {config.platform_name}")
+    return spec.backend_factory(config, runner)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1036,7 +1854,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--wallpaper",
-        help="Optional Linux wallpaper image path (default: active hyprpaper wallpaper).",
+        help="Optional wallpaper image path (Hyprland cover wallpaper or macOS desktop picture).",
     )
     parser.add_argument(
         "--waybar-config",
@@ -1058,8 +1876,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--macos-display",
         type=int,
-        default=1,
-        help="macOS display index for screencapture -D (default: 1).",
+        default=None,
+        help="macOS display index (default: currently focused display).",
     )
     parser.add_argument(
         "--macos-popup-item",
@@ -1080,7 +1898,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--live-bar",
         action="store_true",
-        help="Use live Waybar/CodexBar/SwayNC data instead of sanitized demo values.",
+        help="Use live Waybar/SwayNC data instead of sanitized demo values.",
     )
     parser.add_argument(
         "--no-update-readme",
@@ -1096,7 +1914,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--keep-stage",
         action="store_true",
-        help="Pause before closing showcase windows and removing the headless output.",
+        help="Pause before closing showcase windows and removing the temporary space/output.",
     )
     parser.add_argument(
         "--dry-run",
@@ -1106,17 +1924,15 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, runner: CommandRunner | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
     if args.list:
-        print("Linux (Hyprland headless):")
-        for spec in LINUX_SHOTS.values():
-            print(f"  {spec.name:16s} {spec.description}")
-        print("macOS (yabai / AeroSpace + SketchyBar):")
-        for spec in MACOS_SHOTS.values():
-            print(f"  {spec.name:16s} {spec.description}")
+        for platform_spec in PLATFORMS.values():
+            print(f"{platform_spec.label}:")
+            for spec in platform_spec.shots.values():
+                print(f"  {spec.name:16s} {spec.description}")
         return 0
 
     plat = detect_platform(args.platform)
@@ -1127,85 +1943,46 @@ def main(argv: list[str] | None = None) -> int:
         if args.output_dir
         else repo_root / "assets/screenshots"
     )
-    platform_key = "nixos" if plat == "linux" else "macos"
-
-    if args.dry_run:
-        parse_mode(args.mode)
-        entries = [
-            (
-                spec,
-                os.path.relpath(
-                    output_dir / f"{spec.filename_stem}.{args.format}", repo_root
-                ).replace(os.sep, "/"),
-            )
-            for spec in shots
-        ]
-        print(f"Platform:   {plat}")
-        print(f"Repo root:  {repo_root}")
-        print(f"Output dir: {output_dir}")
-        if plat == "linux":
-            print(f"Headless:   {args.mode} (scale {args.scale})")
-            print(f"Waybar:     {args.waybar_config} + {args.waybar_style}")
-            print(f"Sanitized:  {not args.live_bar}")
-        else:
-            print(
-                f"Display:    -D {args.macos_display} (popup: {args.macos_popup_item})"
-            )
-        print(f"Terminal:   {args.terminal}")
-        print("Shots:")
-        for spec, rel in entries:
-            print(f"  - {spec.name} -> {rel}")
-        if not args.no_update_readme:
-            print("\nREADME block preview:")
-            print(render_gallery_markdown(entries))
-        return 0
-
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
-
-    if plat == "linux":
-        captured = capture_linux_shots(
-            repo_root,
-            shots,
+    config = CaptureConfig(
+        repo_root=repo_root,
+        platform_name=plat,
+        shots=shots,
+        terminal=args.terminal,
+        image_format=args.format,
+        output_dir=output_dir,
+        settle_secs=args.settle,
+        keep_stage=args.keep_stage,
+        update_readme=not args.no_update_readme,
+        wallpaper=args.wallpaper,
+        linux=LinuxOptions(
             mode=args.mode,
             scale=args.scale,
-            terminal=args.terminal,
-            wallpaper=args.wallpaper,
-            waybar_config_path=args.waybar_config.expanduser().resolve(),
-            waybar_style_path=args.waybar_style.expanduser().resolve(),
-            launcher_query=args.launcher_query,
-            output_dir=output_dir,
-            image_format=args.format,
             sanitize=not args.live_bar,
-            keep_stage=args.keep_stage,
-            settle_secs=args.settle,
-        )
-    else:
-        captured = capture_macos_shots(
-            repo_root,
-            shots,
-            terminal=args.terminal,
-            display_index=args.macos_display,
+            waybar_config=args.waybar_config,
+            waybar_style=args.waybar_style,
+            launcher_query=args.launcher_query,
+        ),
+        macos=MacOSOptions(
+            display=args.macos_display,
             popup_item=args.macos_popup_item,
-            output_dir=output_dir,
-            image_format=args.format,
-            keep_stage=args.keep_stage,
-            settle_secs=args.settle,
-        )
+        ),
+    )
 
-    if not args.no_update_readme and captured:
-        readme_path = repo_root / "README.md"
-        entries = [
-            (spec, os.path.relpath(path, repo_root).replace(os.sep, "/"))
-            for spec, path in captured
-        ]
-        updated = update_readme_section(
-            readme_path.read_text(encoding="utf-8"),
-            platform_key,
-            entries,
-        )
-        readme_path.write_text(updated, encoding="utf-8")
-        print(f"Updated {readme_path} ({platform_key} section)")
+    active_runner = runner or SubprocessRunner()
+    backend = create_backend(config, active_runner)
+    session = ScreenshotSession(
+        config=config,
+        backend=backend,
+        runner=active_runner,
+        optimizer=ImageOptimizer(active_runner),
+        readme_updater=ReadmeGalleryUpdater(),
+    )
 
+    if args.dry_run:
+        return session.run_dry()
+
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    session.execute()
     return 0
 
 
