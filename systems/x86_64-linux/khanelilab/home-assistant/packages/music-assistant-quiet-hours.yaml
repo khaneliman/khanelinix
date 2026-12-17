@@ -1,0 +1,53 @@
+# Exported from AustinServer Home Assistant UI customizations.
+#
+# AustinServer and khanelilab currently run Home Assistant inside the HAOS KVM
+# VM rather than native NixOS Home Assistant Core. To adopt this package in
+# HAOS without duplicate entities or automations:
+#   1. Enable `homeassistant: { packages: !include_dir_named packages }` in
+#      `/config/configuration.yaml`.
+#   2. Copy this file to `/config/packages/music-assistant-quiet-hours.yaml`.
+#   3. Remove the UI-created `input_boolean.speaker_party_override` helper and
+#      `Speaker group quiet hours` automation before reloading Home Assistant.
+#
+# When `khanelinix.services.home-assistant.enable` is true on khanelilab,
+# `music-assistant.nix` includes this file under `homeassistant.packages`.
+input_boolean:
+  speaker_party_override:
+    name: Speaker Party Override
+automation:
+  - id: speaker_group_quiet_hours
+    alias: Speaker group quiet hours
+    description: >-
+      Stop Music Assistant sync groups during quiet hours (20:00-08:00) unless Speaker Party Override is enabled.
+    triggers:
+      - trigger: time
+        at: "20:00:00"
+      - trigger: media_player.started_playing
+        target:
+          entity_id:
+            - media_player.whole_house
+            - media_player.basement
+            - media_player.main_floor
+            - media_player.upstairs
+        options:
+          for: "00:00:00"
+          behavior: each
+    conditions:
+      - condition: switch.is_off
+        target:
+          entity_id: input_boolean.speaker_party_override
+        options:
+          behavior: any
+          for: "00:00:00"
+      - condition: time
+        after: "20:00:00"
+        before: "08:00:00"
+    actions:
+      - action: media_player.media_stop
+        target:
+          entity_id:
+            - media_player.whole_house
+            - media_player.basement
+            - media_player.main_floor
+            - media_player.upstairs
+    mode: single

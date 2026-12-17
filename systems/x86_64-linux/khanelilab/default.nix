@@ -18,6 +18,7 @@ in
     ./hermes.nix
     ./images.nix
     ./media.nix
+    ./music-assistant.nix
     ./nas.nix
     ./networking.nix
     ./personal-services.nix

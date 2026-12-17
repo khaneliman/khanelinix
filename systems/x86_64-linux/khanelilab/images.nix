@@ -11,12 +11,14 @@
         ah-webapp = "ghcr.io/khaneliman/austin-horstman-webapp@sha256:4d5d749d062946fa8ea33259eec2b5b5eb331572076cdb87ce58deaa5b459505";
         ah-webapp-dev = "ghcr.io/khaneliman/austin-horstman-webapp@sha256:f881f49335b88e53757883540b30531e296329b8f90514d09b0b0b79c3d9e9ec";
         authelia = "authelia/authelia@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54";
+        bgutil-pot-provider = "brainicism/bgutil-ytdlp-pot-provider@sha256:d7d34108b76e52c7d3b575fe9e797e4bf41c1b2a08f80c5292eff6f851ce8472";
         cleanuparr = "ghcr.io/cleanuparr/cleanuparr@sha256:4ad626da7e1d2774ca51bbfa812f832d5639264b3fe308909e47de02ba2188f7";
         flaresolverr = "flaresolverr/flaresolverr@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767";
         immich = "ghcr.io/imagegenius/immich@sha256:1318aa448e829aba60611599fe77650b88286d62e2d1de3606440b045c8f735e";
         kometa = "kometateam/kometa@sha256:6c3971a4aaa928b045e5f22514196b6db7f9b2b186158ebfe3239f4b328dfb0a";
         mariadb = "linuxserver/mariadb@sha256:75ffa39d652653e73848328a667d169a20a1e084fd51a66c4be3eb754a2492c9";
         mongodb = "mongo@sha256:5d7043a4ffe02b9ed1b6e0bab057546981af5ca0a79107e9c461e49bc44c0a7b";
+        music-assistant = "ghcr.io/music-assistant/server@sha256:2cb55dec1724650df3c265bae5a5d9af259a32122b749ec39adbd2a6fb2d43fb";
         neutarr = "iampuid0/neutarr@sha256:c3df05a854c93aac640708e002e8fe85193f73da8406c8a230a5484a342a1107";
         nginx-proxy-manager = "jlesage/nginx-proxy-manager@sha256:7018287bde921c88a96de59571fec6370f0c818d8d5942e012794cddb7f0a3fa";
         organizrv2 = "organizr/organizr@sha256:1ce319d73cdfd2666ec7ef21e15907531fabc8a6f333c4ac61e2b2e9d2d162f5";
