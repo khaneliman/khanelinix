@@ -24,7 +24,7 @@ in
           }
           {
             match.class = "^zenity$";
-            match.title = "^(Network settings|Connection details)$";
+            match.title = import ../../dialog-titles.nix;
             float = true;
           }
           {

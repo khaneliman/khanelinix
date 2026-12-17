@@ -29,7 +29,7 @@ in
           {
             match._props = {
               app-id = "^zenity$";
-              title = "^(Network settings|Connection details)$";
+              title = import ../dialog-titles.nix;
             };
           }
           { open-floating = true; }
