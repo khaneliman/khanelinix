@@ -96,8 +96,6 @@ in
         };
       };
       services = {
-        # FIXME: requires approval
-        davmail.enable = lib.mkDefault pkgs.stdenv.hostPlatform.isLinux;
         vdirsyncer.enable = lib.mkDefault (cfg.pimEnable && pkgs.stdenv.hostPlatform.isLinux && !isWSL);
         # Syncthing carries the knowledge workspace between workstations
         syncthing.enable = lib.mkDefault (cfg.knowledgeEnable && !isWSL);
