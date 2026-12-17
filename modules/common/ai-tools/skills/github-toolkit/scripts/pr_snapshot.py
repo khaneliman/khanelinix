@@ -23,6 +23,20 @@ FIELDS = (
     "number,reviewDecision,state,statusCheckRollup,title,updatedAt,url"
 )
 
+DETAILS_QUERY = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      headRefOid
+      autoMergeRequest { __typename }
+      isInMergeQueue
+      changedFiles
+      commits { totalCount }
+    }
+  }
+}
+"""
+
 FILES_HARD_CAP = 3000
 COMMITS_HARD_CAP = 250
 DEFAULT_MAX_FILES = 200
@@ -177,11 +191,19 @@ def normalize_snapshot(
     if head_name and "/" not in str(head_name) and owner_login:
         head_name = f"{owner_login}/{head_name}"
 
+    request = payload.get("autoMergeRequest")
+    auto_merge = None
+    if "autoMergeRequest" in payload and request is None:
+        auto_merge = False
+    elif isinstance(request, dict) and request.get("__typename") == "AutoMergeRequest":
+        auto_merge = True
+    queued = payload.get("isInMergeQueue")
     files = _files(files_value)
     checks = _checks(payload.get("statusCheckRollup"))
     commits = _commits(commits_value)
     return {
         "actor": viewer,
+        "auto_merge_enabled": auto_merge,
         "base": {
             "branch": payload.get("baseRefName"),
             "repository": repository,
@@ -201,6 +223,7 @@ def normalize_snapshot(
             "repository": head_name,
             "sha": payload.get("headRefOid"),
         },
+        "in_merge_queue": queued if isinstance(queued, bool) else None,
         "is_cross_repository": bool(payload.get("isCrossRepository")),
         "is_draft": bool(payload.get("isDraft")),
         "merge_state": payload.get("mergeStateStatus"),
@@ -215,29 +238,25 @@ def normalize_snapshot(
     }
 
 
-def fetch_collection_totals(client: GhClient, target: Target) -> dict[str, int]:
-    payload = client.run_json(
-        [
-            "api",
-            "--method",
-            "GET",
-            f"repos/{target.repository}/pulls/{target.pull_request}",
-            "-H",
-            "Accept: application/vnd.github+json",
-            "-H",
-            "X-GitHub-Api-Version: 2022-11-28",
-        ]
+def fetch_details(client: GhClient, target: Target, head: str) -> dict[str, Any]:
+    response = client.graphql(
+        DETAILS_QUERY,
+        {"owner": target.owner, "name": target.name, "number": target.pull_request},
     )
+    data = response.get("data")
+    repository = data.get("repository") if isinstance(data, dict) else None
+    payload = repository.get("pullRequest") if isinstance(repository, dict) else None
     if not isinstance(payload, dict):
         raise ToolkitError("GitHub pull request response was not an object")
-    commits = payload.get("commits")
-    files = payload.get("changed_files")
+    if not head or payload.get("headRefOid") != head:
+        raise ToolkitError("Cannot confirm the same PR head across snapshot requests")
+    connection = payload.get("commits")
+    commits = connection.get("totalCount") if isinstance(connection, dict) else None
+    files = payload.get("changedFiles")
     for name, value in {"commits": commits, "files": files}.items():
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ToolkitError(f"GitHub pull request response omitted {name} total")
-    assert isinstance(commits, int)
-    assert isinstance(files, int)
-    return {"commits": commits, "files": files}
+    return payload
 
 
 def fetch_collection(
@@ -318,12 +337,12 @@ def run(args: argparse.Namespace, client: GhClient) -> dict[str, Any]:
     )
     if not isinstance(payload, dict):
         raise ToolkitError("gh pr view returned an unexpected JSON shape")
-    totals = fetch_collection_totals(client, target)
+    details = fetch_details(client, target, payload.get("headRefOid", ""))
     files, files_completeness = fetch_collection(
         client,
         target,
         "files",
-        totals["files"],
+        details["changedFiles"],
         FILES_HARD_CAP,
         args.max_files,
     )
@@ -331,12 +350,12 @@ def run(args: argparse.Namespace, client: GhClient) -> dict[str, Any]:
         client,
         target,
         "commits",
-        totals["commits"],
+        details["commits"]["totalCount"],
         COMMITS_HARD_CAP,
         args.max_commits,
     )
     return normalize_snapshot(
-        payload,
+        payload | details,
         target.repository,
         current_actor(client),
         files,

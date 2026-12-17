@@ -4,8 +4,8 @@
    commits. Preserve uncommitted work. Recover the goal and later corrections
    from the original thread, commit messages, and diff. Verify handoff claims
    against the checkout; identify unverified work and open decisions. For a PR,
-   include discussion and open feedback from the `github-toolkit`
-   **pr-takeover** mode.
+   use the caller's discussion, open feedback, and pinned revisions. Return
+   missing context to the caller rather than restarting takeover.
 2. Identify the actual target branch, not necessarily the fork's default. Fetch
    its latest tip and record that SHA, the original topic tip, and their merge
    base. If upstream is unavailable, name the last verified revision and qualify

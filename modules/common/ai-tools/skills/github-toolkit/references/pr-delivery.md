@@ -8,10 +8,9 @@ publish or merge. Later user restrictions always narrow the remaining actions.
 
 1. Inspect the checkout, remote, and existing PR. Separate unrelated work. Use
    [takeover](pr-takeover.md) for inherited changes. Reuse the intended PR;
-   never push directly to the base or overwrite a contributor's branch. Before
-   each push to an existing PR in either mode, check for auto-merge and queue
-   enrollment. If armed or unknown, pause publication and report the risk:
-   GitHub could merge the push before the readiness check.
+   never push directly to the base or overwrite a contributor's branch. Apply
+   the [pre-push guard](pr-babysit.md#authority) before every push to an
+   existing PR in either mode.
 2. Use `engineering-workflow` for implementation, verification, review, and
    corrections. Reuse current evidence. Check the complete proposed diff and
    commits against the intended base before publishing. Commit only task work.
@@ -21,11 +20,9 @@ publish or merge. Later user restrictions always narrow the remaining actions.
    in-scope fixes, then reassess the new head. Neither mode grants permission to
    publish review replies, resolve threads, bypass protections, force-push, or
    deploy. Report blockers that require a human or additional authority.
-4. Before handoff or merge, refresh the PR. Require an open, non-draft,
-   mergeable PR targeting the intended base, the exact verified head, passing
-   required checks, required approvals, and no unresolved blocking feedback.
-   Reassess base drift, not just conflicts. If the head changed, review the
-   delta and rerun affected checks. Pending or unknown is not ready.
+4. Recheck [readiness](pr-babysit.md#readiness) immediately before handing back
+   a ready PR or merging. If not ready, continue monitoring or report the
+   blocker. A wake or a passing check alone is not permission to merge.
 5. **full-stop**: stop watching at readiness and hand back the PR link, head,
    and verification. Never merge, enqueue, or enable auto-merge. **full-send**:
    only with merge authority still intact, use [merge and closeout](pr-merge.md)

@@ -184,6 +184,39 @@ class SnapshotAndIssueScanTests(unittest.TestCase):
         self.assertEqual(result["head"]["repository"], "author/fork")
         self.assertEqual(result["counts"], {"checks": 1, "commits": 1, "files": 1})
         self.assertEqual(result["actor"], "viewer")
+        self.assertIsNone(result["auto_merge_enabled"])
+        self.assertIsNone(result["in_merge_queue"])
+
+    def test_snapshot_merge_enrollment_requires_current_head(self) -> None:
+        args = argparse.Namespace(repo="base/repo", pr="7", max_files=1, max_commits=1)
+        client = mock.Mock()
+        details = {
+            "headRefOid": HEAD_SHA,
+            "changedFiles": 0,
+            "commits": {"totalCount": 0},
+        }
+        client.graphql.return_value = {"data": {"repository": {"pullRequest": details}}}
+        for request, queued, expected in [
+            ({"__typename": "AutoMergeRequest"}, False, (True, False)),
+            (None, True, (False, True)),
+            (None, False, (False, False)),
+            ({}, "false", (None, None)),
+        ]:
+            with self.subTest(request=request, queued=queued):
+                details.update(autoMergeRequest=request, isInMergeQueue=queued)
+                client.run_json.side_effect = [
+                    {"headRefOid": HEAD_SHA},
+                    {"login": "me"},
+                ]
+                result = pr_snapshot.run(args, client)
+                self.assertEqual(
+                    (result["auto_merge_enabled"], result["in_merge_queue"]), expected
+                )
+
+        details.update(headRefOid="b" * 40, isInMergeQueue=True)
+        client.run_json.side_effect = [{"headRefOid": HEAD_SHA}]
+        with self.assertRaisesRegex(_github.ToolkitError, "same PR head"):
+            pr_snapshot.run(args, client)
 
     def test_snapshot_collection_paginates_and_reports_completeness(self) -> None:
         first = [{"filename": f"file-{index}"} for index in range(100)]

@@ -1,15 +1,17 @@
 # Pull Request Babysitting
 
 Use to keep watching an open pull request after it is posted and to respond to
-new reviews, bot comments, and check results until it merges, closes, or the
-user stops the watch. Each wake runs one pass. [pr-feedback.md](pr-feedback.md)
-owns thread triage and reply mechanics, [ci-fix.md](ci-fix.md) owns check
-diagnosis, and [Contributor Conversation](pr-review.md#contributor-conversation)
-owns reply tone.
+new reviews, bot comments, and checks until
+[handoff or stop](#handoff-and-stop). Each wake runs one pass.
+[pr-feedback.md](pr-feedback.md) owns thread triage and reply mechanics,
+[ci-fix.md](ci-fix.md) owns check diagnosis, and
+[Contributor Conversation](pr-review.md#contributor-conversation) owns reply
+tone.
 
 ## Authority
 
-Starting a watch authorizes these actions on every pass without asking again:
+A host-required watch alone is read-only. Honor narrower user limits across
+wakes. A user request to babysit authorizes these actions on every pass:
 
 - read the pull request, its threads, comments, reviews, and checks
 - edit and commit fixes locally on the PR branch, with focused validation
@@ -25,6 +27,12 @@ thread, submitting the review, rebasing, force-pushing, and merging always need
 one. Push a fix before posting any reply that refers to it, so no posted reply
 points at code that reviewers cannot see yet.
 
+Before every authorized push to an existing PR, refresh
+`scripts/pr_snapshot.py`. Require both `auto_merge_enabled` and `in_merge_queue`
+to be explicitly `false`. If either is true, missing, or null, pause publication
+and report the risk: the push could merge before review. Do not disarm either on
+your own.
+
 ## Start
 
 1. Resolve the target and head SHA with `scripts/pr_snapshot.py`. Stop if the
@@ -37,8 +45,8 @@ points at code that reviewers cannot see yet.
 
 1. Refresh the snapshot: head SHA, state, mergeability, and review decision.
    Commit only in a checkout on the PR head branch that contains the current
-   remote head. If the remote moved ahead and the checkout is clean,
-   fast-forward; otherwise report the divergence and make no commits.
+   remote head. If authorized to edit, fast-forward a clean checkout when the
+   remote moved ahead. Otherwise report divergence and make no commits.
 2. Collect feedback you have not answered yet:
    - review threads from `scripts/review_threads.py inspect`
    - finished or failing checks from `scripts/inspect_pr_checks.py`
@@ -74,7 +82,8 @@ points at code that reviewers cannot see yet.
    contradicts another reviewer, or grows past the PR's scope, and before
    resolving a merge conflict.
 
-4. Implement each Fix with pr-feedback step 7 or ci-fix, then commit it locally
+4. On read-only watches, report the findings and skip to step 6. Otherwise,
+   implement each Fix with pr-feedback step 7 or ci-fix, then commit it locally
    under the repository's commit conventions.
 5. Draft one reply per item that needs one:
    - **Fix:** say what changed. Leave out commit SHAs, since local commits can
@@ -95,7 +104,17 @@ points at code that reviewers cannot see yet.
 
 6. Report what is new since the last report: commits made, drafts waiting in the
    pending review, skipped items, and decisions needed. Do not repeat a handoff
-   that is still waiting on the user. End the turn and wait for the next wake.
+   that is still waiting on the user. Check readiness before waiting again.
+
+## Readiness
+
+Refresh the PR and verify that it is open, non-draft, mergeable, targets the
+intended base, and still points to the exact verified head. Check base drift
+even without conflicts. If either revision moved, review the delta and rerun
+affected checks. Confirm required checks pass, required approvals hold, and no
+blocking feedback remains. Verify requirements against repository rules; do not
+infer them from an empty check list or absent review decision. Pending or
+unknown requirements are not ready.
 
 ## Handoff and Stop
 
@@ -104,9 +123,11 @@ for them. Release any hold the host keeps on the session so it reaches the user,
 and notify them when the host supports it. When the user returns after pushing
 or submitting the review, re-arm the watch and run a pass.
 
-Stop watching when the pull request merges or closes, when it is approved with
-required checks passing and no unanswered feedback, or when the user says to
-stop. After a merge, follow the closeout in [pr-merge.md](pr-merge.md).
+Stop when the user says to stop or the PR closes or merges. On a read-only
+watch, report the outcome without changing the checkout. For an authorized merge
+closeout, follow [pr-merge.md](pr-merge.md). At [readiness](#readiness), return
+control to the delivery caller if present; otherwise stop once remaining
+questions are answered or handed back. A watch never authorizes a merge.
 
 ## Wake Mechanisms
 
