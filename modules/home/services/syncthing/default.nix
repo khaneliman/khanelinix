@@ -35,10 +35,10 @@ in
         ignorePatterns = [ "/.obsidian" ];
       };
 
-      tray.enable = pkgs.stdenv.hostPlatform.isLinux;
+      tray.enable = pkgs.stdenv.hostPlatform.isLinux && config.khanelinix.suites.desktop.enable;
     };
 
-    systemd.user.services.syncthingtray = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    systemd.user.services.syncthingtray = lib.mkIf config.services.syncthing.tray.enable {
       Unit = {
         After = lib.mkAfter [ "xdg-desktop-portal.service" ];
         Wants = [ "xdg-desktop-portal.service" ];
