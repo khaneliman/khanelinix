@@ -198,7 +198,17 @@ Or consume `nixosModules.default`, `darwinModules.default`,
 
 ### NixOS
 
-![image](https://github.com/khaneliman/khanelinix/assets/1778670/34aebc9c-b053-4ccf-9540-6da5e93a77d5)
+<!-- screenshots:nixos:start -->
+
+![NixOS Hyprland desktop with Waybar, Neovim, Yazi, and Fastfetch](assets/screenshots/nixos-desktop.webp)
+
+<table>
+  <tr>
+    <td align="center"><img alt="NixOS SwayNC control center and Waybar" src="assets/screenshots/nixos-control-center.webp" /><br/><sub>SwayNC Control Center</sub></td>
+    <td align="center"><img alt="NixOS desktop with Vicinae launcher" src="assets/screenshots/nixos-launcher.webp" /><br/><sub>Vicinae Launcher</sub></td>
+  </tr>
+</table>
+<!-- screenshots:nixos:end -->
 
 ## Resources
 
