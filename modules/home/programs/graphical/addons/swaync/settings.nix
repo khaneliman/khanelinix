@@ -6,6 +6,7 @@
 }:
 let
   inherit (lib) getExe getExe';
+  layout = config.khanelinix.system.display.layout;
 
   network = import (lib.getFile "modules/home/programs/graphical/network-action.nix") {
     inherit lib osConfig pkgs;
@@ -130,6 +131,28 @@ in
       actions = [
         (launch "   ${network.label}   ↗" network.command)
         (launch "   Bluetooth   ↗" (getExe' pkgs.blueman "blueman-manager"))
+      ]
+      ++ lib.optionals config.khanelinix.suites.wlroots.enable [
+        (launch "   Audio devices   ↗" "desktop-audio")
+        (
+          if layout != null && builtins.length layout.outputs > 1 then
+            launch "   Display profiles   ↗" "display-profiles"
+          else
+            launch "   Audio mixer   ↗" "pwvucontrol"
+        )
+        {
+          label = "   Mute mic";
+          type = "toggle";
+          command = "desktop-level mic";
+          update-command = "desktop-level mic-status";
+        }
+        (
+          (launch "   Meeting mode" "meeting-mode")
+          // {
+            type = "toggle";
+            update-command = "meeting-mode status";
+          }
+        )
       ];
     };
     menubar = {

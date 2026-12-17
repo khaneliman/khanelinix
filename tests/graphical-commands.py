@@ -170,6 +170,9 @@ for name in set(data["packages"]) - {"jq"} | {
     "hyprctl",
     "wl-screenrec",
     "swayosd-client",
+    "desktop-audio",
+    "display-profiles",
+    "meeting-mode",
     "wpctl",
     "wayland-session-stop",
     "pkill",
@@ -467,12 +470,28 @@ def launch(action, **extra):
     return calls[1:]
 
 
+*settings, mic, meeting = widgets["buttons-grid"]["actions"]
 for action, name in zip(
-    widgets["buttons-grid"]["actions"] + menus["buttons#session"]["actions"],
-    ("nm-connection-editor", "blueman-manager", "wlogout"),
+    settings + menus["buttons#session"]["actions"],
+    (
+        "nm-connection-editor",
+        "blueman-manager",
+        "desktop-audio",
+        "display-profiles",
+        "wlogout",
+    ),
     strict=True,
 ):
     assert [c["name"] for c in launch(action)] == [name]
+
+assert [c["name"] for c in launch(meeting)] == ["meeting-mode"]
+assert meeting["update-command"] == "meeting-mode status"
+assert mic["command"] == "desktop-level mic"
+for state, value in (("true", "1"), ("false", "0")):
+    _, calls = run(["bash", "-eu", str(levels), "mic"], {"SWAYNC_TOGGLE_STATE": state})
+    assert calls[0]["argv"] == ["set-mute", "@DEFAULT_AUDIO_SOURCE@", value]
+result, _ = run(["bash", "-eu", str(levels), mic["update-command"].split()[-1]])
+assert result.stdout.strip() == "true"
 
 network = panel["networkd"]
 assert "Network settings" in network["label"]

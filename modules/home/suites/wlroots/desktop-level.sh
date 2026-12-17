@@ -10,6 +10,11 @@ brighter | dimmer)
     IFS=, read -r _ _ _ label _ <<<"$result"
     level=$(awk -v value="${label%\%}" 'BEGIN { print value / 100 }')
     ;;
+mic-status)
+    result=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@)
+    if [[ $result == *'[MUTED]' ]]; then echo true; else echo false; fi
+    exit
+    ;;
 up | down | mute | mic)
     device=@DEFAULT_AUDIO_SINK@
     icon=audio-volume-high-symbolic
@@ -19,7 +24,11 @@ up | down | mute | mic)
     mute) wpctl set-mute "$device" toggle ;;
     mic)
         device=@DEFAULT_AUDIO_SOURCE@
-        wpctl set-mute "$device" toggle
+        case ${SWAYNC_TOGGLE_STATE:-} in
+        true) wpctl set-mute "$device" 1 ;;
+        false) wpctl set-mute "$device" 0 ;;
+        *) wpctl set-mute "$device" toggle ;;
+        esac
         ;;
     esac
     result=$(wpctl get-volume "$device")

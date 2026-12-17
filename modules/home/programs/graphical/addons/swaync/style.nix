@@ -254,8 +254,12 @@ in
   .per-app-volume row { padding: 0 0 0 2px; min-height: 36px; }
 
   .control-center .widget-buttons-grid { padding: 3px 15px 4px; }
-  .widget-buttons-grid flowboxchild { padding: 0 4px; }
+  .widget-buttons-grid flowboxchild { padding: 3px 4px; }
   .control-center .widget-buttons-grid flowboxchild > button { min-height: 40px; font-weight: 550; }
+  .control-center .widget-buttons-grid button:checked {
+    background: @accent;
+    color: @contrast;
+  }
   .control-center .widget-menubar { padding: 4px 15px 14px; }
   .widget-menubar .widget-menubar-container { margin: 0; }
   .widget-menubar .widget-menubar-container button { border-radius: 9px; margin: 0 4px; padding: 0 16px; }
