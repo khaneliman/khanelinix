@@ -80,6 +80,8 @@ with open(os.environ["CALL_LOG"], "a") as out:
     out.write(json.dumps(call) + "\\n")
 if name == "pkill":
     sys.exit(int(os.environ.get("PKILL_RESULT", "1")))
+elif name == "systemctl" and sys.argv[1:] == ["--user", "is-active", "--quiet", "meeting-mode.service"]:
+    sys.exit(0 if os.environ["MEETING_ACTIVE"] == "true" else 3)
 elif name == "niri" and "SHOT_CHANNEL" in os.environ:
     channel = Path(os.environ["SHOT_CHANNEL"])
     if sys.argv[-1] == "focused-window":
@@ -532,6 +534,22 @@ for action, name in zip(
 
 assert [c["name"] for c in launch(meeting)] == ["meeting-mode"]
 assert meeting["update-command"] == "meeting-mode status"
+meeting_cmd = [
+    "bash",
+    "-eu",
+    str(root / "modules/home/programs/graphical/addons/swaync/meeting-mode.sh"),
+]
+for active, action, label in (("false", "start", ""), ("true", "stop", "Meeting")):
+    state = {"MEETING_ACTIVE": active}
+    for query, expected_text in (("status", active), ("waybar", label)):
+        result, calls = run([*meeting_cmd, query], state)
+        assert result.stdout.strip() == expected_text and len(calls) == 1
+    _, calls = run([*meeting_cmd, "toggle"], state)
+    assert calls[1]["argv"] == ["--user", action, "meeting-mode.service"]
+    assert [c["name"] for c in calls[2:]] == (
+        ["desktop-audio"] if action == "start" else []
+    )
+
 assert mic["command"] == "desktop-level mic"
 for state, value in (("true", "1"), ("false", "0")):
     _, calls = run(["bash", "-eu", str(levels), "mic"], {"SWAYNC_TOGGLE_STATE": state})
