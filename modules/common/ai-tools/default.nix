@@ -264,6 +264,8 @@ let
         "research"
         "resolving-merge-conflicts"
         "tdd"
+        "to-spec"
+        "to-tickets"
         "triage"
         "writing-for-agents"
       ];
