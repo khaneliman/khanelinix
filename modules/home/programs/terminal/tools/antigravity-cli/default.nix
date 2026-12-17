@@ -108,7 +108,6 @@ in
           notifications = true;
           showTips = false;
           showFeedbackSurvey = false;
-          enableTelemetry = false;
 
           statusLine = {
             type = "command";
@@ -120,33 +119,6 @@ in
             type = "command";
             command = lib.getExe titleScript;
             enabled = true;
-          };
-
-          modelConfigs = {
-            overrides = [
-              {
-                match = {
-                  model = "*";
-                };
-                modelConfig = {
-                  generateContentConfig = {
-                    maxOutputTokens = 65536;
-                  };
-                };
-              }
-              {
-                match = {
-                  model = "* (Thinking)";
-                };
-                modelConfig = {
-                  generateContentConfig = {
-                    thinkingConfig = {
-                      thinkingLevel = "MAX";
-                    };
-                  };
-                };
-              }
-            ];
           };
 
           trustedWorkspaces =
