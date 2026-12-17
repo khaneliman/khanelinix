@@ -44,7 +44,7 @@ def main():
     parser = argparse.ArgumentParser(
         prog="nix-dep-graph",
         description="Generate DOT and SVG dependency graphs for a Nix flake output.",
-        epilog="Example: nix-dep-graph .#closure-analyzer",
+        epilog="Example: nix-dep-graph .#why-depends",
     )
     parser.add_argument("flake_output", metavar="flake-output")
     args = parser.parse_args()

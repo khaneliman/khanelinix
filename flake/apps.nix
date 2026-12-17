@@ -76,12 +76,6 @@ _: {
           );
         };
 
-        closure-analyzer = {
-          type = "app";
-          meta.description = "Analyze Nix store closures";
-          program = lib.getExe (pkgs.callPackage ../packages/closure-analyzer/package.nix { });
-        };
-
         ai-tools-eval = {
           type = "app";
           meta.description = "Validate, prepare, and score workflow routing evaluations";
