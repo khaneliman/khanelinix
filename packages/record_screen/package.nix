@@ -184,7 +184,7 @@ writeShellApplication {
         fi
     	debug_log "Active monitor: $output"
     	debug_log "Screen dimensions: ''${width}x''${height}"
-        local audio_device="''${RECORD_SCREEN_AUDIO_DEVICE:-alsa_output.pci-0000_0c_00.4.analog-stereo.monitor}"
+        local audio_device="''${RECORD_SCREEN_AUDIO_DEVICE:-@DEFAULT_MONITOR@}"
 
     	# Calculate scale factor if dimensions exceed maximum supported
     	local scale_factor=1.0
