@@ -1,6 +1,6 @@
 ---
 name: git-toolkit
-description: Git workflows for commit planning, branch cleanup, fixup/autosquash, conflicts, bisect, single-reviewer diff review, and multi-commit stacks. Use for local history or change splitting, repair, review, and validation.
+description: Git workflows for commit planning, branch cleanup, fixup/autosquash, conflicts, bisect, single-reviewer diff review, and multi-commit stacks. Use for branch or agent thread handoffs, stale work reassessment, and local history repair or review.
 ---
 
 # Git Toolkit
@@ -32,6 +32,8 @@ When invoked, route to one mode:
    when shared-history risk or GitHub boundaries matter.
 8. **github-toolkit**: issues, pull requests, review feedback, and CI state.
    Invoke `$github-toolkit`; do not depend on a sibling filesystem path.
+9. **reassess**: resume an inherited branch or decide whether stale work still
+   applies to current upstream. Read [reassess.md](references/reassess.md).
 
 If intent is unclear, ask for the mode before applying changes.
 

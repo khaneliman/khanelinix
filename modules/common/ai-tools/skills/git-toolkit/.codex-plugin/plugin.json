@@ -1,6 +1,6 @@
 {
 	"name": "git-toolkit",
-	"version": "0.1.15",
+	"version": "0.2.0",
 	"description": "Git history and change-stack workflows.",
 	"author": {
 		"name": "khaneliman"

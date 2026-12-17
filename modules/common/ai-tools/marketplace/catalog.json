@@ -174,7 +174,7 @@
 			},
 			"displayName": "Git Toolkit",
 			"description": "Git history and change-stack workflows.",
-			"version": "0.1.15",
+			"version": "0.2.0",
 			"category": "Developer Tools"
 		},
 		{
@@ -190,7 +190,7 @@
 			},
 			"displayName": "GitHub Toolkit",
 			"description": "Manage GitHub queues, issues, pull requests, reviews, and CI.",
-			"version": "0.1.34",
+			"version": "0.2.0",
 			"category": "Developer Tools"
 		},
 		{

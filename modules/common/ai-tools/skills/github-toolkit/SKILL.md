@@ -1,6 +1,6 @@
 ---
 name: github-toolkit
-description: GitHub maintainer queues; issue discovery, triage, and creation; PR creation, walkthroughs, stacking, and babysitting; pending reviews and feedback; CI checks and fixes. Use for read or write work on GitHub issues, PRs, stacks, reviews, or checks.
+description: GitHub maintainer queues; issue discovery, triage, and creation; PR creation, takeover, walkthroughs, stacking, and babysitting; pending reviews and feedback; CI checks and fixes. Use to resume or reassess a stale PR.
 ---
 
 # GitHub Toolkit
@@ -35,6 +35,8 @@ Route to one mode and load only named reference:
 12. **pr-babysit**: watch an open PR across wakes and respond to new reviews,
     bot comments, and checks with local fixes and pending-review drafts. Read
     [pr-babysit.md](references/pr-babysit.md).
+13. **pr-takeover**: pick up an existing PR or discussion, or decide whether a
+    stale PR still needs work. Read [pr-takeover.md](references/pr-takeover.md).
 
 If intent is unclear, ask for mode before GitHub writes or source edits.
 
