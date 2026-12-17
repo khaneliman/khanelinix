@@ -53,8 +53,6 @@ in
     max-jobs = 2;
   };
 
-  khanelinix.system.tcc.pruneStaleAccessibilityPermissions = false;
-
   users.users.${cfg.name} = {
     openssh = {
       authorizedKeys.keys = hostUserPublicKeys;
