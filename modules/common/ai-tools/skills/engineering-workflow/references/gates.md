@@ -69,11 +69,17 @@ do not manufacture process to fill a checklist.
 
 - The parent classifies findings by evidence and risk. Accepted
   completion-blocking findings block handoff. Suggestions never expand scope.
-- Correct accepted blockers within scope, then revalidate invalidated evidence.
-- Re-review corrected concerns when consequential uncertainty remains or the
-  correction changes a reviewed boundary. An obvious correction established by
-  focused evidence does not require another reviewer pass. Do not restart
-  cleared review work without new evidence.
+- When corrections span rounds, keep stable finding IDs in existing task notes
+  or conversation. Update each finding in place: resolved with confirming
+  evidence, outstanding with the remaining failure or gap, or rejected with
+  counterevidence. Reuse the ID if the same defect returns.
+  Compare changed files, additions, and deletions before and after each round
+  against the same base and scope. Check growth against the accepted fixes;
+  trim unrelated additions, not necessary safeguards or tests.
+- Correct accepted blockers within scope. Recheck only the correction and the
+  evidence it invalidated. Re-review affected concerns when consequential
+  uncertainty remains or a reviewed boundary changes. An obvious correction
+  established by focused evidence needs no further review.
 - Continue while evidence improves or accepted blockers shrink. If the same
   failure repeats without progress, re-ground the cause or escalate the method.
 - Stop only for a concrete blocker, exhausted explicit budget, missing authority,
