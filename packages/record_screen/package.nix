@@ -46,7 +46,6 @@ writeShellApplication {
 
   text = /* bash */ ''
     readonly state_dir="$XDG_RUNTIME_DIR/record_screen"
-    install -d -m 700 "$state_dir"
     readonly TMP_FILE_UNOPTIMIZED="$state_dir/unoptimized.gif"
     readonly TMP_PALETTE_FILE="$state_dir/palette.png"
     readonly TMP_MP4_FILE="$state_dir/recording.mp4"
@@ -54,14 +53,10 @@ writeShellApplication {
     readonly TMP_GIF_FLAG="$state_dir/gif"
     readonly TMP_PID_FILE="$state_dir/pid"
     readonly APP_NAME="Recorder"
-    readonly OUT_DIR="$HOME/Videos/Recordings"
-    FILENAME="$OUT_DIR/$(date +"%Y-%m-%d_%H-%M-%S")."
 
     debug_log() {
         echo "[DEBUG] $*" >&2
     }
-
-    mkdir -p "$OUT_DIR"
 
     convert_to_gif() {
     	local input_file="$1"
@@ -167,9 +162,7 @@ writeShellApplication {
     	fi
     }
 
-    screen() {
-
-    	debug_log "Starting screen recording"
+    select_screen() {
         local output="''${1:-}" width="''${2:-}" height="''${3:-}" monitor_state
         if [[ -z $output || -z $width || -z $height ]]; then
             if ! monitor_state=$(get_monitor_state); then
@@ -184,75 +177,40 @@ writeShellApplication {
         fi
     	debug_log "Active monitor: $output"
     	debug_log "Screen dimensions: ''${width}x''${height}"
-        local audio_device="''${RECORD_SCREEN_AUDIO_DEVICE:-@DEFAULT_MONITOR@}"
-
-    	# Calculate scale factor if dimensions exceed maximum supported
-    	local scale_factor=1.0
-    	if [ "$width" -gt 4096 ] || [ "$height" -gt 4096 ]; then
-    		scale_factor=$(get_scale_factor "$width" "$height")
-    		# Add a small buffer to ensure we're under the limit
-    		scale_factor=$(echo "$scale_factor * 0.95" | bc -l)
-    		debug_log "Applying scale factor: $scale_factor due to resolution constraints"
-    	fi
-
-    	notify "Starting Recording" "Your screen is being recorded"
-    	debug_log "Running wl-screenrec command"
-
-    	# Start wl-screenrec in the background and save its PID
-    	if [ "$scale_factor" != "1.0" ]; then
-    		debug_log "Recording with scale factor: $scale_factor"
-    		local scaled_width scaled_height
-    		scaled_width=$(echo "$width * $scale_factor" | bc | cut -d. -f1)
-    		scaled_height=$(echo "$height * $scale_factor" | bc | cut -d. -f1)
-    		debug_log "Scaled dimensions: ''${scaled_width}x''${scaled_height}"
-
-    		wl-screenrec \
-    			--audio \
-                --audio-device "$audio_device" \
-    			--low-power=off \
-    			--codec=avc \
-    			--encode-resolution="''${scaled_width}x''${scaled_height}" \
-    			-f "$TMP_MP4_FILE" \
-                -o "$output" 9>&- &
-    	else
-    		debug_log "Recording at native resolution"
-    		wl-screenrec \
-    			--audio \
-                --audio-device "$audio_device" \
-    			--low-power=off \
-    			--codec=avc \
-    			-f "$TMP_MP4_FILE" \
-                -o "$output" 9>&- &
-    	fi
-        recorder_pid=$!
-    }
-
-    area() {
-    	local geometry
-    	geometry=$(slurp) || {
-    		notify "Cancelled" "Area selection cancelled"
-    		return 1
-    	}
-
-    	if [[ -n "$geometry" ]]; then
-    		notify "Starting Recording" "Your screen is being recorded"
-
-    		# Start wl-screenrec in the background and save its PID
-    		wl-screenrec \
-    			--low-power=off \
-    			--codec=avc \
-    			-g "$geometry" \
-                -f "$TMP_MP4_FILE" 9>&- &
-            recorder_pid=$!
-        else
-            return 1
+        if [ "$width" -gt 4096 ] || [ "$height" -gt 4096 ]; then
+            local scale_factor scaled_width scaled_height
+            scale_factor=$(get_scale_factor "$width" "$height")
+            # Leave a margin below the encoder's resolution limit.
+            scale_factor=$(echo "$scale_factor * 0.95" | bc -l)
+            scaled_width=$(echo "$width * $scale_factor" | bc | cut -d. -f1)
+            scaled_height=$(echo "$height * $scale_factor" | bc | cut -d. -f1)
+            recorder_args+=(--encode-resolution="''${scaled_width}x''${scaled_height}")
         fi
+        recorder_args+=(-o "$output")
     }
 
     recording_active() {
         local pid=$1
         [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/cmdline ]] &&
             grep -Fzxq -- "$TMP_MP4_FILE" "/proc/$pid/cmdline"
+    }
+
+    current_recording() {
+        [[ -f $TMP_PID_FILE ]] && recording_active "$(<"$TMP_PID_FILE")"
+    }
+
+    recording_status() {
+        local started seconds elapsed
+        # The PID file is written at launch and can disappear during a poll.
+        if ! current_recording 2>/dev/null || ! started=$(stat -c %Y "$TMP_PID_FILE" 2>/dev/null); then
+            printf '{"text":""}\n'
+            return
+        fi
+        seconds=$((EPOCHSECONDS - started))
+        if (( seconds < 0 )); then seconds=0; fi
+        printf -v elapsed '%02d:%02d' "$((seconds / 60 % 60))" "$((seconds % 60))"
+        if (( seconds >= 3600 )); then elapsed="$((seconds / 3600)):$elapsed"; fi
+        printf '{"text":"● %s","class":"recording","tooltip":"Recording. Click to stop and save."}\n' "$elapsed"
     }
 
     stop() {
@@ -291,11 +249,51 @@ writeShellApplication {
     }
 
     main() {
-        local action="''${1:-}" recorder_pid
+        local action="''${1:-}" audio=Silent recorder_pid
         case "$action" in
-            screen|area|gif|stop) ;;
-            *) echo "Usage: $0 {screen [output width height]|area|gif|stop}" >&2; return 1 ;;
+            status) recording_status; return ;;
+            options)
+                local selection
+                selection=$(zenity --forms --title="Recording options" --ok-label="Record" \
+                    --add-combo="Capture" --combo-values="Screen|Area" \
+                    --add-combo="Audio" --combo-values="Desktop audio|Microphone|Silent") || {
+                    [[ $? == 1 ]] && return 0
+                    return 1
+                }
+                IFS='|' read -r action audio <<<"$selection"
+                [[ $action == Screen || $action == Area ]] || return 1
+                action="''${action,,}"
+                ;;
+            screen) audio="Desktop audio" ;;
+            area|gif|stop) ;;
+            *) echo "Usage: $0 {screen [output width height]|area|gif|options|status|stop}" >&2; return 1 ;;
         esac
+
+        local -a recorder_args=(--low-power=off --codec=avc -f "$TMP_MP4_FILE")
+        case "$audio" in
+            "Desktop audio") recorder_args+=(--audio --audio-device "''${RECORD_SCREEN_AUDIO_DEVICE:-@DEFAULT_MONITOR@}") ;;
+            Microphone) recorder_args+=(--audio --audio-device @DEFAULT_SOURCE@) ;;
+            Silent) ;;
+            *) return 1 ;;
+        esac
+
+        # Finish selection before interrupting an existing recording.
+        case "$action" in
+            screen) select_screen "''${2:-}" "''${3:-}" "''${4:-}" ;;
+            area|gif)
+                local geometry
+                if ! geometry=$(slurp) || [[ -z $geometry ]]; then
+                    notify "Cancelled" "Area selection cancelled"
+                    return 1
+                fi
+                recorder_args+=(-g "$geometry")
+                ;;
+        esac
+
+        install -d -m 700 "$state_dir"
+        readonly OUT_DIR="$HOME/Videos/Recordings"
+        FILENAME="$OUT_DIR/$(date +"%Y-%m-%d_%H-%M-%S")."
+        mkdir -p "$OUT_DIR"
 
         # Serialize start, stop and save, but not the recording itself.
         exec 9>"$state_dir/lock"
@@ -304,16 +302,14 @@ writeShellApplication {
             stop
             return
         fi
-        if [[ -s $TMP_MP4_FILE ]] || { [[ -f $TMP_PID_FILE ]] && recording_active "$(<"$TMP_PID_FILE")"; }; then
+        if [[ -s $TMP_MP4_FILE ]] || current_recording; then
             stop || return 1
         fi
         rm -f "$TMP_PID_FILE" "$TMP_GIF_FLAG"
-        if [[ $action == screen ]]; then
-            screen "''${2:-}" "''${3:-}" "''${4:-}"
-        else
-            area
-            if [[ $action == gif ]]; then touch "$TMP_GIF_FLAG"; fi
-        fi
+        notify "Starting Recording" "Your screen is being recorded"
+        wl-screenrec "''${recorder_args[@]}" 9>&- &
+        recorder_pid=$!
+        if [[ $action == gif ]]; then touch "$TMP_GIF_FLAG"; fi
         echo "$recorder_pid" > "$TMP_PID_FILE"
         trap 'kill -INT "$recorder_pid" 2>/dev/null || true' INT
         flock -u 9
