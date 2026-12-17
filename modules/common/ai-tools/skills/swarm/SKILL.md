@@ -2,6 +2,9 @@
 name: swarm
 description: "Host-only explicit fan-out overlay for /swarm or 'swarm this'. Never an entry workflow; caller owns lifecycle, integration, and final judgment."
 license: Complete terms in LICENSE
+disable-model-invocation: true
+metadata:
+  khanelinix-invocation-mode: user-only
 ---
 
 # Swarm
@@ -29,8 +32,7 @@ This skill is host-only and stays outside marketplace publication.
    explicit swarm override that forecast-based reduction. Actual provider
    exhaustion still requires a capable available route. If using quota advice
    through `multi-provider-sdlc`, pass `--user-requested`.
-5. Give each worker only task, paths, verified context, constraints, write
-   policy, skill or tool lane, required evidence, and exit criteria.
+5. Dispatch using the host's shared worker packet and isolation rules.
 6. Collect one evidence packet per worker with result, changed paths, commands,
    observable evidence, gaps, and remaining risk. Never fabricate a packet.
 7. Return packets to the parent for integration and judgment. Do not integrate

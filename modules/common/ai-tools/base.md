@@ -136,6 +136,8 @@ agents.
   yourself. Run independent workers in parallel.
 - Do small work directly. A lookup you can finish in a few tool calls is not
   worth a worker.
+- Assign one writer per path. Use a separate worktree only for writers that
+  cannot safely share the checkout.
 - Give each worker one self-contained packet: task, paths, what you already
   know, constraints, whether it may write, which skill or tools to use, what
   evidence to return, and when to stop. Workers get no conversation history.

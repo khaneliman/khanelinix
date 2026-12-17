@@ -148,7 +148,7 @@
 			},
 			"displayName": "Engineering Workflow",
 			"description": "Run routine software changes through a complete lifecycle.",
-			"version": "0.1.29",
+			"version": "0.1.30",
 			"category": "Developer Tools"
 		},
 		{
@@ -158,12 +158,13 @@
 				"optional": [
 					"engineering-workflow",
 					"planning-with-files",
-					"show-me-your-work"
+					"show-me-your-work",
+					"software-engineering"
 				]
 			},
 			"displayName": "Figure It Out",
 			"description": "Design an auditable playbook when no narrower one fits.",
-			"version": "0.1.10",
+			"version": "0.1.11",
 			"category": "Developer Tools"
 		},
 		{
@@ -425,7 +426,7 @@
 			},
 			"displayName": "Show Me Your Work",
 			"description": "Reviewable decision trail for long-running work.",
-			"version": "0.1.8",
+			"version": "0.1.9",
 			"category": "Developer Tools"
 		},
 		{

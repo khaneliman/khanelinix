@@ -53,7 +53,8 @@ Predict which skills you would select based on your initial instructions and ski
 Return only a JSON object keyed by the request numbers (as strings).
 Each value is a triple [primary skill name or null, array of supporting skill names,
 array of overlays]. Overlays are cross-cutting orchestration or review modifiers
-(interrogate, multi-provider-sdlc, swarm, burn). Do not include incidental tools.
+(interrogate, multi-provider-sdlc, swarm, burn, show-me-your-work).
+Do not include incidental tools.
 Each skill may appear only once per request, never in two categories. Put overlays only in the third field.
 Use canonical lowercase names without namespaces or $ prefixes. No explanations.
 """

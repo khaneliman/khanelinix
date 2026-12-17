@@ -1,13 +1,16 @@
 ---
 name: show-me-your-work
-description: "Keep a reviewable decision trail for long-running or unattended work: a TSV log with one row per decision (what, why, evidence, result). Local by default; commit it when a reviewer needs the trail to trust the result. Explicit overlay: use for /show-me-your-work or a user request for a decision trail, not merely because work is long or multi-phase."
+description: Append a structured TSV decision log only when the user names show-me-your-work. The calling workflow decides what merits a record.
+disable-model-invocation: true
+metadata:
+  khanelinix-invocation-mode: user-only
 ---
 
 # Show Me Your Work
 
-Maintain a reviewable decision trail for unattended, multi-phase, or high-risk
-runs. Record what was decided, why, and on what evidence so reviewers can
-inspect decisions without parsing entire transcripts.
+Use this format instead of a second copy of the caller's decision trail.
+Link the log from existing task notes. Keep it local unless the user or
+repository requires a committed record and commit authority exists.
 
 ## Log Format
 
@@ -36,11 +39,8 @@ formula triggers, and strips raw control characters.
 
 ## Guidelines
 
-- **Granularity**: Log forks, checkpoints, pivots, reverts, and verification
-  gates. Skip trivial edits.
 - **Append-only**: Superseded decisions get a new row; never overwrite prior
   history.
 - **Location**: Keep local at `decisions.tsv` or `.audit/<task-slug>.tsv`.
-  Commit only when a reviewer requires the persistent audit trail.
 - **Audit**: Verify log entries against actual transcript actions before
   presenting completion.

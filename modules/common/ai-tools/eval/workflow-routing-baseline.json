@@ -47,6 +47,7 @@
 				"provider-parity",
 				"owner-positive",
 				"method-positive",
+				"explicit-negative",
 				"modernization"
 			],
 			"expected": {
@@ -55,7 +56,11 @@
 					"methods": ["software-engineering"],
 					"overlays": []
 				},
-				"must_not_select": ["engineering-workflow", "program-orchestration"]
+				"must_not_select": [
+					"engineering-workflow",
+					"program-orchestration",
+					"show-me-your-work"
+				]
 			}
 		},
 		{
@@ -617,6 +622,24 @@
 					"overlays": ["interrogate", "multi-provider-sdlc"]
 				},
 				"must_not_select": ["swarm"]
+			}
+		},
+		{
+			"id": "explicit-show-me-your-work",
+			"prompt": "Use $show-me-your-work to log decisions as you implement this small settings change.",
+			"tags": [
+				"provider-parity",
+				"explicit-positive",
+				"overlay-positive",
+				"logging"
+			],
+			"expected": {
+				"selection": {
+					"owner": "engineering-workflow",
+					"methods": [],
+					"overlays": ["show-me-your-work"]
+				},
+				"must_not_select": ["figure-it-out", "program-orchestration"]
 			}
 		},
 		{

@@ -51,19 +51,17 @@ delegation tools. Keep state in the task's ignored scratch directory.
    default worker count or forecast-based conservation ceiling in burn mode.
    Grow until ready work, real throttling, host pressure, free disk, or parent
    integration throughput becomes the constraint. For unknown capacity, let one
-   required task probe each provider/pool, then expand after success. Give an
-   isolated worktree only to a writer that cannot share the checkout; reviewers,
-   playtesters, planners, and other readers never get one. Record each worktree
-   before dispatch, and commit required inputs first because T3 worktrees start
-   from the parent commit. A slot frees only after its worktree closes.
-5. **Keep the parent productive.** Give workers bounded packets with task,
-   paths, verified context, constraints, write policy, skill/tool lane, required
-   evidence, and exit criteria. Integrate and verify returned slices while other
-   workers run. Close out each slice's worktree through `git-toolkit` cleanup as
-   soon as the slice resolves, before refilling its slot. Avoid overlapping
-   writers, duplicate investigations, and extra review rounds without an
-   unresolved question. Reserve enough capacity to finish integration and
-   corrections, not an arbitrary quota percentage.
+   required task probe each provider/pool, then expand after success. Follow the
+   host's isolation rules. Record each worktree before dispatch, and commit
+   required inputs first because T3 worktrees start from the parent commit. A
+   slot frees only after its worktree closes.
+5. **Keep the parent productive.** Use the host's shared worker packet.
+   Integrate and verify returned slices while other workers run. Close out each
+   slice's worktree through `git-toolkit` cleanup as soon as the slice resolves,
+   before refilling its slot. Avoid overlapping writers, duplicate
+   investigations, and extra review rounds without an unresolved question.
+   Reserve enough capacity to finish integration and corrections, not an
+   arbitrary quota percentage.
 6. **React to actual limits.** Retain task-local routing state, claims, task
    IDs, worktree ownership records, and outcomes. Before each refill, compare
    `git worktree list` with those records. An unrecorded worktree, or a resolved

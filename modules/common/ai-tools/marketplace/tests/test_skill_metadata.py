@@ -15,6 +15,8 @@ USER_ONLY_SKILLS = {
     "burn",
     "full-send",
     "full-stop",
+    "swarm",
+    "show-me-your-work",
     "to-spec",
     "to-tickets",
     "program-orchestration",
@@ -26,9 +28,7 @@ CODEX_EXPLICIT_ROUTED_SKILLS = {
     "develop-web-game",
     "memory-profiler",
     "sarif-toolkit",
-    "show-me-your-work",
     "skill-creator",
-    "swarm",
 }
 CODEX_CALLER_ONLY_SKILLS = {
     "arena",

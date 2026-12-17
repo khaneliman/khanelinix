@@ -1,14 +1,12 @@
 ---
 name: figure-it-out
-description: "Design and run an auditable playbook when no narrower one fits: scaled rigor, a hypothesis loop, and a logged decision trail. Use for /figure-it-out, 'figure it out', a large migration, or unattended work a human reviews later."
+description: "Run large migrations or unattended work with a hypothesis loop and decision trail. Use for /figure-it-out or when no narrower playbook fits. For repository-wide migrations, use software-engineering for the architecture plan."
 ---
 
 # Figure It Out
 
-When no playbook matches, design one. Reuse an adequate existing plan or adapt
-it into a phase sequence that scales rigor, tests hypotheses, and leaves a
-decision trail a human can audit after stepping away. Bias toward rigor because
-wrong work costs more.
+Adapt an existing plan or design a sequence that tests hypotheses and leaves
+a decision trail a human can audit after stepping away.
 
 Route a focused single-unit task to its matching playbook instead. Use this
 skill for the large or cross-cutting version: a migration across many call
@@ -44,12 +42,14 @@ Sequence the riskiest unknown first. Reuse the acceptance summary from
 
 - Choose existing checks or the narrowest missing verification surface. TDD is
   opt-in, not a requirement to scaffold a harness before every change.
+- For repository-wide migrations, use `software-engineering` to plan changes
+  to subsystem boundaries before splitting the work.
 - Use `architect` as a design method when the shape has material uncertainty.
   It selects one sketch or competing candidates according to the decision risk.
   Skip design artifacts for mechanical work whose shape is already concrete.
-- Parallelize only across independent units. Give each parallel worker its own
-  worktree so no two writers share mutable state. Use `git-toolkit` cleanup
-  mode to record ownership and the integration target before allocation.
+- Parallelize independent units with disjoint write scopes. Isolate writers
+  only when they cannot safely share a checkout. Before allocating a worktree,
+  record ownership and the integration target with `git-toolkit` cleanup mode.
 - Keep the plan visible for review. When the run spans sessions or risks
   compaction, persist the plan and findings in existing task notes; use
   `planning-with-files` when adequate durable notes are missing.
@@ -77,12 +77,11 @@ VERIFIED, NOT_VERIFIED, or INCONCLUSIVE. An inconclusive result does not pass.
 
 ## Phase D: Keep the audit trail
 
-Keep consequential decisions, hypotheses, slice results, and evidence links in
-existing task notes. Record what changed the plan and why; do not duplicate
-adequate evidence in a separate log. Use `show-me-your-work`
-only when the user requests its structured trail. Preserve evidence needed to review the
-result with the delivered artifact: commit it with local-commit authority,
-otherwise keep it with the workspace-only artifact. Prefer reproducible evidence.
+Keep consequential decisions, hypotheses, results, and evidence links in
+existing task notes. Record what changed the plan and why. Skip trivial edits.
+Use `show-me-your-work` instead of a prose log only when the user requests
+it by name. Preserve reproducible evidence needed to review the result with
+the delivered artifact, within the caller's commit authority.
 
 ## Phase E: Verify and hand back
 

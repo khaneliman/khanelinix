@@ -1,6 +1,6 @@
 ---
 name: engineering-workflow
-description: Complete routine bug fixes, features, refactors, migrations, and configuration changes. Use for implementation, not standalone diagnosis, review, or large unattended work.
+description: Complete routine bug fixes, features, refactors, migrations, and configuration changes. Use for routine implementation, not standalone diagnosis, review, or large unattended work. When the user asks to design first and then implement, architect owns the task.
 license: Complete terms in LICENSE
 ---
 

@@ -262,9 +262,9 @@ installs use the same canonical skill content. No provider-specific content
 generation is required. A host must support its native invocation control to
 enforce model hiding; a skill description alone is not that control.
 
-Codex hides twelve additional caller-invoked or owner-routed skills to save
-standing context. Other hosts keep them model-visible so lifecycle skills can
-invoke them.
+Codex hides additional caller-invoked or owner-routed skills to save standing
+context. Other hosts keep them model-visible so lifecycle skills can invoke
+them.
 
 ### Explicit-only skills
 
@@ -274,6 +274,8 @@ invoke them.
 | `full-send`             | Publish, verify and merge one PR    | `Use $full-send <task>`          |
 | `full-stop`             | Publish and stop at merge readiness | `Use $full-stop <task>`          |
 | `program-orchestration` | Durable multi-unit program control  | `Use $program-orchestration ...` |
+| `show-me-your-work`     | Structured decision log             | `Use $show-me-your-work ...`     |
+| `swarm`                 | Parallel independent coverage       | `Use $swarm <task>`              |
 | `to-spec`               | Save a durable implementation spec  | `Use $to-spec ...`               |
 | `to-tickets`            | Create independent ticket handoffs  | `Use $to-tickets ...`            |
 
@@ -294,8 +296,8 @@ to implement it. Tickets carry source revisions, acceptance checks, blockers,
 and write-scope hints. Parallel execution also requires compatible write scopes
 or isolated worktrees with an integration owner and order.
 
-Large domain toolkits and explicit overlays such as `bevy-toolkit` and `swarm`
-stay model-visible on Claude Code and Pi. A selected owner can route them. Codex
+Owner-routed tools such as `bevy-toolkit` and `memory-profiler` stay
+model-visible on Claude Code and Pi. A selected owner can route them. Codex
 hides them from implicit matching.
 
 ## Host-only workflow extensions

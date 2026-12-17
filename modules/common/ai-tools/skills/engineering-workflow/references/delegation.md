@@ -49,9 +49,9 @@ with the same write policy and lane.
 
 ## Write Safety
 
-- Keep one write owner per batch. Parallel writers to the same paths corrupt
-  each other.
-- Read-only probes may run in parallel with a single writer.
+- Keep one write owner per batch of paths. Run independent batches and
+  read-only probes in parallel. Isolate only writers that cannot safely
+  share the checkout.
 - Preserve unrelated work in the tree.
 - Before allocating isolated work, use `git-toolkit` cleanup mode to record
   ownership and the integration target. Include resource paths in the worker
@@ -69,8 +69,7 @@ with the same write policy and lane.
 - Use `multi-provider-sdlc` when provider diversity, named-model intent, quota
   fallback, or route retry matters. It returns one phase packet; this skill
   keeps phase order and completion.
-- Use `swarm` only when the user explicitly requests independent parallel
-  fan-out. It returns evidence packets; this skill keeps integration and final
+- Use `swarm` only when the user explicitly requests it by name. It returns evidence packets; this skill keeps integration and final
   judgment.
 
 ## When Workers Are Unavailable
