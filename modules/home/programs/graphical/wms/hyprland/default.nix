@@ -77,6 +77,7 @@ in
     ./layers.nix
     ./logs.nix
     ./permissions.nix
+    ./session-recovery.nix
     ./variables.nix
     ./windowrules
     ./workspacerules.nix
