@@ -363,8 +363,9 @@ class ScreenshotHelpersTest(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc, 0)
-            self.assertIn("focused display (popup: battery)", out.getvalue())
+            self.assertIn("focused display (popup: github)", out.getvalue())
             self.assertIn("assets/screenshots/macos-bar.webp", out.getvalue())
+            self.assertIn("assets/screenshots/macos-island.webp", out.getvalue())
 
             with self.assertRaises(ValueError):
                 us.main(
@@ -414,7 +415,10 @@ class MacOSBackendTest(unittest.TestCase):
         popup_json = json.dumps(
             popup_payload
             if popup_payload is not None
-            else {"name": "battery", "popup": {"items": ["battery.time_remaining"]}}
+            else {
+                "name": "github",
+                "popup": {"items": ["github.header", "github.message.2"]},
+            }
         )
 
         def reindex_spaces() -> None:
@@ -554,6 +558,7 @@ class MacOSBackendTest(unittest.TestCase):
             bins={
                 "yabai": "/opt/homebrew/bin/yabai",
                 "sketchybar": "/opt/homebrew/bin/sketchybar",
+                "dynamic-island-sketchybar": "/etc/profiles/per-user/khaneliman/bin/dynamic-island-sketchybar",
                 "kitty": "/opt/homebrew/bin/kitty",
                 "ghostty": "/opt/homebrew/bin/ghostty",
                 "cwebp": "/nix/store/bin/cwebp",
@@ -623,7 +628,7 @@ class MacOSBackendTest(unittest.TestCase):
                 image_format="webp",
                 output_dir=root / "assets/screenshots",
                 settle_secs=0.0,
-                macos=us.MacOSOptions(display=None, popup_item="battery"),
+                macos=us.MacOSOptions(display=None, popup_item="github"),
             )
             backend = us.MacOSBackend(
                 config, runner, env={"PATH": "/bin", "DIRENV_DIR": "-/repo"}
@@ -637,12 +642,17 @@ class MacOSBackendTest(unittest.TestCase):
             )
             captured = session.execute()
 
-            self.assertEqual([s.name for s, _ in captured], ["desktop", "bar"])
+            self.assertEqual(
+                [s.name for s, _ in captured], ["desktop", "bar", "island"]
+            )
             self.assertTrue((root / "assets/screenshots/macos-desktop.webp").is_file())
             self.assertTrue((root / "assets/screenshots/macos-bar.webp").is_file())
+            self.assertTrue((root / "assets/screenshots/macos-island.webp").is_file())
             readme = (root / "README.md").read_text(encoding="utf-8")
             self.assertIn("<!-- screenshots:macos:start -->", readme)
             self.assertIn("assets/screenshots/macos-desktop.webp", readme)
+            self.assertIn("assets/screenshots/macos-island.webp", readme)
+            self.assertIn("<table>", readme)
             self.assertIn("https://example.com/nixos.png", readme)
 
         # Focused display 2 already focused (so no redundant display --focus 2);
@@ -683,18 +693,29 @@ class MacOSBackendTest(unittest.TestCase):
 
         # Exact display frame captured with -R (no -D index mismatch).
         capture_cmds = [c for c in runner.commands if c[0] == "/usr/sbin/screencapture"]
-        self.assertEqual(len(capture_cmds), 2)
+        self.assertEqual(len(capture_cmds), 3)
         for cmd in capture_cmds:
             self.assertIn("-R", cmd)
             self.assertIn("2560,0,1728,1117", cmd)
             self.assertNotIn("-D", cmd)
 
-        # SketchyBar popup opened then closed.
+        # SketchyBar popup opened then closed; Dynamic Island triggered for island shot.
         self.assertIn(
-            ["sketchybar", "--set", "battery", "popup.drawing=on"], runner.commands
+            ["sketchybar", "--set", "github", "popup.drawing=on"], runner.commands
         )
         self.assertIn(
-            ["sketchybar", "--set", "battery", "popup.drawing=off"], runner.commands
+            ["sketchybar", "--set", "github", "popup.drawing=off"], runner.commands
+        )
+        self.assertIn(
+            [
+                "dynamic-island-sketchybar",
+                "--trigger",
+                "github_notification",
+                "COUNT=1",
+                "REPO=khanelinix",
+                "TITLE=chore(flake): lock update",
+            ],
+            runner.commands,
         )
 
         # Teardown order: terminals terminated BEFORE space focus restore & destroy,
@@ -765,7 +786,15 @@ class MacOSBackendTest(unittest.TestCase):
         windows = [
             {"id": 10, "pid": 10, "space": 1, "is-sticky": False, "is-hidden": False},
             {"id": 11, "pid": 11, "space": 2, "is-sticky": False, "is-hidden": False},
-            {"id": 8643, "pid": 99, "space": 3, "is-sticky": True, "is-hidden": False},
+            {
+                "id": 8643,
+                "pid": 99,
+                "space": 3,
+                "app": "Skydive",
+                "is-sticky": True,
+                "is-floating": True,
+                "is-hidden": False,
+            },
         ]
         runner, state = self._make_yabai_world(
             displays=displays,
@@ -807,6 +836,13 @@ class MacOSBackendTest(unittest.TestCase):
         self.assertIn(["yabai", "-m", "space", "--focus", "2"], runner.commands)
         self.assertFalse(
             any(c[:4] == ["yabai", "-m", "space", "--destroy"] for c in runner.commands)
+        )
+        # Sticky floating overlay faded out during capture and restored on teardown.
+        self.assertIn(
+            ["yabai", "-m", "window", "8643", "--opacity", "0.001"], runner.commands
+        )
+        self.assertIn(
+            ["yabai", "-m", "window", "8643", "--opacity", "0.0"], runner.commands
         )
         self.assertEqual([s["id"] for s in state["spaces"]], [3, 5, 289])
 
@@ -1009,6 +1045,14 @@ class MacOSBackendTest(unittest.TestCase):
             us.SketchyBarPopup(missing_runner).validate_item("ghost_item")
         self.assertIn("was not found", str(missing_ctx.exception))
 
+        # Missing dynamic-island-sketchybar fails preflight before touching yabai.
+        no_island_runner = FakeRunner(
+            bins={"dynamic-island-sketchybar": None, "kitty": "/opt/homebrew/bin/kitty"}
+        )
+        with self.assertRaises(RuntimeError) as island_ctx:
+            us.DynamicIslandOverlay(no_island_runner).preflight()
+        self.assertIn("dynamic-island-sketchybar", str(island_ctx.exception))
+
         # Unknown --macos-display reports available displays.
         unknown_disp_runner, _ = self._make_yabai_world(
             displays=[{"index": 1, "has-focus": True}],
@@ -1067,7 +1111,7 @@ class MacOSBackendTest(unittest.TestCase):
                 session.execute()
 
         self.assertIn(
-            ["sketchybar", "--set", "battery", "popup.drawing=off"], runner.commands
+            ["sketchybar", "--set", "github", "popup.drawing=off"], runner.commands
         )
         self.assertIn(["yabai", "-m", "space", "--destroy", "2"], runner.commands)
 

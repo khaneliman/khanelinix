@@ -65,7 +65,9 @@ class LinuxOptions:
 @dataclass(frozen=True)
 class MacOSOptions:
     display: int | None = None
-    popup_item: str = "battery"
+    popup_item: str = "github"
+    island_repo: str = "khanelinix"
+    island_title: str = "chore(flake): lock update"
 
 
 @dataclass(frozen=True)
@@ -129,15 +131,29 @@ MACOS_SHOTS: dict[str, ShotSpec] = {
     "bar": ShotSpec(
         name="bar",
         filename_stem="macos-bar",
-        title="SketchyBar Control Center",
-        alt="macOS desktop with SketchyBar control center popup open",
-        description="SketchyBar with a control center popover expanded",
+        title="GitHub Notifications",
+        alt="macOS desktop with SketchyBar GitHub notifications popup open",
+        description="SketchyBar with the grouped GitHub notifications popover expanded",
+    ),
+    "island": ShotSpec(
+        name="island",
+        filename_stem="macos-island",
+        title="Dynamic Island",
+        alt="macOS desktop with Dynamic Island SketchyBar notification",
+        description="Dynamic Island SketchyBar notification expanded around the notch",
     ),
 }
 
 DEFAULT_LINUX_SHOTS = ("desktop", "control-center", "launcher")
-DEFAULT_MACOS_SHOTS = ("desktop", "bar")
-PREPOPULATED_SKETCHYBAR_POPUPS = ("battery", "power_modes", "brew", "wifi", "tailscale")
+DEFAULT_MACOS_SHOTS = ("desktop", "bar", "island")
+PREPOPULATED_SKETCHYBAR_POPUPS = (
+    "github",
+    "battery",
+    "power_modes",
+    "brew",
+    "wifi",
+    "tailscale",
+)
 
 NVIM_SHOWCASE_CMD: tuple[str, ...] = (
     "nvim",
@@ -1281,6 +1297,37 @@ class YabaiSpaceManager(MacOSWindowManager):
             key=lambda s: (0 if s.get("label") else 1, int(s["index"])),
         )
 
+    def _hide_sticky_overlays(
+        self,
+        stack: contextlib.ExitStack,
+        windows: Sequence[Mapping[str, Any]],
+    ) -> None:
+        sticky_ids = [
+            int(w["id"])
+            for w in windows
+            if "id" in w
+            and w.get("is-sticky")
+            and w.get("is-floating")
+            and not w.get("is-hidden")
+            and "sketchybar" not in str(w.get("app", "")).lower()
+        ]
+        if not sticky_ids:
+            return
+
+        def restore_opacity() -> None:
+            for wid in sticky_ids:
+                self.runner.run(
+                    ["yabai", "-m", "window", str(wid), "--opacity", "0.0"],
+                    check=False,
+                )
+
+        stack.callback(restore_opacity)
+        for wid in sticky_ids:
+            self.runner.run(
+                ["yabai", "-m", "window", str(wid), "--opacity", "0.001"],
+                check=False,
+            )
+
     def _restore_spaces(
         self,
         *,
@@ -1410,6 +1457,7 @@ class YabaiSpaceManager(MacOSWindowManager):
         )
         self._showcase_space = showcase_ref.index
 
+        self._hide_sticky_overlays(stack, windows_before)
         stack.callback(
             self._restore_spaces,
             target_display=target_display,
@@ -1681,6 +1729,34 @@ class SketchyBarPopup:
                 ["sketchybar", "--set", item_name, "popup.drawing=off"],
                 check=False,
             )
+            self.runner.sleep(0.25)
+
+
+class DynamicIslandOverlay:
+    """Triggers a sanitized Dynamic Island SketchyBar notification for capture."""
+
+    def __init__(self, runner: CommandRunner) -> None:
+        self.runner = runner
+
+    def preflight(self) -> None:
+        if not self.runner.which("dynamic-island-sketchybar"):
+            raise RuntimeError("dynamic-island-sketchybar not found on PATH.")
+
+    @contextlib.contextmanager
+    def open(self, repo: str, title: str) -> Iterator[None]:
+        self.preflight()
+        self.runner.run(
+            [
+                "dynamic-island-sketchybar",
+                "--trigger",
+                "github_notification",
+                "COUNT=1",
+                f"REPO={repo}",
+                f"TITLE={title}",
+            ]
+        )
+        self.runner.sleep(0.65)
+        yield
 
 
 class MacOSBackend(DesktopBackend):
@@ -1702,14 +1778,18 @@ class MacOSBackend(DesktopBackend):
         self._wm = wm
         self._env = dict(os.environ if env is None else env)
         self._popup = SketchyBarPopup(runner)
+        self._island = DynamicIslandOverlay(runner)
         self._target: MacOSCaptureTarget | None = None
 
     def preflight(self) -> None:
         resolve_explicit_wallpaper(self.config.wallpaper)
         if not self.runner.which(self.config.terminal):
             raise RuntimeError(f"{self.config.terminal} not found on PATH.")
-        if any(shot.name == "bar" for shot in self.config.shots):
+        shot_names = {shot.name for shot in self.config.shots}
+        if "bar" in shot_names:
             self._popup.validate_item(self.options.popup_item)
+        if "island" in shot_names:
+            self._island.preflight()
 
     def describe_plan(self, config: CaptureConfig) -> list[str]:
         display_label = (
@@ -1750,6 +1830,10 @@ class MacOSBackend(DesktopBackend):
             return
         if shot_name == "bar":
             with self._popup.open(self.options.popup_item):
+                yield False
+            return
+        if shot_name == "island":
+            with self._island.open(self.options.island_repo, self.options.island_title):
                 yield False
             return
         raise ValueError(f"Unsupported macOS shot: {shot_name}")
@@ -1952,8 +2036,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--macos-popup-item",
-        default="battery",
-        help="SketchyBar item name to expand for the macOS bar shot (default: battery).",
+        default="github",
+        help="SketchyBar item name to expand for the macOS bar shot (default: github).",
     )
     parser.add_argument(
         "--format",
