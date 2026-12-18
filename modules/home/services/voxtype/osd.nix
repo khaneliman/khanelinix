@@ -24,6 +24,10 @@ in
       frontend = "quickshell";
       style = "pill";
       palette = "package";
+      position = "top-center";
+      # The overlay ignores exclusive zones, so clear Waybar by hand: its
+      # 10px top margin, its 56px measured height, and a 10px gap.
+      margin_px = 76;
     };
 
     xdg.configFile = {
