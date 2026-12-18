@@ -1,5 +1,5 @@
 # Secret-free declarative export of Music Assistant UI customizations from
-# AustinServer (captured 2026-12-16).
+# AustinServer (captured 2026-12-18).
 #
 # Music Assistant atomically rewrites /mnt/pool/appdata/music-assistant/settings.json
 # together with its Fernet encryption key, encrypted provider credentials,
@@ -28,7 +28,6 @@ configured_providers:
     - airplay
     - chromecast
     - dlna
-    - hass_players
     - sendspin
     - sync_group
 player_overrides:
@@ -48,14 +47,41 @@ player_overrides:
     - player_id: pl2b957f4073c2
       role: Upstairs bedroom speaker 2
       model: Google Nest Mini
+    - player_id: pl5d9e0ffb5e43
+      role: Living Room soundbar
+      model: Klipsch Flexus Core 300
+    - player_id: pl2eaed199ab7c
+      role: Home Theater AVR
+      model: Pioneer VSX-LX304 AV Receiver
+  volume_limits:
+    - player_id: pl5d9e0ffb5e43
+      role: Living Room soundbar
+      max_volume: 55
+      announce_volume_max: 45
+    - player_id: pl2eaed199ab7c
+      role: Home Theater AVR
+      max_volume: 65
+      announce_volume_max: 55
   disabled_players:
     - player_id: pl69e5d45e7111
       role: Laptop AirPlay receiver
+      provider: airplay
+    - player_id: plc2ef49571e20
+      role: Home Theater Apple TV
+      provider: airplay
+    - player_id: ple0ceb32594d8
+      role: Living Room Apple TV
       provider: airplay
   disabled_protocols:
     - player_id: pl1684360b16e2
       role: Home Theater TV
       provider: chromecast
+    - player_id: pl5d9e0ffb5e43
+      role: Living Room soundbar
+      provider: airplay
+    - player_id: pl2eaed199ab7c
+      role: Home Theater AVR
+      provider: airplay
 sync_groups:
   - name: Whole House
     ha_entity_id: media_player.whole_house
@@ -74,7 +100,7 @@ sync_groups:
       - player_id: pl2eaed199ab7c
         role: Home Theater AVR
         model: Pioneer VSX-LX304 AV Receiver
-        provider: airplay
+        provider: chromecast
       - player_id: pl5a2b07d8b0ab
         role: Home Theater speaker
         model: Google Nest Mini
@@ -86,9 +112,31 @@ sync_groups:
       - player_id: pl5d9e0ffb5e43
         role: Living Room soundbar
         model: Klipsch Flexus Core 300
-        provider: airplay
+        provider: chromecast
       - player_id: pldff50d5aef29
         role: Office speaker
+        model: Google Nest Mini
+        provider: chromecast
+  - name: Common Areas
+    ha_entity_id: media_player.common_areas
+    live_player_id: pl1cef6b823294
+    live_protocol_id: syncgroup_alu9unmt
+    dynamic_members: true
+    members:
+      - player_id: plc031c77b5c05
+        role: Kitchen display
+        model: Google Nest Hub
+        provider: chromecast
+      - player_id: pl5d9e0ffb5e43
+        role: Living Room soundbar
+        model: Klipsch Flexus Core 300
+        provider: chromecast
+      - player_id: pl2eaed199ab7c
+        role: Home Theater AVR
+        model: Pioneer VSX-LX304 AV Receiver
+        provider: chromecast
+      - player_id: pl5a2b07d8b0ab
+        role: Home Theater speaker
         model: Google Nest Mini
         provider: chromecast
   - name: Basement
@@ -100,7 +148,7 @@ sync_groups:
       - player_id: pl2eaed199ab7c
         role: Home Theater AVR
         model: Pioneer VSX-LX304 AV Receiver
-        provider: airplay
+        provider: chromecast
       - player_id: pl5a2b07d8b0ab
         role: Home Theater speaker
         model: Google Nest Mini
@@ -118,7 +166,7 @@ sync_groups:
       - player_id: pl5d9e0ffb5e43
         role: Living Room soundbar
         model: Klipsch Flexus Core 300
-        provider: airplay
+        provider: chromecast
       - player_id: pldff50d5aef29
         role: Office speaker
         model: Google Nest Mini

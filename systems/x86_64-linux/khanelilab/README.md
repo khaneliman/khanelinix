@@ -184,8 +184,9 @@ not replace it.
 ## Music Assistant and Home Assistant state
 
 `music-assistant.nix` and `images.nix` manage container wiring, image digests,
-and firewall ports (`8095`, `8097`, and `8927` TCP) declaratively. Application
-customizations split across two boundaries:
+and firewall ports (`8097` and `8927` TCP for routed IoT VLAN speakers; `8095`
+stays restricted to the trusted LAN and Tailscale interfaces) declaratively.
+Application customizations split across two boundaries:
 
 - **Music Assistant runtime state** (`/mnt/pool/appdata/music-assistant`): Music
   Assistant atomically rewrites `settings.json` on sync and task runs and stores
@@ -197,9 +198,11 @@ customizations split across two boundaries:
   WAL files and `settings.json` stay consistent, and preserve the directory
   intact across cutover so Home Assistant's `music_assistant` integration keeps
   matching `server_id` and player IDs. `music-assistant-topology.yaml` tracks a
-  secret-free reference export of the four sync groups (`Whole House`,
-  `Basement`, `Main Floor`, `Upstairs`), Cast Sendspin opt-ins, and
-  `speech_engine` (`hass/tts.piper`) for audit or rebuild.
+  secret-free reference export of the five sync groups (`Whole House`,
+  `Common Areas`, `Basement`, `Main Floor`, `Upstairs`), Cast Sendspin opt-ins,
+  AVR/soundbar volume caps, disabled Apple TV players, the disabled Home
+  Assistant player bridge, and `speech_engine` (`tts.piper` via Home Assistant)
+  for audit or rebuild.
 - **Home Assistant customizations**: Live Home Assistant runs inside the HAOS VM
   (`haos-recovered.qcow2`), so host NixOS does not write `/config` inside the
   guest. `home-assistant/packages/music-assistant-quiet-hours.yaml` exports the
@@ -216,10 +219,12 @@ customizations split across two boundaries:
 - On the same physical server, the target statically takes over the UniFi
   reservation `192.168.1.10/24`, gateway `192.168.1.1`. Stop the source first.
   Only the main LAN (`192.168.1.0/24`) is trusted on `br0`;
-  `music-assistant.nix` opens TCP `8095`, `8097`, and `8927` for routed IoT VLAN
-  20 speakers such as the Pioneer AVR. Test playback to VLAN 20 speakers during
-  cutover rehearsal, as AirPlay can also negotiate ephemeral ports. Tailscale
-  SSH stays enabled without advertising subnet or exit routes.
+  `music-assistant.nix` opens TCP `8097` and `8927` for routed IoT VLAN 20
+  speakers while keeping the `8095` web UI/API restricted to the trusted LAN and
+  Tailscale interfaces. Test Chromecast and Sendspin playback to VLAN 20
+  speakers during cutover rehearsal (with matching UniFi IoT-to-host rules for
+  TCP `8097` and `8927`). Tailscale SSH stays enabled without advertising subnet
+  or exit routes.
 - The wired NIC is matched by permanent MAC and named `lan0`, then attached to
   `bond0`. The bridge `br0` uses that MAC too. Check both against the UniFi
   reservation before takeover and after any hardware change.

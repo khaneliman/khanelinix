@@ -65,14 +65,13 @@ in
             after = [ "${containers.bgutil-pot-provider.serviceName}.service" ];
           };
 
-      # networking.nix only blanket-accepts 192.168.1.0/24 on br0, so routed
-      # IoT VLAN speakers (such as the Pioneer AVR on VLAN 20) need explicit
-      # ingress to the Music Assistant web API (8095), audio stream server
-      # (8097), and Sendspin (8927).
+      # networking.nix already accepts 192.168.1.0/24 on br0 and tailscale0 is
+      # trusted, so 8095 (web UI/API) stays reachable from the LAN and Tailscale
+      # without exposing it to routed IoT VLAN speakers. Only the audio stream
+      # server (8097) and Sendspin (8927) need global ingress for VLAN 20 players.
       networking.firewall.allowedTCPPorts =
         lib.optionals (containers.music-assistant.autoStart or false)
           [
-            8095
             8097
             8927
           ];
