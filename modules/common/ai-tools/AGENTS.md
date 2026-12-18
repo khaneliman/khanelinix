@@ -39,8 +39,8 @@
 
 - Change shared behavior once at canonical source, then verify every renderer or
   consumer affected by that source. Skill test suites assert `base.md` text, so
-  run `skills/ai-tools-architect/scripts/run_skill_tests.py skills` after
-  editing it.
+  run `nix develop --command pre-commit run skill-tests --all-files` from the
+  repository root after editing it. The hook supplies PyYAML.
 - Build hooks for every configured harness (Claude Code, Codex, Antigravity) by
   default: one script with per-harness adapters, wired into each harness. Scope
   to one harness only when the request names it.
