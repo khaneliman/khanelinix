@@ -166,7 +166,8 @@ let
       }
     ];
 
-  # A submap has no UI of its own, so list its keys while it is active.
+  # A submap has no UI of its own, so pin a notification listing its keys
+  # until one of them is pressed. "close CMD..." dismisses it, then runs CMD.
   voxtypeModeMenu =
     let
       keyHints = lib.concatStringsSep "   " (
@@ -182,9 +183,24 @@ let
       );
     in
     pkgs.writeShellScript "voxtype-mode-menu" ''
-      hyprctl --instance "''${HYPRLAND_INSTANCE_SIGNATURE:-0}" dispatch 'hl.dsp.submap("voxtype_mode")'
-      notify-send -t 4000 -h string:x-canonical-private-synchronous:voxtype-mode \
-        'Dictation mode' ${lib.escapeShellArg keyHints}
+      id_file="''${XDG_RUNTIME_DIR:?}/voxtype-mode-menu.id"
+      case "''${1:-open}" in
+      open)
+        hyprctl --instance "''${HYPRLAND_INSTANCE_SIGNATURE:-0}" dispatch 'hl.dsp.submap("voxtype_mode")'
+        notify-send -p -t 0 -h string:x-canonical-private-synchronous:voxtype-mode \
+          'Dictation mode' ${lib.escapeShellArg keyHints} >"$id_file"
+        ;;
+      close)
+        shift
+        if [ -s "$id_file" ]; then
+          ${lib.getExe' pkgs.glib "gdbus"} call --session --dest org.freedesktop.Notifications \
+            --object-path /org/freedesktop/Notifications \
+            --method org.freedesktop.Notifications.CloseNotification "$(cat "$id_file")" >/dev/null || true
+          rm -f "$id_file"
+        fi
+        [ "$#" -eq 0 ] || exec "$@"
+        ;;
+      esac
     '';
 
   replaceCommandVars =
@@ -445,8 +461,8 @@ in
               # Select a corrected dictation, then teach VoxType the fixes.
               (mkExecBind "CTRL_ALT" "F" "$voxtype-learn")
               # Pick an AI mode for the next dictation, or flip AI dictation.
-              (mkExecBind "" "F15" "$voxtype-mode-menu")
-              (mkExecBind "CTRL_ALT" "M" "$voxtype-mode-menu")
+              (mkExecBind "" "F15" "$voxtype-mode-menu open")
+              (mkExecBind "CTRL_ALT" "M" "$voxtype-mode-menu open")
             ];
 
             # Background tools binds (background-graphical.slice)
@@ -886,17 +902,13 @@ in
           onDispatch = "reset";
           settings = {
             bind = map mkLuaBind (
-              lib.mapAttrsToList (name: mode: mkExecBind "" mode.key "voxtype-ai dictate --mode ${name}") (
-                lib.filterAttrs (_: mode: mode.key != null) config.khanelinix.services.voxtype.ai.modes
-              )
+              lib.mapAttrsToList (
+                name: mode: mkExecBind "" mode.key "$voxtype-mode-menu close voxtype-ai dictate --mode ${name}"
+              ) (lib.filterAttrs (_: mode: mode.key != null) config.khanelinix.services.voxtype.ai.modes)
               ++ [
-                (mkExecBind "" "F" "voxtype-ai toggle")
-                (mkBind {
-                  mods = "";
-                  key = "escape";
-                  dispatcher = "submap";
-                  args = "reset";
-                })
+                (mkExecBind "" "F" "$voxtype-mode-menu close voxtype-ai toggle")
+                # onDispatch resets the submap after this bind runs.
+                (mkExecBind "" "escape" "$voxtype-mode-menu close")
               ]
             );
           };
