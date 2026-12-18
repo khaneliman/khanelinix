@@ -2,7 +2,7 @@
 name = "khanelinix-unifi"
 version = "0"
 requires-python = "==3.14.*"
-dependencies = ["unifi-network-mcp==0.57.4"]
+dependencies = ["unifi-network-mcp==0.59.0"]
 
 [tool.uv]
 environments = [
