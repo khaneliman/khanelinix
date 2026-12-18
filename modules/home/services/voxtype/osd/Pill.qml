@@ -6,7 +6,8 @@ import Quickshell.Wayland
 
 // Pill-shaped dictation overlay: status dot, mirrored level bars, and a
 // state label. Colors come from the package manifest's [colors] table.
-// Clicking the pill stops recording, so Escape stays free for the app.
+// Left click stops recording and right click cancels it, so Escape stays
+// free for the focused app.
 Item {
     id: root
 
@@ -79,9 +80,12 @@ Item {
     }
 
     Process {
-        id: stopRecording
+        id: recordControl
+    }
 
-        command: ["voxtype", "record", "stop"]
+    function _record(action) {
+        recordControl.command = ["voxtype", "record", action];
+        recordControl.running = true;
     }
 
     // The host surface passes all input through, so the pill gets its own
@@ -206,10 +210,11 @@ Item {
 
                 anchors.fill: parent
                 hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: root.processing ? Qt.ArrowCursor : Qt.PointingHandCursor
-                onClicked: {
+                onClicked: mouse => {
                     if (!root.processing)
-                        stopRecording.running = true;
+                        root._record(mouse.button === Qt.RightButton ? "cancel" : "stop");
                 }
             }
         }
