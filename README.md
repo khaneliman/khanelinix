@@ -198,8 +198,12 @@ Or consume `nixosModules.default`, `darwinModules.default`,
 
 ![macOS desktop with SketchyBar, Neovim, Yazi, and Fastfetch](assets/screenshots/macos-desktop.webp)
 
-![macOS desktop with SketchyBar control center popup open](assets/screenshots/macos-bar.webp)
-
+<table>
+  <tr>
+    <td align="center"><img alt="macOS desktop with SketchyBar GitHub notifications popup open" src="assets/screenshots/macos-bar.webp" /><br/><sub>GitHub Notifications</sub></td>
+    <td align="center"><img alt="macOS desktop with Dynamic Island SketchyBar notification" src="assets/screenshots/macos-island.webp" /><br/><sub>Dynamic Island</sub></td>
+  </tr>
+</table>
 <!-- screenshots:macos:end -->
 
 ### NixOS
