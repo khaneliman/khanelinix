@@ -1,8 +1,12 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
 
 // Pill-shaped dictation overlay: status dot, mirrored level bars, and a
 // state label. Colors come from the package manifest's [colors] table.
+// Clicking the pill stops recording, so Escape stays free for the app.
 Item {
     id: root
 
@@ -14,12 +18,18 @@ Item {
     property string assetRoot: ""
 
     readonly property int barCount: 24
+    readonly property bool active: daemonState !== "idle" && daemonState !== ""
     readonly property bool processing: daemonState === "transcribing"
+    readonly property bool hovered: clickArea.containsMouse && !processing
     readonly property color accent: _color("accent", "#7aa2f7")
     readonly property color secondary: _color("secondary", "#7dcfff")
     readonly property color busy: _color("transcribing", "#bb9af7")
     readonly property color stateColor: processing ? busy : accent
     readonly property color gradientEnd: processing ? accent : secondary
+    readonly property string position: String(_config("position", "bottom-center"))
+    readonly property real margin: Math.max(0, Number(_config("margin_px", 24)))
+    // Room around the pill for its glow.
+    readonly property int glowPad: 24
 
     property var samples: []
     property real phase: 0.0
@@ -53,14 +63,14 @@ Item {
         }
     }
 
-    onDaemonStateChanged: {
-        if (daemonState === "idle" || daemonState === "")
+    onActiveChanged: {
+        if (!active)
             samples = [];
     }
 
     Timer {
         interval: 16
-        running: root.visible
+        running: root.active
         repeat: true
         onTriggered: {
             root.phase += 0.016;
@@ -68,97 +78,140 @@ Item {
         }
     }
 
-    Rectangle {
-        id: pill
+    Process {
+        id: stopRecording
 
-        readonly property string position: String(root._config("position", "bottom-center"))
-        readonly property real margin: Math.max(0, Number(root._config("margin_px", 24)))
+        command: ["voxtype", "record", "stop"]
+    }
 
-        width: content.implicitWidth + 30
-        height: 40
-        radius: height / 2
-        x: position.indexOf("left") >= 0 ? margin : position.indexOf("right") >= 0 ? root.width - width - margin : (root.width - width) / 2
-        y: position.indexOf("top") === 0 ? margin : root.height - height - margin
-        color: root._color("background", "#d916161e")
-        border.width: 1
-        border.color: root._alpha(root.stateColor, 0.4)
-
-        Behavior on border.color {
-            ColorAnimation {
-                duration: 200
-            }
+    // The host surface passes all input through, so the pill gets its own
+    // small layer surface that accepts clicks on the pill alone.
+    PanelWindow {
+        visible: root.active
+        color: "transparent"
+        implicitWidth: pill.width + root.glowPad * 2
+        implicitHeight: pill.height + root.glowPad * 2
+        anchors {
+            top: root.position.indexOf("top") === 0
+            bottom: root.position.indexOf("top") !== 0
+            left: root.position.indexOf("left") >= 0
+            right: root.position.indexOf("right") >= 0
+        }
+        margins {
+            top: root.margin - root.glowPad
+            bottom: root.margin - root.glowPad
+            left: root.margin - root.glowPad
+            right: root.margin - root.glowPad
+        }
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "voxtype-osd-pill"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {
+            item: pill
         }
 
-        Row {
-            id: content
+        MultiEffect {
+            source: pill
+            anchors.fill: pill
+            shadowEnabled: true
+            shadowBlur: 1.0
+            shadowColor: root._alpha(root.stateColor, root.hovered ? 0.7 : 0.45)
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 0
+        }
 
-            anchors.centerIn: parent
-            spacing: 10
+        Rectangle {
+            id: pill
 
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 10
-                height: 10
-                radius: 5
-                color: root.stateColor
-                opacity: root.processing ? 0.55 + 0.45 * Math.abs(Math.sin(root.phase * 3)) : 1
-            }
+            x: root.glowPad
+            y: root.glowPad
+            width: content.implicitWidth + 30
+            height: 40
+            radius: height / 2
+            color: root._color("background", "#d916161e")
+            border.width: 1
+            border.color: root._alpha(root.stateColor, root.hovered ? 0.8 : 0.4)
 
-            Canvas {
-                id: bars
-
-                anchors.verticalCenter: parent.verticalCenter
-                width: 150
-                height: 24
-                onPaint: {
-                    const ctx = getContext("2d");
-                    ctx.clearRect(0, 0, width, height);
-                    const n = root.barCount;
-                    const barWidth = 3;
-                    const gap = (width - n * barWidth) / (n - 1);
-                    const gradient = ctx.createLinearGradient(0, 0, width, 0);
-                    gradient.addColorStop(0, root.stateColor);
-                    gradient.addColorStop(1, root.gradientEnd);
-                    ctx.fillStyle = gradient;
-                    const s = root.samples;
-                    for (let i = 0; i < n; i++) {
-                        // Newest audio sits in the middle and spreads outward.
-                        const fromCenter = Math.abs(i - (n - 1) / 2);
-                        let level;
-                        if (root.processing) {
-                            level = 0.18 + 0.5 * Math.pow(Math.max(0, Math.sin(root.phase * 4 - i * 0.45)), 3);
-                        } else {
-                            const sample = s.length > 0 ? s[Math.max(0, s.length - 1 - Math.round(fromCenter * 2))] || 0 : 0;
-                            const weight = 1.5 - fromCenter / n;
-                            level = Math.max(0.12, Math.min(1, Math.sqrt(sample) * weight));
-                        }
-                        const h = Math.max(3, level * height);
-                        ctx.beginPath();
-                        ctx.roundedRect(i * (barWidth + gap), (height - h) / 2, barWidth, h, 1.5, 1.5);
-                        ctx.fill();
-                    }
+            Behavior on border.color {
+                ColorAnimation {
+                    duration: 150
                 }
             }
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 76
-                text: root.processing ? "Processing" : "Listening"
-                color: root._color("foreground", "#c0caf5")
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
+            Row {
+                id: content
+
+                anchors.centerIn: parent
+                spacing: 10
+
+                // Dot while listening, stop square while hovered.
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 10
+                    height: 10
+                    radius: root.hovered ? 2 : 5
+                    color: root.stateColor
+                    opacity: root.processing ? 0.55 + 0.45 * Math.abs(Math.sin(root.phase * 3)) : 1
+                }
+
+                Canvas {
+                    id: bars
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 150
+                    height: 24
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.clearRect(0, 0, width, height);
+                        const n = root.barCount;
+                        const barWidth = 3;
+                        const gap = (width - n * barWidth) / (n - 1);
+                        const gradient = ctx.createLinearGradient(0, 0, width, 0);
+                        gradient.addColorStop(0, root.stateColor);
+                        gradient.addColorStop(1, root.gradientEnd);
+                        ctx.fillStyle = gradient;
+                        const s = root.samples;
+                        for (let i = 0; i < n; i++) {
+                            // Newest audio sits in the middle and spreads outward.
+                            const fromCenter = Math.abs(i - (n - 1) / 2);
+                            let level;
+                            if (root.processing) {
+                                level = 0.18 + 0.5 * Math.pow(Math.max(0, Math.sin(root.phase * 4 - i * 0.45)), 3);
+                            } else {
+                                const sample = s.length > 0 ? s[Math.max(0, s.length - 1 - Math.round(fromCenter * 2))] || 0 : 0;
+                                const weight = 1.5 - fromCenter / n;
+                                level = Math.max(0.12, Math.min(1, Math.sqrt(sample) * weight));
+                            }
+                            const h = Math.max(3, level * height);
+                            ctx.beginPath();
+                            ctx.roundedRect(i * (barWidth + gap), (height - h) / 2, barWidth, h, 1.5, 1.5);
+                            ctx.fill();
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 76
+                    text: root.processing ? "Processing" : root.hovered ? "Stop" : "Listening"
+                    color: root._color("foreground", "#c0caf5")
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            MouseArea {
+                id: clickArea
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: root.processing ? Qt.ArrowCursor : Qt.PointingHandCursor
+                onClicked: {
+                    if (!root.processing)
+                        stopRecording.running = true;
+                }
             }
         }
-    }
-
-    MultiEffect {
-        source: pill
-        anchors.fill: pill
-        z: -1
-        shadowEnabled: true
-        shadowBlur: 1.0
-        shadowColor: root._alpha(root.stateColor, 0.45)
-        shadowHorizontalOffset: 0
-        shadowVerticalOffset: 0
     }
 }
