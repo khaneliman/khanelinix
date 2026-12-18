@@ -47,6 +47,10 @@ EMOJI_PRESENTATION_CLASS = (
     r"\U0001faef-\U0001faf8"
 )
 EMOJI_RE = re.compile(rf"(?:[#*0-9]\ufe0f?\u20e3|.\ufe0f|[{EMOJI_PRESENTATION_CLASS}])")
+STATUS_MARKER_RE = re.compile(
+    r"^(?:🟢(?= Done: no action needed\Z)|🟡(?= In progress: .+\Z)|🔴(?= Waiting on you: .+\Z))",
+    re.MULTILINE,
+)
 WORD_RE = re.compile(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*")
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])(?:[\"')\]]*)\s+")
 CONVENTIONAL_SUBJECT_RE = re.compile(
@@ -314,7 +318,8 @@ def command_hook(args: argparse.Namespace) -> int:
         allow_hook(args.provider)
         return 0
     text = last_assistant_text(args.provider, payload, records)
-    violations = style_violations(text)
+    # Keep positions intact and still check the status text itself.
+    violations = style_violations(STATUS_MARKER_RE.sub(" ", text.rstrip()))
     if violations:
         block_hook(args.provider, violations)
     else:

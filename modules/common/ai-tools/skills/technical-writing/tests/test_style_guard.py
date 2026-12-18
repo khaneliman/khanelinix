@@ -84,6 +84,20 @@ class StyleGuardTests(unittest.TestCase):
             {},
         )
 
+    def test_only_final_status_markers_are_exempt(self) -> None:
+        for text, allowed in (
+            ("42\n\n🟢 Done: no action needed\n", True),
+            ("🟡 In progress: tests running", True),
+            ("🔴 Waiting on you: pick a date", True),
+            ("🟢 Done: no action needed\nMore text", False),
+            ("🔴 In progress: tests running", False),
+            ("🟡 In progress: tests running 🟢", False),
+            ("🟢 Good\n🔴 Waiting on you: pick a date", False),
+        ):
+            with self.subTest(text=text):
+                result = self.run_hook("codex", {"last_assistant_message": text})
+                self.assertEqual(result == {}, allowed)
+
     def test_stop_retry_is_allowed(self) -> None:
         self.assertEqual(
             self.run_hook(
