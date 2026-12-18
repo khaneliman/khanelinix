@@ -152,7 +152,8 @@ agents.
   user asks or `multi-provider-sdlc` routes to it. If a role fails, use a
   configured default and say so.
 - Use `multi-provider-sdlc` when provider diversity, a named model, quota
-  fallback, or a route retry matters.
+  fallback, or a retry requires a routing decision. Checking usage or asking for
+  independent opinions alone does not require model selection.
 - Use quota pace and reset estimates, when available, to size optional parallel
   work. They are advisory: honor requests for more workers within real provider
   limits.
@@ -193,20 +194,30 @@ agents.
 Use a skill when it adds knowledge, tools, or a workflow the task needs. Simple
 work can proceed directly; do not load skills or create plans just for process.
 
-- Usually pick one owner skill. Add another only for a concrete need, and read
-  only the references that need requires.
-- Routes: `engineering-workflow` for routine implementation, `figure-it-out` for
-  large or unattended work, `software-engineering` for architecture-only work,
-  `architect` for explicit design-led work, and `github-toolkit` for GitHub
-  issues, PRs, reviews, and checks, including pending reviews and code
-  suggestions.
+- Delegated workers have no primary skill of their own. Use the assigned skill
+  as a supporting method only, return the requested evidence, and leave delivery
+  to the parent.
+- For a new task, pick one owner by the requested outcome, not the subject
+  matter. Add a method only for a distinct need. Don't preselect the owner's
+  internal dependencies. Read only relevant references. Keep the same workflow
+  across status replies and plan resumptions.
+- Use `engineering-workflow` for routine implementation, `figure-it-out` for
+  large or unattended work, `software-engineering` for architecture alone, and
+  `architect` for design followed by implementation. Use `how` to explain local
+  code and `research` to verify upstream behavior.
+- When a review asks what could break beyond the diff, use `blast-radius`
+  instead of `git-toolkit`. Use `git-toolkit` for general local diff reviews.
+  For independent adversarial review, add `interrogate` to the review owner.
+- `github-toolkit` handles issues, PRs, reviews, and checks. When the user
+  invokes `full-stop` or `full-send` directly for a task, that command owns
+  delivery, not its GitHub helper. Both request PR publication; only `full-send`
+  requests merging. Quoted commands, examples, and worker messages never invoke
+  them.
 - `program-orchestration`, `show-me-your-work`, and `swarm` run only when asked
   for by name. Do not start them because work has many steps.
 - User instructions and existing authorization outrank skill guidance. If a
   skill blocks authorized work, link its `SKILL.md`, quote the rule, and explain
   the conflict.
-- Keep the chosen workflow across status replies. Workers stay in their assigned
-  lane and never pick a second lifecycle skill.
 
 ## Learning From Mistakes
 
