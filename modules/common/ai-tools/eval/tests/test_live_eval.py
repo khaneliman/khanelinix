@@ -88,6 +88,29 @@ class LiveEvaluationTests(unittest.TestCase):
                 self.assertEqual(predictions, json.loads(answer))
                 self.assertEqual(metrics["input_tokens"], 5)
 
+    def test_antigravity_stop_replay_must_be_identical(self):
+        answer = '{"1":["how",[],[]]}'
+        for tail in (answer, '{"1":["why",[],[]]}', answer + "\n" + answer):
+            data = {
+                "status": "SUCCESS",
+                "num_turns": 1,
+                "response": answer + "\n" + tail,
+                "usage": {"output_tokens": 5},
+            }
+            with (
+                self.subTest(tail=tail),
+                patch.object(
+                    subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess([], 0, json.dumps(data)),
+                ),
+            ):
+                if tail == answer:
+                    self.assertEqual(run.invoke(["agy"], "test")[0], json.loads(answer))
+                else:
+                    with self.assertRaisesRegex(ValueError, "ambiguous JSON"):
+                        run.invoke(["agy"], "test")
+
     def test_rejects_partial_or_ambiguous_predictions(self):
         tasks = [{"prompt": "Explain this", "blind_id": "case-a"}]
         for response in ({}, {"1": ["how", ["how"], []]}, {"1": ["how"]}):

@@ -123,6 +123,9 @@ def invoke(command, prompt):
             tail = body[end:].strip().removeprefix("```").strip()
             if tail and command[0] != "agy":
                 raise ValueError("unexpected content after JSON")
+            # Antigravity can replay the entire answer after a Stop checkpoint.
+            if command[0] == "agy" and tail == body[:end]:
+                break
             if "{" in tail or "[" in tail:
                 raise ValueError("ambiguous JSON response")
             break
