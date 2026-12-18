@@ -29,13 +29,9 @@ let
   peers = removeAttrs devices [ hostname ];
 in
 {
-  services.syncthing.settings = {
-    devices = lib.mapAttrs (_: device: {
-      inherit (device) id;
-      # Local discovery cannot cross the tailnet, so dial it directly.
-      addresses = lib.optional (device ? host) "tcp://${device.host}:22000" ++ [ "dynamic" ];
-    }) peers;
-
-    folders.knowledge.devices = lib.attrNames peers;
-  };
+  services.syncthing.settings.devices = lib.mapAttrs (_: device: {
+    inherit (device) id;
+    # Local discovery cannot cross the tailnet, so dial it directly.
+    addresses = lib.optional (device ? host) "tcp://${device.host}:22000" ++ [ "dynamic" ];
+  }) peers;
 }

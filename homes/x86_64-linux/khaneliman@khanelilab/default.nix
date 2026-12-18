@@ -44,8 +44,12 @@ in
         sshKeyPaths = [ "${config.home.homeDirectory}/.ssh/id_ed25519" ];
       };
 
-      # Always-on hub for the knowledge vault
-      syncthing = enabled;
+      # Always-on hub. Peers keep no history, so it keeps old versions of
+      # changed and deleted files.
+      syncthing = {
+        enable = true;
+        keepVersions = true;
+      };
     };
 
     system = {
@@ -61,9 +65,6 @@ in
   services.syncthing = {
     cert = "/run/secrets/syncthing/cert";
     key = "/run/secrets/syncthing/key";
-    # Peers keep no history, so the hub keeps old versions of changed and
-    # deleted notes.
-    settings.folders.knowledge.versioning.type = "staggered";
   };
 
   sops.secrets = lib.mkIf config.khanelinix.services.sops.enable {
