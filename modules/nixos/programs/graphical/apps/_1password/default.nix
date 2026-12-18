@@ -23,6 +23,10 @@ in
         # See: https://support.1password.com/
         enable = true;
 
+        customAllowedBrowsers = [
+          "firefox-devedition"
+        ];
+
         polkitPolicyOwners = [ config.khanelinix.user.name ];
       };
 
