@@ -58,9 +58,19 @@ _: final: prev: {
         lockFile = ./Cargo.lock;
       };
 
+      # Build the GTK4 on-screen overlay, the daemon's default frontend.
+      # Without it the daemon falls back to Quickshell files that are not
+      # installed, and gives up on the overlay.
+      # buildRustPackage copies buildFeatures into these before overrideAttrs
+      # runs, so extend the copies it actually builds and tests with.
+      cargoBuildFeatures = (old.cargoBuildFeatures or [ ]) ++ [ "osd-gtk4" ];
+      cargoCheckFeatures = (old.cargoCheckFeatures or [ ]) ++ [ "osd-gtk4" ];
+
       # nixpkgs' cargo setup hook links onig_sys and libsqlite3-sys against
       # system libraries.
       buildInputs = (old.buildInputs or [ ]) ++ [
+        final.gtk4
+        final.gtk4-layer-shell
         final.oniguruma
         final.sqlite
       ];
