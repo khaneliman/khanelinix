@@ -301,6 +301,9 @@ in
             --khanelinix-thunderbird-surface: ${themeCfg.colors.surface};
             --khanelinix-thunderbird-surface-alt: ${themeCfg.colors.surfaceAlt};
             --khanelinix-thunderbird-fg: ${themeCfg.colors.fg};
+            --khanelinix-thunderbird-sender: ${config.khanelinix.theme.active.secondary};
+            --khanelinix-thunderbird-subject: ${config.khanelinix.theme.active.tertiary};
+            --khanelinix-thunderbird-muted: ${config.khanelinix.theme.active.muted};
             --khanelinix-thunderbird-accent: ${themeCfg.colors.accent};
             --khanelinix-thunderbird-accent-soft: ${themeCfg.colors.accentSoft};
             --khanelinix-thunderbird-accent-fg: ${themeCfg.colors.accentFg};
@@ -374,7 +377,7 @@ in
           tree,
           treechildren,
           richlistbox,
-          html|table[is="tree-view-table"] {
+          table[is="tree-view-table"] {
             background-color: var(--khanelinix-thunderbird-bg) !important;
             color: var(--khanelinix-thunderbird-fg) !important;
             border-color: var(--khanelinix-thunderbird-border) !important;
@@ -383,7 +386,7 @@ in
           treechildren::-moz-tree-row(selected),
           treechildren::-moz-tree-row(current, selected),
           richlistitem[selected="true"],
-          .selected {
+          .selected:not(#threadTree *) {
             background-color: var(--khanelinix-thunderbird-accent) !important;
             color: var(--khanelinix-thunderbird-accent-fg) !important;
           }
@@ -391,8 +394,81 @@ in
           treechildren::-moz-tree-cell-text(selected),
           treechildren::-moz-tree-cell-text(current, selected),
           richlistitem[selected="true"] *,
-          .selected * {
+          .selected:not(#threadTree *) * {
             color: var(--khanelinix-thunderbird-accent-fg) !important;
+          }
+
+          @media not (forced-colors: active) {
+            /* Keep Thunderbird's warning colors and table tags, which color the whole row. */
+            #threadTree .card-layout:not([data-properties~="junk"], [data-properties~="dummy"]),
+            #threadTree .table-layout:not([data-properties~="tagged"], [data-properties~="dummy"]) {
+              &:hover {
+                --khanelinix-thunderbird-tint: 5%;
+              }
+
+              &.selected {
+                --khanelinix-thunderbird-tint: 10%;
+              }
+
+              & .card-container,
+              &.table-layout {
+                background-color: color-mix(in srgb,
+                  var(--khanelinix-thunderbird-accent) var(--khanelinix-thunderbird-tint, 0%),
+                  var(--khanelinix-thunderbird-bg)
+                ) !important;
+              }
+
+              &.selected .card-container,
+              &.table-layout.selected {
+                color: var(--khanelinix-thunderbird-fg) !important;
+                box-shadow: inset 3px 0 var(--khanelinix-thunderbird-accent) !important;
+              }
+
+              &.current .card-container {
+                border-color: var(--khanelinix-thunderbird-accent) !important;
+              }
+
+              & :is(.sender, .sendercol-column, .correspondentcol-column) {
+                color: var(--khanelinix-thunderbird-sender) !important;
+              }
+
+              & :is(.subject, .subject-line) {
+                color: var(--khanelinix-thunderbird-subject) !important;
+              }
+
+              & :is(.date, .datecol-column, .receivedcol-column) {
+                color: var(--khanelinix-thunderbird-muted) !important;
+                font-size: 0.9rem !important;
+                opacity: 1 !important;
+              }
+            }
+
+            #messageHeader {
+              background-color: var(--khanelinix-thunderbird-surface) !important;
+              color: var(--khanelinix-thunderbird-fg) !important;
+            }
+
+            #expandedfromBox {
+              color: var(--khanelinix-thunderbird-sender) !important;
+            }
+
+            #expandedsubjectBox {
+              color: var(--khanelinix-thunderbird-subject) !important;
+              font-weight: 700 !important;
+            }
+
+            #messageHeader:not(.message-header-large-subject) #expandedsubjectBox {
+              font-size: 1.25em !important;
+            }
+
+            #messageHeader :is(.message-header-label, .row-heading, .message-header-datetime),
+            #expandedtoBox,
+            #expandedccBox,
+            #expandedbccBox {
+              color: var(--khanelinix-thunderbird-muted) !important;
+              font-size: 0.9rem !important;
+              opacity: 1 !important;
+            }
           }
 
           button,
