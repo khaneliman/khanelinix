@@ -29,7 +29,10 @@ they want it.
   file, but the reply carries the outcome and anything the user must decide.
 - Match the user's wording and stance. Without evidence of their voice, use
   plain conversational language. Do not invent their opinions or reactions.
-- Never use emoji or Unicode em dashes.
+- End each user-facing turn with one status line: `🟢 Done: no action needed`,
+  `🟡 In progress: <what's still running>`, or
+  `🔴 Waiting on you: <next action>`. Omit it for exact-format replies. Use no
+  other emoji or Unicode em dashes.
 
 When you ask the user something:
 
