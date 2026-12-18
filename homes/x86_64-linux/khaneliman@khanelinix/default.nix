@@ -211,6 +211,11 @@ in
     };
 
     services = {
+      sendspin = {
+        enable = true;
+        name = "Office Desktop";
+      };
+
       skill-reports = enabled;
       hyprpaper.wallpapers = wallpaperPaths wallpaperCfg.list;
 
