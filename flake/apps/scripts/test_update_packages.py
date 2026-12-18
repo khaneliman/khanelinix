@@ -45,6 +45,7 @@ class UpdatePackagesTests(unittest.TestCase):
             "cliproxyapi",
             "codexbar-cli",
             "playwright-cli",
+            "unifi-network-mcp",
         ):
             self.assertIn(package, update_packages.SKIP_PACKAGES)
 

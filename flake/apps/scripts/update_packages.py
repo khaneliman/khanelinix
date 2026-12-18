@@ -29,6 +29,7 @@ SKIP_PACKAGES = {
     "cliproxyapi": "the source update also requires commit and build-date ldflags",
     "codexbar-cli": "four platform-specific release hashes require a custom updater",
     "playwright-cli": "the CLI update requires matching Chromium revision pins",
+    "unifi-network-mcp": "the pyproject pin and uv.lock require a custom updater",
 }
 
 SOURCE_REVISION = re.compile(r'^\s*rev = "([0-9a-f]{40})";', re.MULTILINE)
