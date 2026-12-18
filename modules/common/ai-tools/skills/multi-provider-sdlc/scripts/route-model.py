@@ -459,6 +459,10 @@ def select_t3(
                     options[effort_key] = effort
                 else:
                     effort = None
+                    # A T3 child given no options inherits the parent's effort.
+                    default = (supported or {}).get("default")
+                    if default is not None and default in option_values(supported):
+                        options[effort_key] = default
                 target = {
                     "providerInstanceId": instance["providerInstanceId"],
                     "model": live_model["id"],

@@ -196,6 +196,17 @@ class NativeDispatchTests(unittest.TestCase):
             resolver.resolve(self.t3_request(capabilities=catalog))["status"], "blocked"
         )
 
+    def test_unset_effort_uses_catalog_default_not_parent(self) -> None:
+        catalog = self.catalog()
+        catalog["providers"][1]["models"][0]["options"] = [
+            {"id": "effort", "values": ["low", "medium", "max"], "default": "medium"}
+        ]
+        result = resolver.resolve(
+            self.t3_request(task_type="plan or code review", capabilities=catalog)
+        )
+        self.assertIsNone(result["reasoning_effort"])
+        self.assertEqual(result["target"]["options"], {"effort": "medium"})
+
     def test_gateway_alias_and_unsupported_effort_are_not_guessed(self) -> None:
         catalog = self.catalog()
         catalog["providers"][0]["models"][0]["id"] = "claude-gpt-6.3-astra"
