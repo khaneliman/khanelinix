@@ -66,6 +66,15 @@ _: final: prev: {
       cargoBuildFeatures = (old.cargoBuildFeatures or [ ]) ++ [ "osd-gtk4" ];
       cargoCheckFeatures = (old.cargoCheckFeatures or [ ]) ++ [ "osd-gtk4" ];
 
+      # The Quickshell overlay launcher looks for its QML under /usr/share and
+      # needs `qs` and the audio bridge on PATH.
+      postInstall = (old.postInstall or "") + ''
+        cp -r quickshell $out/share/voxtype/quickshell
+        wrapProgram $out/bin/voxtype-osd-quickshell \
+          --set-default VOXTYPE_OSD_QML_PATH $out/share/voxtype/quickshell \
+          --prefix PATH : ${final.lib.makeBinPath [ final.quickshell ]}:$out/bin
+      '';
+
       # nixpkgs' cargo setup hook links onig_sys and libsqlite3-sys against
       # system libraries.
       buildInputs = (old.buildInputs or [ ]) ++ [
