@@ -168,6 +168,7 @@ let
 
   # A submap has no UI of its own, so pin a notification listing its keys
   # until one of them is pressed. "close CMD..." dismisses it, then runs CMD.
+  # SwayNC ignores a zero expire timeout; only critical urgency never expires.
   voxtypeModeMenu =
     let
       keyHints = lib.concatStringsSep "   " (
@@ -187,7 +188,7 @@ let
       case "''${1:-open}" in
       open)
         hyprctl --instance "''${HYPRLAND_INSTANCE_SIGNATURE:-0}" dispatch 'hl.dsp.submap("voxtype_mode")'
-        notify-send -p -t 0 -h string:x-canonical-private-synchronous:voxtype-mode \
+        notify-send -p -t 0 -u critical -h string:x-canonical-private-synchronous:voxtype-mode \
           'Dictation mode' ${lib.escapeShellArg keyHints} >"$id_file"
         ;;
       close)
