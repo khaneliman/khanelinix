@@ -13,8 +13,9 @@ Route to one mode and read only its reference:
    [conflict-resolution.md](references/conflict-resolution.md).
 3. **bisect**: identify a first bad change. Read
    [bisect.md](references/bisect.md).
-4. **git-interop**: bookmarks, colocated repositories, push visibility, and
-   GitHub boundaries. Read [git-interop.md](references/git-interop.md).
+4. **git-interop**: bookmarks, colocated repositories, push visibility, a moved
+   or force-pushed remote, and GitHub boundaries. Read
+   [git-interop.md](references/git-interop.md).
 5. **revsets/templates**: write or debug selection and output expressions. Read
    [revset-reference.md](references/revset-reference.md) or
    [template-reference.md](references/template-reference.md).

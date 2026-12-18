@@ -88,6 +88,48 @@ Verify the bookmark names the intended stack tip and the remote has that commit.
 Do not abandon an old divergent commit until its replacement is verified and any
 unique work is preserved.
 
+### When the remote moved
+
+A push rejected with `unexpectedly moved on the remote`, or a fetch that leaves
+`<name>` conflicted or change IDs divergent, means another clone pushed or
+force-pushed. Your work forked at the remote tip you last fetched, so record it
+before fetching. If you already fetched, read it from the operation before the
+fetch, which `jj op log` lists.
+
+```bash
+old=$(jj log -r '<name>@origin' --no-graph -T commit_id)
+# or, after the fetch: jj --at-op <fetch-op-id>- log -r '<name>@origin' ...
+jj git fetch
+```
+
+Rewritten history wins: replay only the other side's commits after `$old` onto
+it. Rebasing from the merge base would also replay the pre-rewrite copies and
+conflict with their replacements. When a rewrite kept change IDs, the fetch may
+already have rebased your commits; the steps below are then no-ops.
+
+If you did not rewrite pushed history, move your unpublished commits onto the
+remote and drop the copies it replaced:
+
+```bash
+jj rebase -s "roots(($old..@) ~ ::<name>@origin)" -d <name>@origin
+jj abandon "::$old ~ ::<name>@origin"
+jj bookmark set <name> -r <rebased-tip-commit-id>
+```
+
+If you rewrote pushed history, insert the remote's new commits after your
+rewritten tip, push, then drop the replaced copies, which only the push
+releases:
+
+```bash
+jj rebase -s "roots($old..<name>@origin)" -A <rewritten-tip> --ignore-immutable
+jj bookmark set <name> -r <new-tip-commit-id>
+jj git push --bookmark <name>
+jj abandon "::$old ~ ::<name>@origin"
+```
+
+If both sides rewrote the same commits, stop and report: neither replay keeps
+both rewrites. Resolve recorded conflicts before any push.
+
 ## Change ID push workflow
 
 ```bash
