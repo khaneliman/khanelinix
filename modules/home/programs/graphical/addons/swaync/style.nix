@@ -66,8 +66,6 @@ in
     outline-offset: -1px;
   }
 
-  /* Only the inner column has a minimum so short displays can scroll the window. */
-  .control-center .widgets { min-height: 640px; }
   .control-center .widget { margin: 0; padding: 0; border-radius: 0; }
 
   .control-center button, .floating-notifications .notification-action button {
@@ -134,6 +132,8 @@ in
   .control-center .widget-notifications {
     border-top: 1px solid @raised;
     margin: 0 12px;
+    /* Keep the empty state balanced and one card visible when short screens scroll. */
+    min-height: 160px;
     padding: 4px 0;
   }
   .control-center-list-placeholder { opacity: 1; }

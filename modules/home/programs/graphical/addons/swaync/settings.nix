@@ -52,6 +52,7 @@ in
 {
   "$schema" = "/etc/xdg/swaync/configSchema.json";
   control-center-height = -1;
+  control-center-margin-bottom = 12;
   control-center-margin-left = 12;
   control-center-margin-right = 12;
   control-center-margin-top = 12;
@@ -80,7 +81,7 @@ in
   widget-config = {
     title.button-text = "Clear all";
     dnd.text = "   Do not disturb";
-    notifications.vexpand = true;
+    notifications.vexpand = false;
     mpris = {
       autohide = true;
       show-album-art = "when-available";
