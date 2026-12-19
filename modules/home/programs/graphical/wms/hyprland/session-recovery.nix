@@ -9,12 +9,8 @@ let
   hmSystemd = config.wayland.windowManager.hyprland.systemd;
 
   # After a crash, start-hyprland relaunches with --safe-mode and a recovery
-  # config. Loading the real config from the safe-mode dialog is a reload, so
-  # `hyprland.start` never fires: user services keep the dead instance's
-  # signature and startup apps stay closed. Replay the start sequence once per
-  # safe-mode instance. Hyprland imports its own signature into systemd at
-  # startup, so a stale systemd signature cannot detect this; record the
-  # replay in the systemd environment instead.
+  # config. "Load config" fires config.reloaded, not hyprland.start. Hyprland
+  # has already imported its signature into systemd even if services are stale.
   recoverCommand = pkgs.writeShellApplication {
     name = "hyprland-session-recover";
     runtimeInputs = [
@@ -22,21 +18,26 @@ let
       pkgs.dbus
       pkgs.gnugrep
       pkgs.systemd
+      pkgs.util-linux
     ];
     text = ''
       instance_dir="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE"
       pid=$(head -n 1 "$instance_dir/hyprland.lock")
       grep -qxF -- --safe-mode < <(tr '\0' '\n' < "/proc/$pid/cmdline") || exit 0
 
-      if grep -qxF "HYPRLAND_SESSION_RECOVERED=$HYPRLAND_INSTANCE_SIGNATURE" < <(systemctl --user show-environment); then
-        exit 0
-      fi
-      systemctl --user set-environment "HYPRLAND_SESSION_RECOVERED=$HYPRLAND_INSTANCE_SIGNATURE"
+      trap 'logger -t hyprland-session-recover -p user.err "Recovery failed ($?): $BASH_COMMAND"' ERR
+      # Serialize overlapping reloads. An empty file leaves a failed replay retryable.
+      state="$instance_dir/session-recovery"
+      exec 9>>"$state"
+      flock 9
+      [[ ! -s "$state" ]] || exit 0
 
       ${lib.optionalString hmSystemd.enable ''
         dbus-update-activation-environment --systemd ${lib.escapeShellArgs hmSystemd.variables}
         ${lib.concatStringsSep "\n" hmSystemd.extraCommands}
       ''}
+      echo recovered >&9
+      exec 9>&-
       ${lib.concatMapStringsSep "\n" (
         command: "bash -c ${lib.escapeShellArg command} &"
       ) cfg.startupCommands}

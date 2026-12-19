@@ -83,6 +83,8 @@ if name == "pkill":
     sys.exit(int(os.environ.get("PKILL_RESULT", "1")))
 elif name == "systemctl" and sys.argv[1:] == ["--user", "is-active", "--quiet", "meeting-mode.service"]:
     sys.exit(0 if os.environ["MEETING_ACTIVE"] == "true" else 3)
+elif name == "systemctl" and sys.argv[1:] == ["--user", "start", "hyprland-session.target"]:
+    sys.exit(int(os.environ.get("SESSION_START_STATUS", "0")))
 elif name == "niri" and "SHOT_CHANNEL" in os.environ:
     channel = Path(os.environ["SHOT_CHANNEL"])
     if sys.argv[-1] == "focused-window":
@@ -489,6 +491,34 @@ for desktop, groups, expected_row in (
         shortcut_rows(desktop, groups, {"desktop-level mic": "Mute microphone"})
     )
     assert expected_row in rows, (desktop, rows)
+
+recover = load_script(
+    "hyprland-session-recover",
+    data["hyprland"]["recoveryCallback"]["expr"].split('"')[1],
+    runtime_inputs=("dbus-update-activation-environment", "systemctl", "logger"),
+)
+with tempfile.TemporaryDirectory(dir=scratch) as runtime:
+    session = {"XDG_RUNTIME_DIR": runtime, "HYPRLAND_INSTANCE_SIGNATURE": "fixture"}
+    lock = Path(runtime) / "hypr/fixture/hyprland.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text(f"{os.getpid()}\n")
+    assert not run(recover, session)[1]
+    with subprocess.Popen(
+        [sys.executable, "-c", "import sys; sys.stdin.read()", "--safe-mode"],
+        stdin=subprocess.PIPE,
+    ) as compositor:
+        lock.write_text(f"{compositor.pid}\n")
+        result, calls = run(
+            recover, session | {"SESSION_START_STATUS": "1"}, check=False
+        )
+        assert result.returncode != 0 and calls[-1]["name"] == "logger"
+        _, calls = run(recover, session)
+        assert [c["name"] for c in calls] == [
+            "dbus-update-activation-environment",
+            "systemctl",
+            "notify-send",
+        ]
+        assert not run(recover, session)[1]
 
 watcher = load_script(
     "niri-wallpaper-watch", data["niri"]["wallpaperExec"][0], ("niri", "jq", "swaybg")

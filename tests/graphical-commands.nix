@@ -78,6 +78,7 @@ let
         (graphical + "/wms/sway/apps.nix")
         (graphical + "/wms/sway/binds.nix")
         (graphical + "/wms/hyprland/binds.nix")
+        (graphical + "/wms/hyprland/session-recovery.nix")
         (graphical + "/addons/swaync")
         (graphical + "/addons/wlogout")
         (repo + "/modules/home/programs/graphical/screenlockers/swaylock")
@@ -132,7 +133,10 @@ let
                 wms = {
                   niri.enable = true;
                   sway.enable = true;
-                  hyprland.enable = true;
+                  hyprland = {
+                    enable = true;
+                    startupCommands = [ "notify-send recovered" ];
+                  };
                 };
                 addons = {
                   satty.enable = satty;
@@ -178,7 +182,10 @@ let
                   terminal = "kitty";
                 };
               };
-              hyprland.configType = "lua";
+              hyprland = {
+                configType = "lua";
+                systemd.extraCommands = [ "systemctl --user start hyprland-session.target" ];
+              };
             };
           };
         }
@@ -186,6 +193,13 @@ let
     }).config;
   evaluate = evaluateWithTools true;
   cfg = evaluate true true true [ ];
+  hyprCallback =
+    event:
+    builtins.elemAt
+      (lib.findFirst (
+        handler: builtins.head handler._args == event
+      ) null cfg.wayland.windowManager.hyprland.settings.on)._args
+      1;
   captureEnv =
     config:
     import (root + "/modules/home/suites/wlroots/capture.nix") {
@@ -235,6 +249,7 @@ in
     builtins.getContext (
       cfg.xdg.configFile."sway/config".source.renderedText
       + lib.concatStrings wallpaperExec
+      + builtins.toJSON (hyprCallback "config.reloaded")
       + builtins.toJSON swaync
     )
   );
@@ -249,7 +264,8 @@ in
     levels = lib.filter (
       binding: lib.hasPrefix "XF86" (builtins.head binding._args)
     ) cfg.wayland.windowManager.hyprland.settings.bind;
-    wallpaperCallback = builtins.elemAt (builtins.head cfg.wayland.windowManager.hyprland.settings.on)._args 1;
+    wallpaperCallback = hyprCallback "workspace.active";
+    recoveryCallback = hyprCallback "config.reloaded";
   };
   wlogout = cfg.xdg.configFile."wlogout/layout".source.renderedText;
   waybarRender = cfg.xdg.configFile."waybar/config".source.value;
@@ -303,6 +319,8 @@ in
     wlogout = lib.getExe cfg.programs.wlogout.package;
     powerprofilesctl = lib.getExe' pkgs.power-profiles-daemon "powerprofilesctl";
     systemctl = lib.getExe' pkgs.systemd "systemctl";
+    dbus-update-activation-environment = lib.getExe' pkgs.dbus "dbus-update-activation-environment";
+    logger = lib.getExe' pkgs.util-linux "logger";
     networkctl = lib.getExe' pkgs.systemd "networkctl";
     resolvectl = lib.getExe' pkgs.systemd "resolvectl";
     ip = lib.getExe' pkgs.iproute2 "ip";
