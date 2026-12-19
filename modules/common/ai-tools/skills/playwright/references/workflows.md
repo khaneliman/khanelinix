@@ -8,6 +8,15 @@ Start target app servers with their project tooling or dev shell, but run
 browser automation through `pwcli` or packaged `playwright-cli`. Do not use
 `nix develop -c playwright-cli` as a browser-path workaround.
 
+For a trusted offline mockup, `open file://...` can reject the file protocol.
+Use a headless page with the absolute file URL so relative assets resolve
+without starting a server:
+
+```bash
+"$PWCLI" open about:blank
+"$PWCLI" run-code 'async page => { await page.goto("file:///absolute/path/mockup.html"); }'
+```
+
 ## Standard interaction loop
 
 ```bash
