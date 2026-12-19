@@ -49,6 +49,9 @@ in
         "ical-buddy"
       ];
       casks = [
+        # 1Password for Mac requires Mozilla's Developer ID code signature;
+        # nixpkgs' source-built and wrapped Firefox bundles are ad-hoc signed.
+        "firefox@developer-edition"
         "gpg-suite"
         "hammerspoon"
         "launchcontrol"

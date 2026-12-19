@@ -127,11 +127,15 @@ in
 
             browserApps =
               lib.optional (hmCfg.programs.firefox.enable or false) {
-                app = "${hmCfg.programs.firefox.package}/Applications/Firefox${
-                  lib.optionalString (
-                    hmCfg.programs.firefox.package.pname == "firefox-devedition"
-                  ) " Developer Edition"
-                }.app";
+                app =
+                  if (hmCfg.programs.firefox.package or null) == null then
+                    "/Applications/Firefox Developer Edition.app"
+                  else
+                    "${hmCfg.programs.firefox.package}/Applications/Firefox${
+                      lib.optionalString (
+                        hmCfg.programs.firefox.package.pname == "firefox-devedition"
+                      ) " Developer Edition"
+                    }.app";
               }
               ++ [ "/Applications/Safari.app" ];
 

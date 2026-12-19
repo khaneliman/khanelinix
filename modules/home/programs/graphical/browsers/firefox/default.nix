@@ -17,6 +17,10 @@ let
 
   cfg = config.khanelinix.programs.graphical.browsers.firefox;
   fontCfg = config.khanelinix.fonts;
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  isDevEdition =
+    config.programs.firefox.package == null
+    || (config.programs.firefox.package.pname or "") == "firefox-devedition";
 in
 {
   imports = [
@@ -71,26 +75,21 @@ in
 
   config = mkIf cfg.enable {
     home = {
-      activation =
-        mkIf (pkgs.stdenv.hostPlatform.isDarwin && !config.khanelinix.programs.terminal.tools.infat.enable)
-          {
-            defaultbrowser = inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-              echo "Setting default browser"
-              run ${lib.getExe pkgs.defaultbrowser} ${
-                if config.programs.firefox.package.pname == "firefox-devedition" then
-                  "firefoxdeveloperedition"
-                else
-                  "firefox"
-              }
-            '';
-            dutihandlers = inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-              echo "Setting HTML/XHTML/URL handlers via duti"
-              run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.xhtml all || true
-              run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.html all || true
-              run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.url all || true
-            '';
-          };
-      packages = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin [ pkgs.defaultbrowser ];
+      activation = mkIf (isDarwin && !config.khanelinix.programs.terminal.tools.infat.enable) {
+        defaultbrowser = inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          echo "Setting default browser"
+          run ${lib.getExe pkgs.defaultbrowser} ${
+            if isDevEdition then "firefoxdeveloperedition" else "firefox"
+          }
+        '';
+        dutihandlers = inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          echo "Setting HTML/XHTML/URL handlers via duti"
+          run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.xhtml all || true
+          run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.html all || true
+          run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.url all || true
+        '';
+      };
+      packages = lib.mkIf isDarwin [ pkgs.defaultbrowser ];
     };
 
     programs.firefox =
@@ -101,10 +100,14 @@ in
         # Firefox configuration and policies
         # See: https://mozilla.github.io/policy-templates/
         enable = true;
-        package = pkgsUnstable.firefox-devedition;
+        # On Darwin, Firefox Developer Edition is installed via Homebrew cask
+        # so Mozilla's Developer ID code signature stays intact for 1Password.
+        package = if isDarwin then null else pkgsUnstable.firefox-devedition;
 
         darwinDefaultsId =
-          if config.programs.firefox.package.pname == "firefox-devedition" then
+          if config.programs.firefox.package == null then
+            "org.mozilla.firefoxdeveloperedition"
+          else if (config.programs.firefox.package.pname or "") == "firefox-devedition" then
             "org.nixos.firefoxdeveloperedition"
           else
             "org.mozilla.firefox";

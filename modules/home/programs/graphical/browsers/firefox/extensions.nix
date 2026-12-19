@@ -39,7 +39,12 @@ let
   };
 
   userAgentSwitcherId = pkgs.firefox-addons.user-agent-string-switcher.addonId;
-  firefoxVersion = "${lib.versions.major config.programs.firefox.package.version}.0";
+  firefoxPackageVersion =
+    if config.programs.firefox.package != null then
+      config.programs.firefox.package.version
+    else
+      pkgs.firefox-devedition.version;
+  firefoxVersion = "${lib.versions.major firefoxPackageVersion}.0";
 in
 {
   options.khanelinix.programs.graphical.browsers.firefox = {
