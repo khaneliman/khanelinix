@@ -28,8 +28,9 @@ When invoked, route to one mode:
    merges. Read [cleanup.md](references/cleanup.md).
 7. **routine-workflow**: branch creation, naming, merge/rebase choice, conflict
    resolution, or standard Git operations. Git mechanics are model-known; read
-   [operating-rules.md](references/operating-rules.md) when naming a branch or
-   when shared-history risk or GitHub boundaries matter.
+   [operating-rules.md](references/operating-rules.md) when naming a branch,
+   when shared-history risk or GitHub boundaries matter, or when the remote
+   moved under local work.
 8. **github-toolkit**: issues, pull requests, review feedback, and CI state.
    Invoke `$github-toolkit`; do not depend on a sibling filesystem path.
 9. **reassess**: resume an inherited branch or decide whether stale work still

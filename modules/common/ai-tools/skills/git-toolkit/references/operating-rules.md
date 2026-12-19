@@ -25,6 +25,33 @@ Use for safety boundaries across Git modes.
   existing cleanup authority without asking again; do not classify removal of
   integrated temporary resources as a new destructive request.
 
+### When the remote moved
+
+A push rejected as `stale info` or `fetch first`, or a fetch reporting a
+`forced update`, means another clone pushed or force-pushed. Rewritten history
+wins: replay only the commits after the remote tip you last fetched.
+
+If you did not rewrite pushed history, run `git pull --rebase`, or `git rebase`
+with no upstream argument. Both use fork-point mode, which finds that old tip in
+the remote-tracking reflog and skips the commits the remote replaced. Naming the
+upstream (`git rebase origin/<branch>`) turns fork-point off and replays the
+pre-rewrite copies; add `--fork-point` if you name it. jj fetches in a colocated
+checkout write that reflog too.
+
+If you rewrote pushed history, copy the remote's new commits onto your rewrite,
+then push with a lease on the tip you integrated:
+
+```bash
+git fetch
+old=$(git rev-parse 'origin/<branch>@{1}')  # tip before this fetch; see git reflog
+git cherry-pick "$old..origin/<branch>"
+git push --force-with-lease="<branch>:$(git rev-parse origin/<branch>)" \
+  origin <branch>
+```
+
+Skip `--force-if-includes` here: the copies are new commits, so it rejects the
+push. If both sides rewrote the same commits, stop and report.
+
 ## Shared Checkouts and Isolated Worktrees
 
 - Parallel agents in one checkout share the index. Serialize staging and
