@@ -18,6 +18,9 @@ scripts/attach-session.sh <session-id> <plan-id>
 
 Use `.` to intentionally attach the repository-root legacy `task_plan.md`.
 Unattached sessions receive no planning context or planning Stop gate.
+An attachment is fixed for the session and overrides `PLAN_ID`: attestation and
+hooks always use the attached plan. For follow-on work in the same session,
+link the new plan from the attached one.
 
 Use persistent markdown files as working memory when a task intentionally opts
 into cross-session or compaction recovery. Hook behavior is provider-specific;

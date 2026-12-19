@@ -2,6 +2,8 @@
 # planning-with-files: resolve active plan directory.
 #
 # Resolution order:
+#   0. With $PWF_SESSION_ID set, only that session's attachment
+#      (.planning/sessions/<id>.attached) counts; the steps below are skipped.
 #   1. $PLAN_ID env var → ./.planning/$PLAN_ID/ if exists
 #   2. ./.planning/.active_plan content → matching dir if exists
 #   3. Newest ./.planning/<dir>/ by mtime
