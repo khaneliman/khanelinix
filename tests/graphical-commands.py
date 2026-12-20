@@ -85,6 +85,8 @@ elif name == "systemctl" and sys.argv[1:] == ["--user", "is-active", "--quiet", 
     sys.exit(0 if os.environ["MEETING_ACTIVE"] == "true" else 3)
 elif name == "systemctl" and sys.argv[1:] == ["--user", "start", "hyprland-session.target"]:
     sys.exit(int(os.environ.get("SESSION_START_STATUS", "0")))
+elif name == "systemctl" and sys.argv[1:] == ["hibernate"]:
+    sys.exit("Hibernation unavailable")
 elif name == "niri" and "SHOT_CHANNEL" in os.environ:
     channel = Path(os.environ["SHOT_CHANNEL"])
     if sys.argv[-1] == "focused-window":
@@ -148,12 +150,33 @@ elif name == "pactl":
     filters = ["effect_output.echo-cancel", "effect_output.rnnoise"]
     if sys.argv[1] == "get-default-source":
         print(os.environ.get("MIC", "yeti"))
+    elif sys.argv[1] == "get-source-volume":
+        print("Volume: mono: 39322 /  " + os.environ.get("MIC_LEVEL", "60") + "% / -13.31 dB")
+    elif sys.argv[1] == "get-sink-mute":
+        print("Mute: yes")
+    elif sys.argv[-1] == "info":
+        print(json.dumps(dict(default_sink_name="desk", default_source_name="yeti")))
+    elif sys.argv[-1] == "sinks":
+        print(json.dumps([dict(name=n, description=n, mute=False, properties={})
+                          for n in ["desk", "phones"]]))
     elif sys.argv[-1] == "sources":
         print(json.dumps([dict(index=i, name=n, description=n, mute=i==0, properties={})
                           for i, n in enumerate(["yeti", *filters])]))
     elif sys.argv[-1] == "source-outputs":
         print(json.dumps([{"source":i, "properties":{"node.name": n.replace("output", "input")}}
                           for i, n in enumerate(filters)]))
+elif name == "busctl" and "--json=short" in sys.argv:
+    print(os.environ["BUS_REPLY"])
+elif name == "nmcli":
+    if sys.argv[-1] == "device":
+        print("wifi")
+    elif sys.argv[-1] == "wifi":
+        print("enabled")
+    elif sys.argv[-1] == "connection":
+        print("id:802-11-wireless:no:Test: guest")
+elif name == "notify-send" and "--print-id" in sys.argv:
+    print("42")
+    print(os.environ.get("ACTION", ""))
 elif name == "wpctl" and sys.argv[1] == "get-volume":
     print("Volume: 0.50 [MUTED]")
 elif name == "wl-screenrec":
@@ -167,6 +190,8 @@ elif name == "networkctl" and sys.argv[1] == "--json=short":
         links = json.loads(os.environ["LINKS"])["Interfaces"]
         link = next(item for item in links if str(item["Index"]) == sys.argv[3])
         print(os.environ.get("LINK_STATUS", json.dumps(link)))
+elif name == "networkctl" and "--no-ask-password" in sys.argv and os.environ.get("AUTH_CHALLENGE"):
+    sys.exit("io.systemd.InteractiveAuthenticationRequired")
 elif name in ("networkctl", "resolvectl") and "NETWORK_ERROR" in os.environ:
     sys.exit(os.environ["NETWORK_ERROR"])
 elif name == "ip":
@@ -196,7 +221,6 @@ for name in set(data["packages"]) - {"jq"} | {
     "cliphist",
     "rofi",
     "magick",
-    "notify-send",
     "satty",
     "swappy",
     "killall",
@@ -210,7 +234,6 @@ for name in set(data["packages"]) - {"jq"} | {
     "display-profiles",
     "meeting-mode",
     "wpctl",
-    "pactl",
     "wayland-session-stop",
     "pkill",
     "loginctl",
@@ -304,13 +327,34 @@ observed = {
     o["name"]: {"current_mode": 0, "modes": [o["mode"]], "logical": {"scale": 1}}
     for o in layout
 }
-profiles = root / "modules/home/system/display/display-profiles.py"
-_, calls = run(
-    [sys.executable, str(profiles), json.dumps(layout), "ultrawide"],
-    {"XDG_CURRENT_DESKTOP": "niri", "DISPLAY_LAYOUT": json.dumps(observed)},
+load_script(
+    "confirm-notification",
+    data["swaync"]["confirmation"],
+    runtime_inputs=("notify-send", "busctl"),
 )
-assert [c["argv"][4] for c in calls if "DP-2" in c["argv"]][-1] == "on"
-assert any(c["name"] == "zenity" and "--default-cancel" in c["argv"] for c in calls)
+profiles = root / "modules/home/system/display/display-profiles.py"
+for flags, reply, last in (
+    ([], "", "on"),
+    (["--inline"], "cancel", "on"),
+    (["--inline"], "accept", "off"),
+    (["--inline"], "", "on"),
+):
+    _, calls = run(
+        [sys.executable, str(profiles), json.dumps(layout), *flags, "ultrawide"],
+        {
+            "XDG_CURRENT_DESKTOP": "niri",
+            "DISPLAY_LAYOUT": json.dumps(observed),
+            "ACTION": reply,
+        },
+    )
+    assert [c["argv"][4] for c in calls if "DP-2" in c["argv"]][-1] == last
+    if flags:
+        assert not any(c["name"] == "zenity" for c in calls)
+        assert any("--action=accept=Keep" in c["argv"] for c in calls)
+    else:
+        assert any(
+            c["name"] == "zenity" and "--default-cancel" in c["argv"] for c in calls
+        )
 
 # Stale sockets must not direct dictation hooks to a different compositor.
 for desktop, tool, reset in (
@@ -553,12 +597,28 @@ _, calls = run(start)
 assert calls[0]["name"] == "swaync" and not calls[0]["argv"]
 
 menus = widgets["menubar"]
-fallback = panel["fallback"]
-session = fallback["buttons#session"]["actions"][0]
-screen, area, window, save, annotate, *recording = menus["menu#screenshot-buttons"][
-    "actions"
-]
-load_script("swaync-session", session["command"].split()[-1], ("zenity", "systemctl"))
+assert menus["stacked"] and "↗" not in json.dumps(widgets, ensure_ascii=False)
+assert not {"menu#power", "menu#display"}.intersection(panel["fallback"])
+screen, area, window, save, annotate = menus["menu#capture"]["actions"]
+controls = menus["menu#session"]["actions-command"].split()[0]
+load_script(
+    "swaync-controls",
+    controls,
+    runtime_inputs=(
+        "swaync-client",
+        "systemctl",
+        "nmcli",
+        "notify-send",
+    ),
+)
+
+
+def inline(menu, *selection, **extra):
+    argv = menu["actions-command"].split()
+    assert "/nix/store/" not in relocate(argv[0])
+    result, calls = run([*argv, *selection], extra)
+    assert not any(c["name"] in ("zenity", "wlogout") for c in calls)
+    return json.loads(result.stdout), calls
 
 
 def launch(action, **extra):
@@ -569,21 +629,17 @@ def launch(action, **extra):
     return calls[1:]
 
 
-*settings, mic, meeting = widgets["buttons-grid"]["actions"]
-for action, name in zip(
-    settings + menus["buttons#session"]["actions"],
-    (
-        "nm-connection-editor",
-        "blueman-manager",
-        "desktop-audio",
-        "display-profiles",
-        "wlogout",
-    ),
-    strict=True,
-):
-    assert [c["name"] for c in launch(action)] == [name]
-
-assert [c["name"] for c in launch(meeting)] == ["meeting-mode"]
+speaker, mic, meeting = widgets["buttons-grid"]["actions"]
+result, _ = run(speaker["update-command"])
+assert result.stdout.strip() == "true"
+level = widgets["slider#mic"]
+assert level["max"] == level["max_limit"] == 100
+for actual, shown in (("60", "60"), ("125", "100")):
+    result, _ = run(level["cmd_getter"], {"MIC_LEVEL": actual})
+    assert result.stdout.strip() == shown
+_, (change,) = run(level["cmd_setter"].replace("$value", "42"))
+assert change["argv"] == ["set-source-volume", "@DEFAULT_SOURCE@", "42%"]
+assert meeting["command"] == "meeting-mode"
 assert meeting["update-command"] == "meeting-mode status"
 meeting_cmd = [
     "bash",
@@ -601,16 +657,41 @@ for active, action, label in (("false", "start", ""), ("true", "stop", "")):
         ["desktop-audio"] if action == "start" else []
     )
 
-assert mic["command"] == "desktop-level mic"
+    requested = "true" if action == "start" else "false"
+    _, calls = run(meeting_cmd, state | {"SWAYNC_TOGGLE_STATE": requested})
+    assert [c["name"] for c in calls] == ["systemctl", "systemctl"]
+    assert calls[1]["argv"] == ["--user", action, "meeting-mode.service"]
+    _, calls = run(speaker["command"], {"SWAYNC_TOGGLE_STATE": requested})
+    assert calls[0]["argv"] == ["set-sink-mute", "@DEFAULT_SINK@", requested]
+
+audio = menus["menu#audio"]
+devices, _ = inline(audio)
+assert [d["value"] for d in devices if d.get("active")] == ["sink:desk", "source:yeti"]
+for device, writes in (
+    ("sink:phones", [["set-default-sink", "phones"]]),
+    (
+        "source:effect_output.rnnoise",
+        [
+            ["set-source-mute", "effect_output.rnnoise", "1"],
+            ["set-default-source", "effect_output.rnnoise"],
+        ],
+    ),
+):
+    _, calls = inline(
+        audio, next(d["value"] for d in devices if d.get("value") == device)
+    )
+    assert [c["argv"] for c in calls if c["argv"][0].startswith("set-")] == writes
+missing, calls = run(["desktop-audio", "inline", "sink:gone"], check=False)
+assert missing.returncode and "no longer available" in missing.stderr
+assert not any(c["name"] == "zenity" or c["argv"][0].startswith("set-") for c in calls)
+
 for state, value in (("true", "1"), ("false", "0")):
-    _, calls = run(["bash", "-eu", str(levels), "mic"], {"SWAYNC_TOGGLE_STATE": state})
+    _, calls = run(mic["command"], {"SWAYNC_TOGGLE_STATE": state})
     assert ["set-source-mute", "yeti", value] in [c["argv"] for c in calls]
 
 # The filter is open, but the physical mic feeding it is muted.
 filtered = {"MIC": "effect_output.rnnoise"}
-result, _ = run(
-    ["bash", "-eu", str(levels), mic["update-command"].split()[-1]], filtered
-)
+result, _ = run(mic["update-command"], filtered)
 assert result.stdout.strip() == "true"
 for cancel in (True, False):
     _, calls = run(
@@ -621,14 +702,36 @@ for cancel in (True, False):
     assert "--default-cancel" in dialog and "yeti" in " ".join(dialog)
     changed = [c["argv"][1:] for c in calls if c["argv"][:1] == ["set-source-mute"]]
     assert changed == ([] if cancel else [["yeti", "0"], [filtered["MIC"], "0"]])
+    _, calls = run(
+        mic["command"],
+        filtered
+        | {"SWAYNC_TOGGLE_STATE": "false", "ACTION": "cancel" if cancel else "accept"},
+    )
+    assert not any(c["name"] == "zenity" for c in calls)
+    assert any("--action=accept=Unmute inputs" in c["argv"] for c in calls)
+    assert [
+        c["argv"][1:] for c in calls if c["argv"][:1] == ["set-source-mute"]
+    ] == changed
 
 network = panel["networkd"]
-assert "Network settings" in network["label"]
-load_script(
+network_settings = load_script(
     "network-settings",
-    network["command"].split()[-1],
-    runtime_inputs=("networkctl", "resolvectl", "ip", "zenity"),
+    network["actions-command"].split()[0],
+    runtime_inputs=(
+        "networkctl",
+        "resolvectl",
+        "ip",
+        "zenity",
+        "swaync-client",
+        "notify-send",
+    ),
 )
+
+
+def advanced_network(**extra):
+    return run(network_settings, extra)[1]
+
+
 links = [
     {"Index": 1, "Name": "lo", "Type": "loopback"},
     {"Index": 2, "Name": "eth0", "Type": "ether", "OperationalState": "no-carrier"},
@@ -651,8 +754,7 @@ links = [
     },
 ]
 # Zenity returns extra buttons with a nonzero status. Refresh, select, go back, close.
-query, chooser, refresh, updated, details, back, reopened = launch(
-    network,
+query, chooser, refresh, updated, details, back, reopened = advanced_network(
     LINKS=json.dumps({"Interfaces": links}),
     DIALOGS=json.dumps([("Refresh", 1), ("3", 0), ("", 0), ("", 1)]),
 )
@@ -664,15 +766,14 @@ assert rows[5:] == ["2", "eth0", "No carrier", "-", "View only"]
 assert details["name"] == "zenity" and "eth0" not in details["stdin"]
 for value in ("eth1", "192.0.2.2/24", "fe80::1/64", "192.0.2.1", "192.0.2.53"):
     assert value in details["stdin"]
-_, empty = launch(network, LINKS=json.dumps({"Interfaces": links[:1]}))
+_, empty = advanced_network(LINKS=json.dumps({"Interfaces": links[:1]}))
 assert "--info" in empty["argv"]
-_, fallback_query, summary = launch(network, LINKS="")
+_, fallback_query, summary = advanced_network(LINKS="")
 assert fallback_query["name"] == "ip" and "192.0.2.2" in summary["stdin"]
 
 
 def connection(link, *responses, **extra):
-    calls = launch(
-        network,
+    calls = advanced_network(
         LINKS=json.dumps({"Interfaces": [link]}),
         DIALOGS=json.dumps([(str(link["Index"]), 0), *responses, ("", 1)]),
         **extra,
@@ -751,28 +852,142 @@ dialogs, writes = connection(
 )
 assert "--text=Permission denied" in dialogs[-2]["argv"]
 
-assert [c["name"] for c in launch(session)] == ["zenity"]
-for choice, name, argv in (
-    ("Lock", "swaylock", ["-defF"]),
-    ("Log out", "wayland-session-stop", []),
-    ("Restart", "systemctl", ["reboot"]),
-    ("Shut down", "systemctl", ["poweroff"]),
+wired = {"LINKS": json.dumps({"Interfaces": links})}
+rows, _ = inline(network, **wired)
+assert [r["label"] for r in rows] == [
+    "eth1: Connected   192.0.2.2",
+    "Renew DHCP",
+    "Disconnect",
+]
+updated, calls = inline(network, rows[1]["value"], **wired)
+assert "DHCP renewal requested" in updated[0]["label"]
+assert [c["argv"] for c in calls if c["argv"][0] != "--json=short"] == [
+    ["--no-ask-password", "renew", "3"]
+]
+prompt, calls = inline(network, rows[2]["value"], **wired)
+assert all(c["argv"][0] == "--json=short" for c in calls)
+for button, expected in zip(
+    prompt[1:], ([], [["--no-ask-password", "down", "3"]]), strict=True
 ):
-    chooser, selected = launch(session, CHOICE=choice, XDG_CURRENT_DESKTOP="niri")
-    assert chooser["name"] == "zenity" and choice in chooser["argv"]
-    assert (selected["name"], selected["argv"]) == (name, argv)
+    _, calls = inline(network, button["value"], **wired)
+    assert [c["argv"] for c in calls if c["argv"][0] != "--json=short"] == expected
+stale, calls = run(
+    [*network["actions-command"].split(), prompt[-1]["value"]],
+    wired | {"LINK_STATUS": json.dumps(active | {"Name": "other"})},
+    check=False,
+)
+assert stale.returncode and all(c["argv"][0] == "--json=short" for c in calls)
 
-assert "menu#powermode-buttons" not in fallback
+for challenge in ("", "1"):
+    denied, calls = run(
+        [*network["actions-command"].split(), prompt[-1]["value"]],
+        wired | {"AUTH_CHALLENGE": challenge, "NETWORK_ERROR": "Permission denied"},
+        check=False,
+    )
+    assert denied.returncode
+    if challenge:
+        close, refresh, retry, notice = calls[3:]
+        assert close["name"] == "swaync-client" and close["argv"] == ["-cp", "-sw"]
+        assert refresh == calls[1] and retry["argv"] == ["down", "3"]
+        assert (
+            notice["name"] == "notify-send" and "--urgency=critical" in notice["argv"]
+        )
+    else:
+        assert len(calls) == 3 and calls[-1]["argv"] == [
+            "--no-ask-password",
+            "down",
+            "3",
+        ]
+
+nm = menus["menu#network"]
+rows, _ = inline(nm)
+assert rows[0]["active"] and "Test: guest" in rows[1]["label"]
+_, calls = inline(nm, rows[1]["value"])
+assert any(c["argv"][-4:] == ["connection", "up", "uuid", "id"] for c in calls)
+
+adapter = "/org/bluez/hci0"
+paired = adapter + "/dev_1"
+objects = {
+    adapter: {"org.bluez.Adapter1": {"Powered": {"data": True}}},
+    paired: {
+        "org.bluez.Device1": {
+            "Adapter": {"data": adapter},
+            "Alias": {"data": "Studio & Desk"},
+            "Paired": {"data": True},
+            "Connected": {"data": False},
+        }
+    },
+}
+bluez = json.dumps({"data": [objects]})
+bt = menus["menu#paired"]
+rows, _ = inline(bt, BUS_REPLY=bluez)
+assert rows[0]["active"] and rows[1]["label"] == "Studio & Desk"
+assert rows[1]["action"] == "Connect"
+_, calls = inline(bt, rows[1]["value"], BUS_REPLY=bluez)
+assert calls[1]["argv"][-3:] == [paired, "org.bluez.Device1", "Connect"]
+prompt, calls = inline(bt, rows[0]["value"], BUS_REPLY=bluez)
+assert len(calls) == 1
+_, calls = inline(bt, prompt[-1]["value"], BUS_REPLY=bluez)
+assert calls[1]["argv"][-3:] == ["Powered", "b", "false"]
+
+session = menus["menu#session"]
+rows, calls = inline(session)
+assert not calls and rows[0]["value"] == "lock"
+rejected, calls = run(
+    [*session["actions-command"].split(), "confirm:unknown"], check=False
+)
+assert rejected.returncode and not calls
+for action, command in (
+    ("logout", ["wayland-session-stop"]),
+    ("reboot", ["systemctl", "reboot"]),
+    ("poweroff", ["systemctl", "poweroff"]),
+):
+    prompt, calls = inline(session, action)
+    assert not calls and prompt[1]["label"] == "Cancel"
+    assert not inline(session, prompt[1]["value"])[1]
+    _, (close, execute) = inline(session, prompt[2]["value"])
+    assert close["name"] == "swaync-client" and close["argv"] == ["-cp", "-sw"]
+    assert [execute["name"], *execute["argv"]] == command
+
+failed, calls = run([*session["actions-command"].split(), "hibernate"], check=False)
+assert failed.returncode and [c["name"] for c in calls] == [
+    "swaync-client",
+    "systemctl",
+    "notify-send",
+]
+
+power = menus["menu#power"]
+profiles = {
+    "ActiveProfile": {"data": "balanced"},
+    "Profiles": {
+        "data": [{"Profile": {"data": mode}} for mode in ("balanced", "power-saver")]
+    },
+}
+ppd = json.dumps({"data": [profiles]})
+rows, _ = inline(power, BUS_REPLY=ppd)
+assert [r["value"] for r in rows] == ["balanced", "power-saver"]
+assert [r["value"] for r in rows if r["active"]] == ["balanced"]
+for row in rows:
+    _, calls = inline(power, row["value"], BUS_REPLY=ppd)
+    assert calls[1]["argv"][-3:] == ["ActiveProfile", "s", row["value"]]
+
 for action, mode in zip(
-    menus["menu#powermode-buttons"]["actions"],
-    ("performance", "balanced", "power-saver"),
+    menus["menu#display"]["actions"],
+    ("default", "ultrawide", "presentation"),
     strict=True,
 ):
-    assert action["command"] == data["packages"]["powerprofilesctl"] + " set " + mode
+    _, (call,) = run(action["command"])
+    assert (call["name"], call["argv"]) == ("display-profiles", ["--inline", mode])
 
-for action, mode in zip(recording, ("options", "stop"), strict=True):
+recording = menus["menu#clip"]["actions"]
+presets = [
+    [area_name, source]
+    for area_name in ("screen", "area")
+    for source in ("desktop", "microphone", "silent")
+]
+for action, mode in zip(recording, [*presets, ["stop"]], strict=True):
     (call,) = launch(action)
-    assert (call["name"], call["argv"]) == ("record_screen", [mode])
+    assert (call["name"], call["argv"]) == ("record_screen", ["inline", *mode])
 
 for desktop in ("sway", "niri", "Hyprland:wlroots"):
     display = {"focused": True, "name": "DP-2"}
@@ -921,12 +1136,31 @@ for choice, extra, target, device in (
     )
     check_recording(calls, target, device)
 
+for target, source in presets:
+    _, calls = run(
+        record + ["inline", target, source], {"MONITORS": json.dumps(monitors)}
+    )
+    assert not any(c["name"] == "zenity" for c in calls)
+    check_recording(
+        calls,
+        ["-o", "DP-1"] if target == "screen" else ["-g", "1,2 30x40"],
+        {
+            "desktop": "@DEFAULT_MONITOR@",
+            "microphone": "@DEFAULT_SOURCE@",
+            "silent": None,
+        }[source],
+    )
+
 # Replacing a recording can open two save dialogs in the same second.
 with tempfile.TemporaryDirectory(dir=scratch) as home:
     clips = Path(home) / "Videos/Recordings"
     pending = Path(home) / "record_screen/recording.mp4"
     pending.parent.mkdir()
     pending.write_text("first")
+    rejected, calls = run(
+        record + ["inline", "screen", "invalid"], {"XDG_RUNTIME_DIR": home}, check=False
+    )
+    assert rejected.returncode and not calls and pending.read_text() == "first"
     destination = clips / "same.mp4"
     dialogs = [(str(destination), 0), ("", 1)]
     fixed = bash + [
@@ -949,6 +1183,10 @@ with tempfile.TemporaryDirectory(dir=scratch) as home:
     assert destination.read_text() == "first"
     assert (clips / "same-2.mp4").read_text() == "third"
     assert not pending.exists()
+    pending.write_text("inline")
+    _, calls = run(fixed + ["inline", "stop"], isolated)
+    assert not any(c["name"] == "zenity" for c in calls)
+    assert (clips / "same-3.mp4").read_text() == "inline" and not pending.exists()
 
 
 # Use the test shell's own PID and output path in /proc, with a fixed elapsed time.

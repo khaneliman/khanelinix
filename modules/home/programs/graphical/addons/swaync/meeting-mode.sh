@@ -26,4 +26,4 @@ if ! systemctl --user "$action" meeting-mode.service; then
     notify-send --urgency=critical "Meeting mode" "Could not $action meeting mode."
     exit 1
 fi
-if [[ $action == start ]]; then exec desktop-audio; fi
+if [[ $action == start && -z ${SWAYNC_TOGGLE_STATE:-} ]]; then exec desktop-audio; fi

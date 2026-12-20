@@ -15,39 +15,39 @@ let
       ;
   };
 
-  launch = label: command: {
+  wlroots = config.khanelinix.suites.wlroots.enable;
+  layout = config.khanelinix.system.display.layout;
+  controls = getExe (
+    import ./controls.nix {
+      inherit
+        config
+        desktop
+        lib
+        pkgs
+        ;
+    }
+  );
+  menu = position: label: actions: {
+    inherit position label actions;
+  };
+  choices = position: label: command: {
+    inherit position label;
+    actions-command = command;
+  };
+
+  # Keep the panel out of screenshots and recordings.
+  capture = label: command: {
     inherit label;
     command = "${getExe' config.services.swaync.package "swaync-client"} -cp -sw && exec ${command}";
   };
-
   record = getExe pkgs.khanelinix.record-screen;
-
-  # Keep destructive actions in a separate chooser, away from the menu opener.
-  session =
-    if config.programs.wlogout.enable then
-      if config.programs.wlogout.package == null then
-        "wlogout"
-      else
-        getExe config.programs.wlogout.package
-    else
-      pkgs.writeShellScript "swaync-session" ''
-        set -eu
-        choice=$(${getExe pkgs.zenity} --list --title=Session --column=Action \
-          ${
-            lib.optionalString (config.programs.swaylock.enable || config.programs.hyprlock.enable) "Lock"
-          } \
-          ${lib.optionalString config.khanelinix.suites.wlroots.enable ''"Log out"''} Restart "Shut down") || exit 0
-        case "$choice" in
-          Lock)
-            ${import (lib.getFile "modules/home/programs/graphical/screenlockers/menu-command.nix") {
-              inherit config lib;
-            }}
-            ;;
-          "Log out") exec wayland-session-stop ;;
-          Restart) exec ${getExe' pkgs.systemd "systemctl"} reboot ;;
-          "Shut down") exec ${getExe' pkgs.systemd "systemctl"} poweroff ;;
-        esac
-      '';
+  recording = target: label: [
+    (capture "${label} with desktop audio" "${record} inline ${target} desktop")
+    (capture "${label} with microphone" "${record} inline ${target} microphone")
+    (capture "${label} without audio" "${record} inline ${target} silent")
+  ];
+  pactl = getExe' pkgs.pulseaudio "pactl";
+  micLimit = 100;
 in
 {
   "$schema" = "/etc/xdg/swaync/configSchema.json";
@@ -73,10 +73,11 @@ in
     "notifications"
     "mpris"
     "volume"
-    "backlight#KB"
-    "buttons-grid"
-    "menubar"
-  ];
+  ]
+  ++ lib.optional wlroots "slider#mic"
+  ++ [ "backlight#KB" ]
+  ++ lib.optional wlroots "buttons-grid"
+  ++ [ "menubar" ];
 
   widget-config = {
     title.button-text = "Clear all";
@@ -94,57 +95,91 @@ in
       collapse-button-label = "Mixer  ";
       empty-list-label = "No apps playing audio";
     };
+    "slider#mic" = lib.mkIf wlroots {
+      label = "   Mic level";
+      # In 0.12.6 the missing integer properties become zero, not the schema defaults.
+      max = micLimit;
+      max_limit = micLimit;
+      # SwayNC ignores out-of-range readings and otherwise shows the previous mic's level.
+      cmd_getter = ''
+        LC_ALL=C ${pactl} get-source-volume @DEFAULT_SOURCE@ |
+          ${getExe pkgs.gawk} -F ' / ' -v max=${toString micLimit} 'NR == 1 { n = int($2); print (n > max ? max : n) }'
+      '';
+      cmd_setter = "${pactl} set-source-volume @DEFAULT_SOURCE@ $value%";
+    };
     "backlight#KB" = {
       label = "   Keyboard";
       device = "corsair::kbd_backlight";
       subsystem = "leds";
     };
-    buttons-grid = {
-      buttons-per-row = 2;
-      actions =
-        map (item: launch "${item.icon}   ${item.label}   ↗" item.command) desktop.settings
-        ++ lib.optionals config.khanelinix.suites.wlroots.enable [
-          {
-            label = "   Mute mic";
-            type = "toggle";
-            command = "desktop-level mic";
-            update-command = "desktop-level mic-status";
-          }
-          (
-            (launch "   Meeting mode" "meeting-mode")
-            // {
-              type = "toggle";
-              update-command = "meeting-mode status";
-            }
-          )
-        ];
+    buttons-grid = lib.mkIf wlroots {
+      buttons-per-row = 3;
+      actions = [
+        {
+          label = "   Mute sound";
+          type = "toggle";
+          command = "${pactl} set-sink-mute @DEFAULT_SINK@ $SWAYNC_TOGGLE_STATE";
+          update-command = "LC_ALL=C ${pactl} get-sink-mute @DEFAULT_SINK@ | ${getExe pkgs.gnugrep} -q yes && echo true || echo false";
+        }
+        {
+          label = "   Mute mic";
+          type = "toggle";
+          command = "desktop-audio mic";
+          update-command = "desktop-audio mic-status";
+        }
+        {
+          label = "   Meeting mode";
+          type = "toggle";
+          command = "meeting-mode";
+          update-command = "meeting-mode status";
+        }
+      ];
     };
     menubar = {
-      "menu#powermode-buttons" = lib.mkIf (desktop.power != [ ]) {
-        label = "   Power mode  ";
-        position = "left";
-        actions = map (profile: { inherit (profile) label command; }) desktop.power;
-      };
-      "menu#screenshot-buttons" = {
-        label = "   Capture  ";
-        position = "left";
-        actions =
-          lib.optionals config.khanelinix.suites.wlroots.enable [
-            (launch "Copy display" "desktop-capture screen copy")
-            (launch "Copy selection" "desktop-capture area copy")
-            (launch "Copy active window" "desktop-capture window copy")
-            (launch "Save selection" "desktop-capture area save")
-            (launch "Annotate selection" "desktop-capture area annotate")
-          ]
-          ++ [
-            (launch "Recording options…" "${record} options")
-            (launch "Stop recording" "${record} stop")
-          ];
-      };
-      "buttons#session" = {
-        position = "right";
-        actions = [ (launch "   Session   ↗" session) ];
-      };
+      stacked = true;
+      "menu#audio" = lib.mkIf wlroots (choices "left" "   Audio" "desktop-audio inline");
+      "menu#paired" = lib.mkIf (osConfig.hardware.bluetooth.enable or true) (
+        choices "left" "   Bluetooth" "${controls} bluetooth"
+      );
+      "menu#display" = lib.mkIf (wlroots && layout != null && builtins.length layout.outputs > 1) (
+        menu "left" "   Displays" [
+          {
+            label = "All displays";
+            command = "display-profiles --inline default";
+          }
+          {
+            label = "Ultrawide only";
+            command = "display-profiles --inline ultrawide";
+          }
+          {
+            label = "Presentation display only";
+            command = "display-profiles --inline presentation";
+          }
+        ]
+      );
+      "menu#network" = choices "left" "   Network" (
+        if desktop.network.networkManager then
+          "${controls} network"
+        else
+          desktop.network.inline config.services.swaync.package
+      );
+
+      "menu#capture" = lib.mkIf wlroots (
+        menu "right" "   Capture" [
+          (capture "Copy display" "desktop-capture screen copy")
+          (capture "Copy selection" "desktop-capture area copy")
+          (capture "Copy active window" "desktop-capture window copy")
+          (capture "Save selection" "desktop-capture area save")
+          (capture "Annotate selection" "desktop-capture area annotate")
+        ]
+      );
+      "menu#power" = lib.mkIf (desktop.power != [ ]) (choices "right" "   Power" "${controls} power");
+      "menu#clip" = menu "right" "   Record" (
+        recording "screen" "Display"
+        ++ recording "area" "Selection"
+        ++ [ (capture "Stop and save recording" "${record} inline stop") ]
+      );
+      "menu#session" = choices "right" "   Session" "${controls} session";
     };
   };
 }

@@ -215,6 +215,7 @@ in
 
   .control-center .widget-mpris,
   .control-center .widget-volume,
+  .control-center .widget-slider,
   .control-center .widget-backlight,
   .control-center .widget-buttons-grid,
   .control-center .widget-menubar { background: @controls; }
@@ -242,9 +243,10 @@ in
   .widget-mpris > box > button:disabled { opacity: 0.45; }
 
   .control-center .widget-volume { padding: 10px 19px 6px; }
-  .widget-volume label { font-size: 14px; font-weight: 500; }
+  .widget-volume label, .widget-slider label { font-size: 14px; font-weight: 500; }
   .control-center .widget-volume > box > button { min-height: 34px; border-radius: 9px; }
-  .control-center .widget-backlight { padding: 0 19px; }
+  .control-center .widget-slider,
+  .control-center .widget-backlight { padding: 0 19px 6px; }
   .control-center scale { margin: 0 6px; }
   .control-center scale trough { border-radius: 12px; background: @track; min-height: 5px; }
   .control-center scale trough highlight { background: @accent; border-radius: 12px; }
@@ -253,17 +255,60 @@ in
   .per-app-volume label { margin-left: 6px; font-size: 13px; }
   .per-app-volume row { padding: 0 0 0 2px; min-height: 36px; }
 
-  .control-center .widget-buttons-grid { padding: 3px 15px 4px; }
+  .control-center .widget-buttons-grid { padding: 0 15px 6px; }
   .widget-buttons-grid flowboxchild { padding: 3px 4px; }
-  .control-center .widget-buttons-grid flowboxchild > button { min-height: 40px; font-weight: 550; }
+  .control-center .widget-buttons-grid flowboxchild > button { padding: 0 6px; font-weight: 550; }
   .control-center .widget-buttons-grid button:checked {
     background: @accent;
     color: @contrast;
   }
-  .control-center .widget-menubar { padding: 4px 15px 14px; }
+  .control-center .widget-menubar { padding: 0 15px 14px; }
   .widget-menubar .widget-menubar-container { margin: 0; }
-  .widget-menubar .widget-menubar-container button { border-radius: 9px; margin: 0 4px; padding: 0 16px; }
+  .widget-menubar .widget-menubar-container.end { margin-top: 6px; }
+  .widget-menubar .widget-menubar-container button {
+    margin: 0 4px;
+    padding: 0 4px;
+    font-size: 13px;
+    border-radius: 9px;
+  }
+  .control-center .widget-menubar .menu-button-bar button:checked {
+    background: @base;
+    color: @indicator;
+    box-shadow: inset 0 0 0 1px @indicator;
+  }
   .widget-menubar > revealer * { margin: 0; }
-  .control-center .widget-menubar > revealer button { margin: 3px 4px 0; min-height: 32px; }
-  .control-center .widget-menubar .session > button { margin: 0 4px; padding: 0 14px; }
+  .widget-menubar > revealer > box {
+    background: @base;
+    border-radius: 10px;
+    margin: 6px 4px 0;
+    padding: 5px;
+  }
+  .control-center .widget-menubar > revealer button {
+    background: transparent;
+    min-height: 34px;
+    border-radius: 7px;
+    font-size: 14px;
+  }
+  .control-center .widget-menubar > revealer button:hover { background: @hover; }
+  .control-center .widget-menubar > revealer button.selected {
+    background: @raised;
+    color: @indicator;
+    font-weight: 600;
+  }
+  .control-center .command-menu button + button { margin-top: 2px; }
+  .control-center .command-menu button > box { color: inherit; }
+  .control-center .command-menu button label.action {
+    color: @muted;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .control-center .command-menu button.selected label.action { color: @on-raised; }
+  .widget-menubar .command-menu > label {
+    margin: 5px 12px;
+    color: @muted;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .widget-menubar .command-menu spinner { margin: 6px; color: @accent; }
+  .widget-menubar .session button:last-child { color: @alert; }
 ''

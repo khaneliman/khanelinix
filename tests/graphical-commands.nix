@@ -90,8 +90,10 @@ let
               type = lib.types.listOf lib.types.attrs;
               default = [
                 { workspaces = [ 1 ]; }
-                { workspaces = lib.range 2 9; }
-              ];
+              ]
+              ++ lib.optional desktopTools {
+                workspaces = lib.range 2 9;
+              };
             };
             suites = lib.mkOption { type = lib.types.attrs; };
             programs.graphical =
@@ -212,11 +214,12 @@ let
     (evaluateWithTools false true true true [ ]).services.swaync.settings.widget-config;
   swaync = {
     inherit (cfg.services.swaync) settings;
+    confirmation = lib.getExe (import (graphical + "/confirm-notification.nix") { inherit pkgs; });
     inherit (cfg.home) profileDirectory;
     inherit (cfg.systemd.user.services.swaync.Service) Environment;
     start = builtins.head cfg.systemd.user.services.swaync.Service.ExecStart;
-    fallback = fallbackWidgets.menubar;
-    networkd = builtins.head fallbackWidgets.buttons-grid.actions;
+    fallback = builtins.attrNames fallbackWidgets.menubar;
+    networkd = fallbackWidgets.menubar."menu#network";
   };
   wallpaperExec =
     (evaluate true true true [
@@ -317,15 +320,16 @@ in
     swaync = lib.getExe cfg.services.swaync.package;
     swaync-client = lib.getExe' cfg.services.swaync.package "swaync-client";
     wlogout = lib.getExe cfg.programs.wlogout.package;
-    powerprofilesctl = lib.getExe' pkgs.power-profiles-daemon "powerprofilesctl";
     systemctl = lib.getExe' pkgs.systemd "systemctl";
     dbus-update-activation-environment = lib.getExe' pkgs.dbus "dbus-update-activation-environment";
     logger = lib.getExe' pkgs.util-linux "logger";
     networkctl = lib.getExe' pkgs.systemd "networkctl";
     resolvectl = lib.getExe' pkgs.systemd "resolvectl";
     ip = lib.getExe' pkgs.iproute2 "ip";
-    nm-connection-editor = lib.getExe' pkgs.networkmanagerapplet "nm-connection-editor";
-    blueman-manager = lib.getExe' pkgs.blueman "blueman-manager";
+    nmcli = lib.getExe' pkgs.networkmanager "nmcli";
+    busctl = lib.getExe' pkgs.systemd "busctl";
+    notify-send = lib.getExe pkgs.libnotify;
+    pactl = lib.getExe' pkgs.pulseaudio "pactl";
     zenity = lib.getExe pkgs.zenity;
     grim = lib.getExe pkgs.grim;
     slurp = lib.getExe pkgs.slurp;

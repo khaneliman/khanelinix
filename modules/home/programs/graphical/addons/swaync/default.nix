@@ -59,7 +59,7 @@ in
 
       systemd.user.services.swaync.Service = {
         ExecStart = lib.mkForce "${start}";
-        # The recorder and wlogout use the active compositor's tools and wayland-session-stop.
+        # The recorder and session actions use the active compositor's tools and wayland-session-stop.
         Environment = "PATH=/run/wrappers/bin:${config.home.profileDirectory}/bin:/run/current-system/sw/bin";
       };
     })
