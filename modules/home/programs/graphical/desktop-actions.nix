@@ -25,6 +25,8 @@ let
   };
 in
 {
+  inherit network;
+
   settings = [
     (setting "network-settings" "" network.label network.command)
     (setting "bluetooth-settings" "" "Bluetooth" (lib.getExe' pkgs.blueman "blueman-manager"))

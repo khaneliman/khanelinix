@@ -41,9 +41,14 @@ def confirm(label, text):
     return accepted
 
 
+def managed(link):
+    return link.get("AdministrativeState") in ("configured", "configuring") and bool(
+        link.get("NetworkFile")
+    )
+
+
 def actions(link):
-    managed = link.get("AdministrativeState") in ("configured", "configuring")
-    if not managed or not link.get("NetworkFile"):
+    if not managed(link):
         return []
     choices = []
     if "--resolved" in sys.argv:
@@ -62,21 +67,30 @@ def state(link):
     return names.get(link["OperationalState"], link["OperationalState"])
 
 
+def interfaces():
+    snapshot = json.loads(run("networkctl", "--json=short", "list"))
+    links = [link for link in snapshot["Interfaces"] if link["Type"] != "loopback"]
+    return sorted(
+        links, key=lambda item: (item["OperationalState"] != "routable", item["Index"])
+    )
+
+
+def address(link):
+    return next(
+        (a["AddressString"] for a in link.get("Addresses", []) if a["Scope"] == 0), ""
+    )
+
+
 def choose(links):
     rows = []
-    for link in sorted(
-        links, key=lambda item: (item["OperationalState"] != "routable", item["Index"])
-    ):
-        addresses = (
-            a["AddressString"] for a in link.get("Addresses", []) if a["Scope"] == 0
-        )
+    for link in links:
         access = "Manage" if actions(link) else "View only"
         rows.extend(
             [
                 str(link["Index"]),
                 link["Name"],
                 state(link),
-                next(addresses, "-"),
+                address(link) or "-",
                 access,
             ]
         )
@@ -182,6 +196,11 @@ def edit_dns(link):
             return ["resolvectl", "dns", index, *addresses]
 
 
+def link_command(link, action):
+    verb = {"Connect": "up", "Disconnect": "down", "Renew DHCP": "renew"}[action]
+    return ["networkctl", verb, str(link["Index"])]
+
+
 def command(link, action):
     if action == "Edit DNS":
         return edit_dns(link)
@@ -190,8 +209,12 @@ def command(link, action):
         f"Disconnect {link['Name']}?\nThis can end remote sessions and interrupt transfers.",
     ):
         return None
-    verb = {"Connect": "up", "Disconnect": "down", "Renew DHCP": "renew"}[action]
-    return ["networkctl", verb, str(link["Index"])]
+    return link_command(link, action)
+
+
+def identity(link):
+    keys = ("Index", "Name", "HardwareAddress", "NetworkFile")
+    return [link.get(key) for key in keys]
 
 
 def refresh(link, action=None):
@@ -199,10 +222,9 @@ def refresh(link, action=None):
         run("networkctl", "--json=short", "status", str(link["Index"]))
     )
     # A device can disappear or be reassigned while a dialog is open.
-    keys = ["Index", "Name", "HardwareAddress", "NetworkFile"]
-    if action == "Edit DNS":
-        keys.append("DNS")
-    changed = any(current.get(key) != link.get(key) for key in keys)
+    changed = identity(current) != identity(link) or (
+        action == "Edit DNS" and current.get("DNS") != link.get("DNS")
+    )
     if changed or (action and action not in actions(current)):
         raise ValueError("This connection changed. Select it again.")
     return current
@@ -226,10 +248,84 @@ def manage(link):
         notice = "DHCP renewal requested." if action == "Renew DHCP" else ""
 
 
+def change_inline(link, action):
+    refresh(link, action)
+    command = link_command(link, action)
+    try:
+        run(command[0], "--no-ask-password", *command[1:])
+    except subprocess.CalledProcessError as error:
+        if "io.systemd.InteractiveAuthenticationRequired" not in error.stderr:
+            raise
+        # The control center holds exclusive keyboard focus over the polkit agent.
+        run("swaync-client", "-cp", "-sw")
+        try:
+            refresh(link, action)
+            run(*command)
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            run(
+                "notify-send",
+                "--urgency=critical",
+                "Network",
+                f"{action} failed on {link['Name']}.",
+            )
+            raise
+        run("notify-send", "Network", f"{action} requested on {link['Name']}.")
+
+
+def inline(selection=None):
+    rows = []
+    for link in interfaces():
+        if not managed(link):
+            continue
+        name = link["Name"]
+        label = f"{name}: {state(link)}"
+        if ip := address(link):
+            label += f"   {ip}"
+        rows.append({"label": label})
+        for action in actions(link):
+            if action == "Edit DNS":
+                continue
+            # Match against live choices, never interpret argv as a command.
+            value = json.dumps([action, identity(link)])
+            rows.append({"label": action, "value": value})
+            if action == "Disconnect":
+                confirmed = "confirm:" + value
+                if selection == value:
+                    return [
+                        {"label": "Disconnecting can end remote sessions."},
+                        {"label": "Cancel", "value": "cancel"},
+                        {"label": f"Disconnect {name}", "value": confirmed},
+                    ]
+                value = confirmed
+            if selection == value:
+                change_inline(link, action)
+                updated = inline()
+                if action == "Renew DHCP":
+                    updated.insert(0, {"label": f"DHCP renewal requested on {name}."})
+                return updated
+    if selection not in (None, "cancel"):
+        raise ValueError("This connection changed. Select it again.")
+    return rows or [{"label": "No managed network interfaces."}]
+
+
 def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--resolved"]:
+        args = args[1:]
+    if args[:1] == ["inline"]:
+        if len(args) > 2:
+            sys.exit("Expected at most one network selection.")
+        try:
+            print(json.dumps(inline(*args[1:])))
+        except subprocess.CalledProcessError as error:
+            sys.exit(error.stderr.strip() or "Could not access networkd settings.")
+        except (OSError, ValueError) as error:
+            sys.exit(str(error))
+        return
+
     while True:
         try:
-            snapshot = run("networkctl", "--json=short", "list")
+            links = {str(link["Index"]): link for link in interfaces()}
         except subprocess.CalledProcessError:
             # Standalone homes may have neither NetworkManager nor networkd.
             refresh_list, _ = dialog(
@@ -246,11 +342,6 @@ def main():
                 continue
             return
 
-        links = {
-            str(link["Index"]): link
-            for link in json.loads(snapshot)["Interfaces"]
-            if link["Type"] != "loopback"
-        }
         if not links:
             dialog("info", "--text=No network interfaces found.")
             return
