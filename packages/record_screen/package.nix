@@ -119,7 +119,7 @@ writeShellApplication {
 
         local default_path choice save_path
         default_path=$(unused_path "$OUT_DIR/$(date +%Y-%m-%d_%H-%M-%S)" "$default_ext")
-        if ! choice=$(zenity --file-selection --save --title="Save recording" \
+        if [[ $inline == true ]] || ! choice=$(zenity --file-selection --save --title="Save recording" \
             --file-filter="*$default_ext" --filename="$default_path") || [[ -z $choice ]]; then
             choice=$default_path
         fi
@@ -269,9 +269,25 @@ writeShellApplication {
     }
 
     main() {
-        local action="''${1:-}" audio=Silent recorder_pid
+        local action="''${1:-}" audio=Silent inline=false recorder_pid
         case "$action" in
             status) recording_status; return ;;
+            inline)
+                inline=true
+                action="''${2:-}"
+                if [[ $action == stop ]]; then
+                    [[ $# == 2 ]] || return 1
+                else
+                    [[ $# == 3 && ( $action == screen || $action == area ) ]] || return 1
+                    case "$3" in
+                        desktop) audio="Desktop audio" ;;
+                        microphone) audio=Microphone ;;
+                        silent) audio=Silent ;;
+                        *) return 1 ;;
+                    esac
+                fi
+                set --
+                ;;
             options)
                 local selection
                 selection=$(zenity --forms --title="Recording options" --ok-label="Record" \
@@ -287,7 +303,11 @@ writeShellApplication {
                 ;;
             screen) audio="Desktop audio" ;;
             area|gif|stop) ;;
-            *) echo "Usage: $0 {screen [output width height]|area|gif|options|status|stop}" >&2; return 1 ;;
+            *)
+                echo "Usage: $0 {screen [output width height]|area|gif|options|status|stop}" >&2
+                echo "       $0 inline {screen|area} {desktop|microphone|silent} | $0 inline stop" >&2
+                return 1
+                ;;
         esac
 
         local -a recorder_args=(--low-power=off --codec=avc -f "$TMP_MP4_FILE")
