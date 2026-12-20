@@ -63,20 +63,30 @@ def set_mute(route, mute):
     blocked = [d for d in route[1:] if d["mute"]]
     if not mute and blocked:
         names = ", ".join(map(description, blocked))
-        response = subprocess.run(
-            [
+        question = f"Unmute {names} too?"
+        warning = "Other apps using these inputs will also hear them."
+        if "SWAYNC_TOGGLE_STATE" in os.environ:
+            prompt = [
+                "confirm-notification",
+                "15",
+                question,
+                warning,
+                "Unmute inputs",
+                "Keep muted",
+            ]
+        else:
+            prompt = [
                 "zenity",
                 "--question",
                 "--width=440",
                 "--title=Audio devices",
                 "--no-markup",
                 "--default-cancel",
-                f"--text=Unmute {names} too?\nOther apps using these inputs will also hear them.",
+                f"--text={question}\n{warning}",
                 "--ok-label=Unmute inputs",
                 "--cancel-label=Keep muted",
-            ],
-            check=False,
-        )
+            ]
+        response = subprocess.run(prompt, check=False)
 
         # Do not unmute a replacement device or undo a newer mute decision.
         def state(devices):
@@ -89,27 +99,68 @@ def set_mute(route, mute):
     pactl("set-source-mute", mic["name"], "1" if mute else "0")
 
 
-def choose():
+def audio_devices():
     defaults = json.loads(pactl("-f", "json", "info"))
-    rows = []
-    choices = {}
     sources = devices("source")
     route = mic_route(defaults.get("default_source_name"), sources)
-    for kind, label, items in (
-        ("sink", "Output", devices("sink")),
-        ("source", "Input", sources),
-    ):
+    groups = {"sink": [], "source": []}
+    for kind, items in (("sink", devices("sink")), ("source", sources)):
         for device in items:
             name = device["name"]
             current = name == defaults.get(f"default_{kind}_name")
+            label = " ".join(description(device).split()) or name
+            silent = device["mute"] or (current and kind == "source" and muted(route))
+            groups[kind].append((name, label, current, silent))
+    return groups, route
+
+
+def set_default(kind, name):
+    # A mute key may have been pressed while the device list was open.
+    if kind == "source" and muted(mic_route()):
+        pactl("set-source-mute", name, "1")
+    pactl(f"set-default-{kind}", name)
+
+
+def inline(args):
+    if args:
+        if len(args) != 1:
+            raise ValueError("Expected one audio device.")
+        kind, _, name = args[0].partition(":")
+        if kind not in ("sink", "source") or not any(
+            d["name"] == name for d in devices(kind)
+        ):
+            raise ValueError("Audio device no longer available.")
+        set_default(kind, name)
+
+    groups, _ = audio_devices()
+    rows = []
+    for kind, label in (("sink", "Output"), ("source", "Microphone")):
+        rows.append({"label": label})
+        if not groups[kind]:
+            rows.append({"label": "No devices available"})
+        for name, title, current, _ in groups[kind]:
+            rows.append(
+                {
+                    "label": title,
+                    "value": f"{kind}:{name}",
+                    "active": current,
+                }
+            )
+    print(json.dumps(rows))
+
+
+def choose():
+    groups, route = audio_devices()
+    rows = []
+    choices = {}
+    for kind, label in (("sink", "Output"), ("source", "Input")):
+        for name, title, current, silent in groups[kind]:
             state = "Default" if current else "Available"
-            if device["mute"] or (current and kind == "source" and muted(route)):
+            if silent:
                 state = "Default, muted" if current else "Muted"
             key = str(len(choices))
             choices[key] = kind, name
-            rows.extend(
-                (key, label, " ".join(description(device).split()) or name, state)
-            )
+            rows.extend((key, label, title, state))
 
     dialog = [
         "zenity",
@@ -146,18 +197,16 @@ def choose():
         if current and current[0]["index"] == route[0]["index"]:
             set_mute(current, not muted(route))
     elif result.returncode == 0 and choice in choices:
-        kind, name = choices[choice]
-        # A mute key may have been pressed while the dialog was open.
-        if kind == "source" and muted(mic_route()):
-            pactl("set-source-mute", name, "1")
-        pactl(f"set-default-{kind}", name)
+        set_default(*choices[choice])
     else:
         return False
     return True
 
 
 try:
-    if sys.argv[1:] in (["mic-status"], ["mic"]):
+    if sys.argv[1:2] == ["inline"]:
+        inline(sys.argv[2:])
+    elif sys.argv[1:] in (["mic-status"], ["mic"]):
         if sys.argv[1] == "mic":
             route = mic_route()
             state = os.environ.get("SWAYNC_TOGGLE_STATE")
@@ -168,8 +217,13 @@ try:
             pass
 except (OSError, ValueError, subprocess.CalledProcessError) as error:
     message = getattr(error, "stderr", None) or str(error)
-    if sys.argv[1:] == ["mic-status"]:
+    if sys.argv[1:2] == ["inline"] or sys.argv[1:] == ["mic-status"]:
         sys.exit(message)
+    if "SWAYNC_TOGGLE_STATE" in os.environ:
+        subprocess.run(
+            ["notify-send", "--urgency=critical", "Microphone", message], check=False
+        )
+        sys.exit(1)
     subprocess.run(
         [
             "zenity",
