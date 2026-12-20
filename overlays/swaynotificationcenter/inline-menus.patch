@@ -1,0 +1,223 @@
+--- a/src/configSchema.json
++++ b/src/configSchema.json
+@@ -581,2 +581,8 @@
+       "additionalProperties": false,
++      "properties": {
++        "stacked": {
++          "type": "boolean",
++          "description": "Show the left and right button groups as two rows of equal-width buttons."
++        }
++      },
+       "patternProperties": {
+@@ -609,2 +615,6 @@
+             },
++            "actions-command": {
++              "type": "string",
++              "description": "Read JSON rows (label, optional value, active and action text) on expand. A click passes the value as one argument and renders the new rows."
++            },
+             "actions": {
+--- a/src/controlCenter/controlCenter.vala
++++ b/src/controlCenter/controlCenter.vala
+@@ -154,3 +154,10 @@
+         private bool key_press_event_cb (uint keyval, uint keycode, Gdk.ModifierType state) {
+-            if (get_focus () is Gtk.Editable) {
++            // Let GTK navigate and activate controls instead of forwarding
++            // Enter on a focused button to an unrelated notification.
++            var focus = get_focus ();
++            if (focus is Gtk.Editable || keyval == Gdk.Key.Tab || keyval == Gdk.Key.ISO_Left_Tab) {
++                return false;
++            }
++            if ((focus is Gtk.Button || focus is Gtk.Range || focus is Gtk.Switch) &&
++                keyval != Gdk.Key.C && keyval != Gdk.Key.D && (keyval < '1' || keyval > '9')) {
+                 return false;
+@@ -367,2 +374,13 @@
+         }
++
++        // Choosing a device can change the levels and mute state of the default.
++        internal void refresh_controls () {
++            if (visible) {
++                foreach (var widget in widgets) {
++                    if (widget is Widgets.ButtonsGrid || widget is Widgets.Slider) {
++                        widget.on_cc_visibility_change (true);
++                    }
++                }
++            }
++        }
+ 
+--- a/src/controlCenter/widgets/menubar/menubar.vala
++++ b/src/controlCenter/widgets/menubar/menubar.vala
+@@ -19,2 +19,3 @@
+         Action[] actions;
++        string ?actions_command;
+         Gtk.Revealer ?revealer;
+@@ -32,2 +33,114 @@
+ 
++    // Device names are display text. Only the configured program is executable.
++    class CommandMenu : Gtk.Box {
++        private string command;
++
++        public CommandMenu (string command) {
++            this.command = command;
++            orientation = Gtk.Orientation.VERTICAL;
++            add_css_class ("command-menu");
++        }
++
++        private void clear_rows () {
++            while (get_first_child () != null) {
++                remove (get_first_child ());
++            }
++        }
++
++        private void add_row (Json.Object row, string ?selection) throws Error {
++            string text = row.get_string_member_with_default ("label", "");
++            if (text == "") {
++                throw new IOError.INVALID_DATA ("Missing action label");
++            }
++            var label = new Gtk.Label (text) {
++                xalign = 0, hexpand = true, wrap = true, wrap_mode = Pango.WrapMode.WORD_CHAR,
++                lines = 2, ellipsize = Pango.EllipsizeMode.END
++            };
++            if (!row.has_member ("value")) {
++                append (label);
++                return;
++            }
++            string value = row.get_string_member_with_default ("value", "");
++            if (value == "") {
++                throw new IOError.INVALID_DATA ("Missing action value");
++            }
++            var button = new Gtk.Button ();
++            if (row.get_boolean_member_with_default ("active", false)) {
++                button.add_css_class ("selected");
++                label.label = "✓   " + text;
++            }
++            var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
++            line.append (label);
++            string action = row.get_string_member_with_default ("action", "");
++            if (action != "") {
++                var hint = new Gtk.Label (action);
++                hint.add_css_class ("action");
++                line.append (hint);
++            }
++            button.set_child (line);
++            button.clicked.connect (() => {
++                line.append (new Gtk.Spinner () { spinning = true });
++                refresh.begin (value);
++            });
++            append (button);
++            if (selection != null && get_mapped () &&
++                (selection == value || get_focus_child () == null)) {
++                button.grab_focus ();
++            }
++        }
++
++        public async void refresh (string ?selection = null) {
++            if (!sensitive) {
++                return;
++            }
++            sensitive = false;
++            if (selection == null) {
++                clear_rows ();
++                append (new Gtk.Spinner () { spinning = true });
++            }
++            try {
++                string[] argv;
++                Shell.parse_argv (command, out argv);
++                if (selection != null) {
++                    argv += selection;
++                }
++                var proc = new Subprocess.newv (argv, SubprocessFlags.STDOUT_PIPE |
++                                                SubprocessFlags.STDERR_PIPE);
++                string output, error;
++                yield proc.communicate_utf8_async (null, null, out output, out error);
++                if (!proc.get_successful ()) {
++                    throw new IOError.FAILED (error.strip ());
++                }
++                if (selection != null && get_root () is ControlCenter) {
++                    ((ControlCenter) get_root ()).refresh_controls ();
++                }
++                var parser = new Json.Parser ();
++                parser.load_from_data (output);
++                var root = parser.get_root ();
++                if (root == null || root.get_node_type () != Json.NodeType.ARRAY) {
++                    throw new IOError.INVALID_DATA ("Expected a list of actions");
++                }
++                clear_rows ();
++                sensitive = true;
++                foreach (var node in root.get_array ().get_elements ()) {
++                    if (node.get_node_type () != Json.NodeType.OBJECT) {
++                        throw new IOError.INVALID_DATA ("Expected an action");
++                    }
++                    add_row (node.get_object (), selection);
++                }
++            } catch (Error e) {
++                clear_rows ();
++                sensitive = true;
++                bool loading = selection == null || e.message == "";
++                append (new Gtk.Label (loading ? "Could not load these controls." : e.message) {
++                    wrap = true, wrap_mode = Pango.WrapMode.WORD_CHAR, max_width_chars = 40,
++                    lines = 3, ellipsize = Pango.EllipsizeMode.END, tooltip_text = e.message
++                });
++                var retry = new Gtk.Button.with_label ("Retry");
++                retry.clicked.connect (() => refresh.begin ());
++                append (retry);
++            }
++        }
++    }
++
+     public class Menubar : BaseWidget {
+@@ -76,2 +189,8 @@
+ 
++            if (config != null && get_prop<bool> (config, "stacked")) {
++                topbar_container.orientation = Gtk.Orientation.VERTICAL;
++                left_container.halign = right_container.halign = Gtk.Align.FILL;
++                left_container.homogeneous = right_container.homogeneous = true;
++            }
++
+             for (int i = 0; i < menu_objects.length (); i++) {
+@@ -121,3 +240,5 @@
+ 
+-                    Gtk.Box menu = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
++                    Gtk.Revealer r = new Gtk.Revealer ();
++                    Gtk.Box menu = obj.actions_command != null ?
++                        new CommandMenu (obj.actions_command) : new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+                     if (obj.name != null) {
+@@ -126,3 +247,2 @@
+ 
+-                    Gtk.Revealer r = new Gtk.Revealer ();
+                     r.set_child (menu);
+@@ -142,2 +262,5 @@
+                     }
++                    if (visible && menu is CommandMenu) {
++                        ((CommandMenu) menu).refresh.begin ();
++                    }
+                     r.set_reveal_child (visible);
+@@ -183,2 +306,5 @@
+                 string e = elements.nth_data (i);
++                if (e == "stacked") {
++                    continue;
++                }
+                 Json.Object ?obj = config.get_object_member (e);
+@@ -214,6 +340,4 @@
+ 
++                string ?command = get_prop<string> (obj, "actions-command");
+                 Json.Array ?actions = get_prop_array (obj, "actions");
+-                if (actions == null) {
+-                    info ("Error parsing actions for menu-object");
+-                }
+ 
+@@ -251,3 +375,3 @@
+ 
+-                Action[] actions_list = parse_actions (actions);
++                Action[] actions_list = actions != null ? parse_actions (actions) : new Action[0];
+                 menu_objects.append (ConfigObject () {
+@@ -258,2 +382,3 @@
+                     actions = actions_list,
++                    actions_command = command,
+                     revealer = null,
+--- a/src/controlCenter/widgets/shared/toggleButton.vala
++++ b/src/controlCenter/widgets/shared/toggleButton.vala
+@@ -24,2 +24,4 @@
+             yield Functions.execute_command (this.command, env_additions, out msg);
++            // The request may have failed, or the user may have cancelled it.
++            yield on_update ();
+         }

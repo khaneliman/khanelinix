@@ -1,8 +1,9 @@
 # audit-package: swaynotificationcenter linux
-# audit-review: Check both virtual output selection and safe volume updates in PulseDaemon.
+# audit-review: Check PulseDaemon volume changes and on-demand menubar actions.
 _: _final: prev: {
   swaynotificationcenter = prev.swaynotificationcenter.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
+      ./inline-menus.patch
       ./volume-operations.patch
       (prev.fetchpatch2 {
         name = "track-cardless-output-volume.patch";
