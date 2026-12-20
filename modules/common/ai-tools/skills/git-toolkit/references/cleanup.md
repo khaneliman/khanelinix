@@ -64,10 +64,15 @@ cherry-pick, add `--source-base <recorded-fork-sha>` and
 history and an exact binary-capable diff match. This preserves whitespace,
 modes, and file content; commit-message similarity is not evidence.
 
-Conflict-resolved rebases and multi-commit rebase landings can fail this strict
-check. Retain those branches until exact integration is independently proved; do
-not substitute a newer source base to hide omitted changes. If cleanup needs a
-manual path, inspect every source change and any post-merge commits first.
+Conflict-resolved rebases and multi-commit landings, such as a branch
+cherry-picked commit by commit, fail this single-commit check. Retain those
+branches until exact integration is independently proved; do not substitute a
+newer source base to hide omitted changes. For a clean multi-commit cherry-pick,
+compare `git diff --binary <source-base> <tip>` with
+`git diff --binary <first-landing>^ <last-landing>`. If they are identical and
+the last landing is in the target, remove the worktree with `--keep-branch`,
+then delete the branch. Otherwise inspect every source change and any post-merge
+commits first.
 
 The helper refuses primary, executing, locked, unavailable, dirty, and
 in-progress worktrees. It also rejects index flags that can hide tracked edits,
