@@ -145,6 +145,8 @@ in
               );
           in
           [
+            (import ../../programs/graphical/confirm-notification.nix { inherit pkgs; })
+            pkgs.libnotify
             pkgs.python3
             pkgs.zenity
           ]

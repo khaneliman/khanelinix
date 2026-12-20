@@ -195,8 +195,14 @@ def choose(outputs):
         f"layout. {labels['presentation']}. Confirm changes within {SECONDS} seconds "
         "or the default layout returns. No configuration files are changed.",
     )
+    parser.add_argument(
+        "--inline", action="store_true", help="Confirm a preset in a notification."
+    )
     parser.add_argument("profile", nargs="?", choices=[*labels, "dual"])
-    profile = parser.parse_args(sys.argv[2:]).profile
+    args = parser.parse_args(sys.argv[2:])
+    profile = args.profile
+    if args.inline and not profile:
+        parser.error("--inline requires a profile")
     if not profile:
         profile = dialog(
             "--list",
@@ -214,7 +220,38 @@ def choose(outputs):
             sys.exit(0)
     if profile in ("default", "dual"):
         return None
-    return profile, wide if profile == "ultrawide" else other, labels[profile]
+    target = wide if profile == "ultrawide" else other
+    return profile, target, labels[profile], args.inline
+
+
+def confirm(note, inline):
+    question = f"Keep this change? The default layout returns in {SECONDS} seconds."
+    if not inline:
+        reply = dialog(
+            "--question",
+            "--no-markup",
+            "--default-cancel",
+            "--ok-label=Keep",
+            "--cancel-label=Restore",
+            f"--timeout={SECONDS}",
+            f"--text={note}\n\n{question}",
+            timeout=SECONDS + 1,
+        )
+        return reply is not None
+
+    return (
+        run(
+            "confirm-notification",
+            str(SECONDS),
+            note,
+            question,
+            "Keep",
+            "Restore",
+            timeout=SECONDS + 2,
+            cancel=(1,),
+        )
+        is not None
+    )
 
 
 def main():
@@ -232,7 +269,7 @@ def main():
         restore(wm, connected)
         return
 
-    profile, target, note = selection
+    profile, target, note, inline = selection
     name = target["name"]
     if target not in connected:
         raise RuntimeError(f"{name} is not connected. No displays were changed.")
@@ -247,17 +284,7 @@ def main():
                     configure(wm, output, "off")
         expected = {o["name"]: desired if o == target else None for o in connected}
         wait_for(wm, expected)
-        confirmation = dialog(
-            "--question",
-            "--no-markup",
-            "--default-cancel",
-            "--ok-label=Keep",
-            "--cancel-label=Restore",
-            f"--timeout={SECONDS}",
-            f"--text={note}\n\nKeep this change? The default layout returns in {SECONDS} seconds.",
-            timeout=SECONDS + 1,
-        )
-        if confirmation is not None:
+        if confirm(note, inline):
             wait_for(wm, expected)
             keep = True
     finally:
@@ -282,9 +309,11 @@ if __name__ == "__main__":
         sys.exit(130)
     except ERRORS as error:
         print(f"display-profiles: {error}", file=sys.stderr)
-        if len(sys.argv) == 2:
-            try:
+        try:
+            if "--inline" in sys.argv:
+                run("notify-send", "--urgency=critical", "Display profiles", str(error))
+            elif len(sys.argv) == 2:
                 dialog("--error", "--no-markup", f"--text={error}")
-            except ERRORS as dialog_error:
-                print(dialog_error, file=sys.stderr)
+        except ERRORS as dialog_error:
+            print(dialog_error, file=sys.stderr)
         sys.exit(1)
