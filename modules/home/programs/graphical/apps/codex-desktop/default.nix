@@ -89,6 +89,19 @@ in
         source = lib.getExe codexPackage;
       };
 
+      # Codex Desktop writes its running /nix/store cua_node and CODEX_CLI_PATH
+      # into mutable plugin manifests and config.toml. Re-sync them on switch so
+      # CLI and T3 Code Codex sessions survive Nix GC without reopening the GUI.
+      # TODO: Upstream to codex-desktop-linux's Home Manager module.
+      home.activation.codexDesktopCuaNodePaths = lib.mkIf isLinux (
+        lib.hm.dag.entryAfter [ "writeBoundary" "installPackages" "codexMutableSettings" ] ''
+          run ${lib.getExe pkgs.python3} -I ${./sync-cua-node-paths.py} \
+            --codex-home ${lib.escapeShellArg codexHome} \
+            --codex-desktop-bin ${lib.escapeShellArg "${config.home.profileDirectory}/bin/codex-desktop"} \
+            --codex-cli ${lib.escapeShellArg (lib.getExe codexPackage)}
+        ''
+      );
+
       # The launcher reads its own flags file instead of the generic
       # electron-flags.conf and only seeds a commented template when the file is
       # missing, so owning it declaratively is safe.
