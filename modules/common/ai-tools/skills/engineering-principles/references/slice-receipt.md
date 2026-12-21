@@ -55,10 +55,12 @@ digest_match
 committed_paths
 ```
 
-The commit SHA identifies the delivered occurrence. Pass that single commit SHA
-to the tool with the same command and canonicalization as the receipt. The tool
-derives the first parent and digests that diff. A merge commit therefore digests
-the first-parent diff only. If `committed_content_digest` differs from
+The commit SHA identifies the delivered occurrence. Run the same tool with
+`--committed COMMIT --expected-digest DIGEST`, using the receipt's JSON
+`digest` value. Compare the digests, not the full JSON records: `mode` changes
+between staged and committed runs. The tool derives the first parent and
+digests that diff. A merge commit therefore digests the first-parent diff
+only. If `committed_content_digest` differs from
 `receipt_content_digest`, mark the occurrence `NOT_VERIFIED`. Inspect hook or
 staging changes, then re-run invalidated checks and review before correction.
 
