@@ -1,6 +1,6 @@
 {
   apple-sdk_15,
-  boost189,
+  boost,
   buildNpmPackage,
   cmake,
   curl,
@@ -59,6 +59,10 @@ stdenv.mkDerivation (finalAttrs: {
     substituteInPlace src/platform/macos/virtual_display.m \
       --replace-fail '#include <pthread.h>' $'#include <mach-o/dyld.h>\n#include <pthread.h>'
 
+    # Upstream pins Boost 1.89.0 EXACT and falls back to FetchContent otherwise.
+    substituteInPlace cmake/dependencies/Boost_Sunshine.cmake \
+      --replace-fail 'set(BOOST_VERSION "1.89.0")' 'set(BOOST_VERSION "${boost.version}")'
+
     echo 'set(FETCH_CONTENT_BOOST_USED TRUE)' >> cmake/dependencies/Boost_Sunshine.cmake
     echo 'include_directories(SYSTEM ''${FFMPEG_INCLUDE_DIRS})' >> cmake/dependencies/ffmpeg.cmake
   '';
@@ -71,8 +75,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   buildInputs = [
     apple-sdk_15
-    # Upstream requires Boost 1.89.0 EXACT or falls back to a network fetch.
-    boost189
+    boost
     curl
     libopus
     miniupnpc
