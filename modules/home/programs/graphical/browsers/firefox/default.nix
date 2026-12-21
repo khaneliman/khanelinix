@@ -21,6 +21,7 @@ let
   isDevEdition =
     config.programs.firefox.package == null
     || (config.programs.firefox.package.pname or "") == "firefox-devedition";
+  infatAutoActivates = config.programs.infat.enable && config.programs.infat.autoActivate.enable;
 in
 {
   imports = [
@@ -75,18 +76,20 @@ in
 
   config = mkIf cfg.enable {
     home = {
-      activation = mkIf (isDarwin && !config.khanelinix.programs.terminal.tools.infat.enable) {
+      activation = mkIf (isDarwin && !infatAutoActivates) {
         defaultbrowser = inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           echo "Setting default browser"
           run ${lib.getExe pkgs.defaultbrowser} ${
             if isDevEdition then "firefoxdeveloperedition" else "firefox"
           }
         '';
-        dutihandlers = inputs.home-manager.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        dutihandlers = inputs.home-manager.lib.hm.dag.entryAfter [ "defaultbrowser" ] ''
           echo "Setting HTML/XHTML/URL handlers via duti"
-          run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.xhtml all || true
-          run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.html all || true
-          run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} public.url all || true
+          for uti in public.xhtml public.html public.url; do
+            if [ "$(${lib.getExe pkgs.duti} -d "$uti" 2>/dev/null || true)" != "${config.programs.firefox.darwinDefaultsId}" ]; then
+              run ${lib.getExe pkgs.duti} -s ${config.programs.firefox.darwinDefaultsId} "$uti" all || true
+            fi
+          done
         '';
       };
       packages = lib.mkIf isDarwin [ pkgs.defaultbrowser ];
