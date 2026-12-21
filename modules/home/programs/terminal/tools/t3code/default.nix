@@ -81,9 +81,28 @@ in
             # Reject fuzzy matches so upstream context shifts cannot silently
             # place a hunk in a different function.
             patchFlags = (old.patchFlags or [ "-p1" ]) ++ [ "--fuzz=0" ];
-            # nixpkgs rewrites an older vite.config.ts host line that upstream
-            # now defaults to 127.0.0.1; preBuild below seeds the SPDX data.
-            postPatch = "";
+            # Drop only nixpkgs 0.1.8's stale vite.config.ts host rewrite and
+            # hardcoded SPDX v3.28.0 copy (preBuild below seeds the packaged
+            # SPDX version); preserve the rest of old.postPatch, including the
+            # Linux T3CODE_BROWSER_PATH wiring from nixpkgs#582335.
+            postPatch = builtins.replaceStrings
+              [
+                ''
+                  substituteInPlace apps/web/vite.config.ts \
+                    --replace-fail 'const host = explicitHost || "localhost";' \
+                                   'const host = explicitHost || "127.0.0.1";'
+                ''
+                ''
+                  mkdir -p .generated/third-party-licenses/spdx/v3.28.0
+                  cp ${pkgs.spdx-license-list-data.json}/json/details/*.json \
+                    .generated/third-party-licenses/spdx/v3.28.0
+                ''
+              ]
+              [
+                ""
+                ""
+              ]
+              (old.postPatch or "");
             pnpmDeps = pkgs.fetchPnpmDeps {
               inherit (old) pname pnpmWorkspaces;
               version = t3codeVersion;
