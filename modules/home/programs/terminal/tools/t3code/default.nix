@@ -32,6 +32,8 @@ in
         binaryPath = lib.getExe config.programs.claude-code.package;
         homePath = config.programs.claude-code.configDir;
       };
+      codexEnabled = config.programs.codex.enable or false;
+      codexHome = config.home.sessionVariables.CODEX_HOME or "${config.home.homeDirectory}/.codex";
 
       githubRoot = config.khanelinix.user.workspaceDirectory;
 
@@ -430,10 +432,16 @@ in
             ++ lib.optional tailscaleEnabled "--tailscale-serve"
             ++ [ githubRoot ];
 
-          # Paired desktop clients run no local server, so this covers analytics.
-          environmentFile = pkgs.writeText "t3code-server.env" ''
-            T3CODE_TELEMETRY_ENABLED=false
-          '';
+          # Paired desktop clients run no local server, so this covers analytics
+          # and gives T3's agent-config discovery the XDG homes that provider
+          # homePath settings only pass to spawned turns.
+          environmentFile = pkgs.writeText "t3code-server.env" (
+            lib.concatLines (
+              [ "T3CODE_TELEMETRY_ENABLED=false" ]
+              ++ lib.optional codexEnabled "CODEX_HOME=${codexHome}"
+              ++ lib.optional claudeCodeEnabled "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}"
+            )
+          );
         };
 
         userSettings = {
@@ -477,7 +485,7 @@ in
           };
           # Threads that agents and workflows launch use this while the
           # default model's usage limit is exhausted.
-          fallbackModelSelection = lib.mkIf (config.programs.codex.enable or false) {
+          fallbackModelSelection = lib.mkIf codexEnabled {
             instanceId = "codex";
             model = "gpt-6.3-astra";
           };
@@ -524,11 +532,11 @@ in
           ];
 
           providers =
-            lib.optionalAttrs (config.programs.codex.enable or false) {
+            lib.optionalAttrs codexEnabled {
               codex = {
                 # Existing native model IDs and histories must not switch accounts.
                 binaryPath = lib.getExe (config.programs.codex.package.direct or config.programs.codex.package);
-                homePath = config.home.sessionVariables.CODEX_HOME or "${config.home.homeDirectory}/.codex";
+                homePath = codexHome;
               };
             }
             // lib.optionalAttrs claudeCodeEnabled {
