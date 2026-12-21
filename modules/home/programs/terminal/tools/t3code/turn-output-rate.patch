@@ -1,9 +1,9 @@
 # Show output tokens per second of model time on each run's final assistant message.
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 3be9f87e..293bfe62 100644
+index 4b7a42a..6d8324c 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -4122,6 +4122,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4344,6 +4344,7 @@ export default function ChatView(props: ChatViewProps) {
                    }
                    listRef={legendListRef}
                    runs={serverProjection?.runs ?? []}
@@ -12,24 +12,27 @@ index 3be9f87e..293bfe62 100644
                    announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
                    detailBehindShell={isDetailBehindShell(
 diff --git a/apps/web/src/components/chat/MessagesTimeline.tsx b/apps/web/src/components/chat/MessagesTimeline.tsx
-index 2f566238..d6d3432b 100644
+index 274de57..150d8b7 100644
 --- a/apps/web/src/components/chat/MessagesTimeline.tsx
 +++ b/apps/web/src/components/chat/MessagesTimeline.tsx
-@@ -59,3 +59,4 @@ import {
+@@ -58,6 +58,7 @@ import {
+   use,
+   useContext,
    useLayoutEffect,
 +  useMemo,
    useEffect,
    useEffectEvent,
-@@ -345,6 +346,8 @@ interface MessagesTimelineProps {
+   useId,
+@@ -362,6 +363,8 @@ interface MessagesTimelineProps {
    workspaceRoot: string | undefined;
-   skills?: ReadonlyArray<ServerProviderSkill>;
+   skills?: ReadonlyArray<ProviderMentionSkill>;
    runs: ReadonlyArray<HandoffTimelineRun>;
 +  /** JSON entries of run id to output tokens per second. */
 +  outputRatesJson?: string;
    anchorMessageId: MessageId | null;
    onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
    onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
-@@ -459,6 +462,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
+@@ -485,6 +488,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
    workspaceRoot,
    skills = EMPTY_TIMELINE_SKILLS,
    runs: runsProp,
@@ -37,7 +40,7 @@ index 2f566238..d6d3432b 100644
    anchorMessageId,
    onAnchorReady,
    onAnchorSizeChanged,
-@@ -1315,6 +1319,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
+@@ -1498,6 +1502,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
      };
    };
  
@@ -51,8 +54,8 @@ index 2f566238..d6d3432b 100644
    // Built from props after the last hook so the compiler can memoize the row context; a map
    // made before a hook would rebuild it, and re-render every row, on each streamed update.
    const pendingApprovalsByRequestId = new Map(
-@@ -1339,6 +1350,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
-     windowsHost,
+@@ -1524,6 +1535,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
+     windowsDrivePaths,
      skills,
      runs,
 +    outputRateByRunId,
@@ -60,7 +63,7 @@ index 2f566238..d6d3432b 100644
      onRevertToTurnCount,
      onRunShellCommand,
 diff --git a/apps/web/src/components/chat/ThreadTimeline.tsx b/apps/web/src/components/chat/ThreadTimeline.tsx
-index 1cdc8f6e..b09e52a3 100644
+index 1cdc8f6..b09e52a 100644
 --- a/apps/web/src/components/chat/ThreadTimeline.tsx
 +++ b/apps/web/src/components/chat/ThreadTimeline.tsx
 @@ -9,6 +9,7 @@ import {
@@ -113,10 +116,10 @@ index 1cdc8f6e..b09e52a3 100644
    );
  }
 diff --git a/apps/web/src/components/chat/TimelineAssistantRows.tsx b/apps/web/src/components/chat/TimelineAssistantRows.tsx
-index 0314590a..0ccf762d 100644
+index 16b27a2..c3a1973 100644
 --- a/apps/web/src/components/chat/TimelineAssistantRows.tsx
 +++ b/apps/web/src/components/chat/TimelineAssistantRows.tsx
-@@ -232,6 +232,7 @@ function AssistantMessageMeta({
+@@ -273,6 +273,7 @@ function AssistantMessageMeta({
  }) {
    const ctx = use(TimelineRowCtx);
    const m = useMessages();
@@ -124,7 +127,7 @@ index 0314590a..0ccf762d 100644
  
    return (
      <div
-@@ -268,6 +269,14 @@ function AssistantMessageMeta({
+@@ -313,6 +314,14 @@ function AssistantMessageMeta({
            {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
          </SharedTooltipTrigger>
        )}
@@ -140,12 +143,12 @@ index 0314590a..0ccf762d 100644
    );
  }
 diff --git a/apps/web/src/components/chat/timelineRowContext.ts b/apps/web/src/components/chat/timelineRowContext.ts
-index 83eabfd5..b3dc6669 100644
+index 8d9e95c..b9b5a5b 100644
 --- a/apps/web/src/components/chat/timelineRowContext.ts
 +++ b/apps/web/src/components/chat/timelineRowContext.ts
-@@ -67,6 +67,7 @@ export interface TimelineRowSharedState {
-   windowsHost?: boolean;
-   skills: ReadonlyArray<ServerProviderSkill>;
+@@ -70,6 +70,7 @@ export interface TimelineRowSharedState {
+   windowsDrivePaths?: boolean | undefined;
+   skills: ReadonlyArray<ProviderMentionSkill>;
    runs: ReadonlyArray<HandoffTimelineRun>;
 +  outputRateByRunId: ReadonlyMap<RunId, number>;
    activeThreadEnvironmentId: EnvironmentId;
