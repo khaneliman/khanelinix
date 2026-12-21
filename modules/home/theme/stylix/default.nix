@@ -407,6 +407,10 @@ in
         }
         // lib.optionalAttrs isLinux {
           dunst.enable = !(isThemedBy "dunst");
+          # NixOS system fonts already provide these packages under stable store
+          # paths; duplicating them in home.packages places them under the
+          # volatile home-manager-path hash and re-runs fc-cache on every switch.
+          font-packages.enable = !(osConfig.khanelinix.system.fonts.enable or false);
           fuzzel.enable = !(isThemedBy "fuzzel");
           gnome.enable = !(isThemedBy "gnome");
           # FIXME: not working
