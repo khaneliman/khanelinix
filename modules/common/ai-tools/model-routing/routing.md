@@ -89,6 +89,12 @@ which places each model by general capability and cost per task: Luna is the
 cheapest, Sol is the best value above 50, and Opus at xhigh is the strongest at
 Astra-level cost. Use it for tiering, not to override review-specific evidence.
 
+Daybreak Blue tasks and Codex cyber-refusal retries support `gpt-6-astra`,
+`gpt-6.1-sol`, `gpt-6-sol`, and `gpt-6-luna`; newer Codex models stay
+`standard`-only. Keep `gpt-6-astra` and `gpt-6.1-sol` explicit-only; set
+`cyberAccessProgram: "daybreakBlue"` in T3 or `/daybreak` in Codex CLI
+(automatic starting January 4, 2027). Gateway Daybreak routing is unverified.
+
 The named task preferences below apply to T3 and gateway selection. Local native
 dispatch uses provider-specific semantic-role profiles, not the named-model
 ranking: for example, both review needs use the native `reviewer` profile. Do
