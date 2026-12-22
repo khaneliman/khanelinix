@@ -2,7 +2,7 @@
 	"name": "lua-toolkit",
 	"displayName": "Lua Toolkit",
 	"description": "Build Neovim plugins and migrate Lua programs.",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"author": {
 		"name": "khaneliman"
 	},

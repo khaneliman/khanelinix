@@ -96,10 +96,6 @@ covered commands, target, toolchain, and paths.
 
 ## Reporting
 
-Report exact commands and feature/target selection. Separate:
-
-- passed checks
-- checks not run and why
-- failures caused by the change
-- unrelated pre-existing failures
-- specialized-tool coverage limitations
+Summarize meaningful results, including the features and targets they cover.
+Distinguish regressions from pre-existing failures and flag material coverage
+gaps. Include exact commands when requested or useful for reproduction.

@@ -12,8 +12,9 @@ Use for cross-skill routing and reporting.
 
 ## Reporting Rules
 
-- Show exact commands, paths, and minimal snippets.
-- Label snippets: executed, syntax checked, or template only.
+- Summarize meaningful checks and gaps. Include commands or snippets when
+  requested or useful for reproduction. Distinguish syntax checks and untested
+  examples from behavior exercised at runtime.
 - Separate measured facts such as startup time/test output from design guidance.
 - Name Neovim version when behavior is version-gated; example: `vim.validate`
   deprecated in 0.11 and removed in 1.0.

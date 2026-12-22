@@ -29,22 +29,19 @@ accepted implementation uses the caller's workflow.
 2. Load the domain reference for the affected construct. Inspect the actual
    caller, repository convention, and intended behavior before applying a
    default.
-3. Validate the exact replacement against the affected path. A template or parse
-   check alone does not prove behavior, merge semantics, or a performance gain.
+3. Validate the exact replacement against the affected path. Inspection can
+   settle a convention. A parse check alone does not prove behavior, merge
+   semantics, or a performance gain.
 4. Lead with the concrete problem and its consequence in one or two sentences.
-   Supply an applicable suggestion block or small diff, not an abstract rewrite
-   request. Identify optional polish explicitly.
-5. Add one line with the focused check, exact command, and observed result.
-   Include material gaps; do not describe a hypothetical check as executed.
+   Use a native suggestion block for an anchorable, validated GitHub
+   replacement. Identify optional polish explicitly.
 
-A useful finding contains: problem and consequence; smallest validated
-replacement; focused check and result. For performance findings, include the
-before/after measurements and the readability or capability tradeoff required by
-the evaluation playbook.
+Keep verification notes private. Include a command when the author needs it to
+reproduce a failure. For performance findings, show before/after measurements
+and the readability or capability tradeoff required by the evaluation playbook.
 
-If a defect is confirmed but the fix is not validated, report the defect and
-state that gap. Omit unvalidated optional suggestions. Do not recommend feature
-reductions as equivalent optimizations.
+Report confirmed defects without guessing at a fix. Omit unvalidated optional
+suggestions. Do not recommend feature reductions as equivalent optimizations.
 
 ## Finish The Review
 

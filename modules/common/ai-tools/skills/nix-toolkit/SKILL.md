@@ -15,8 +15,9 @@ lifecycle ownership; a diagnosis alone does not authorize code changes.
 2. Select the branch that matches the requested result. Load only that reference
    and the detail it selects. When diagnosis leads to an authorized fix, load
    authoring guidance before editing.
-3. Run the focused check that proves the result. Report the target, exact
-   command, observed result, and any unverified behavior.
+3. Match verification to the claim. Inspect a clear source contract, evaluate
+   the affected value for merge behavior, or build or exercise the target when
+   the result depends on it. Summarize meaningful results and material gaps.
 
 Authoring references own Nix construction and semantic choices. Evaluation
 performance owns profiling, measurement, and optimization acceptance. Review

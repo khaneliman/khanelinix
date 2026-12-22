@@ -214,7 +214,7 @@ behavior on every claimed PUC version from 5.1 through 5.5 and add LuaJIT if
 claimed. For **Neovim-only**, retain real Neovim stable/nightly tests; 5.5 tests
 of a portable core are additional evidence, not a replacement.
 
-Report exact releases and build options, selected source coverage, commands,
+Report exact releases and build options, selected source coverage,
 dependency/native-module results, regressions fixed, and unexercised features.
 Distinguish "selected files compile", "tested paths work", and "the project
 passes its compatibility acceptance matrix". Do not claim universal
