@@ -1,8 +1,7 @@
 # Task Shapes
 
-Pick one shape before the first edit and follow its section. The shape sets
-ground depth, verification target, and the done signal. It does not replace the
-domain skill that owns the method.
+Use the section that answers the open question about scope, verification, or
+completion. Domain skills supply specialized methods.
 
 Investigation is a phase inside every shape, not a shape of its own. When the
 user wants an explanation and no mutation, leave this skill and use `how` or
@@ -11,8 +10,7 @@ user wants an explanation and no mutation, leave this skill and use `how` or
 ## Bug Fix
 
 - Goal: restore intended behavior at the true cause.
-- Ground: for complicated issues, exhaust practical ways to reproduce the
-  failure before changing code. Capture the failing signal when available. An
+- Ground: reproduce complicated failures with a focused check when possible. An
   obvious mismatch demonstrated by source, documentation, or an input/output
   contract can justify a direct fix; state that evidence and any reproduction
   gap. Use `diagnosing-bugs` when the cause needs a minimal reproduction and
@@ -24,7 +22,7 @@ user wants an explanation and no mutation, leave this skill and use `how` or
   that demonstrated the defect. Use the nearest meaningful regression surface
   under [gates.md](gates.md).
 - Done: evidence establishes that the defect is corrected and relevant adjacent
-  behavior is preserved. Report what was inspected or exercised and any gap.
+  behavior is preserved.
 
 ## Feature
 

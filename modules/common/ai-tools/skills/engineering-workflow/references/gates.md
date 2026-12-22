@@ -69,13 +69,8 @@ do not manufacture process to fill a checklist.
 
 - The parent classifies findings by evidence and risk. Accepted
   completion-blocking findings block handoff. Suggestions never expand scope.
-- When corrections span rounds, keep stable finding IDs in existing task notes
-  or conversation. Update each finding in place: resolved with confirming
-  evidence, outstanding with the remaining failure or gap, or rejected with
-  counterevidence. Reuse the ID if the same defect returns.
-  Compare changed files, additions, and deletions before and after each round
-  against the same base and scope. Check growth against the accepted fixes;
-  trim unrelated additions, not necessary safeguards or tests.
+- Track unresolved issues across rounds in existing notes or conversation.
+  Check the diff for scope creep without cutting necessary safeguards or tests.
 - Correct accepted blockers within scope. Recheck only the correction and the
   evidence it invalidated. Re-review affected concerns when consequential
   uncertainty remains or a reviewed boundary changes. An obvious correction
@@ -88,7 +83,6 @@ do not manufacture process to fill a checklist.
 
 ## Evidence Gate
 
-- Report the checks that actually ran, with their real result.
-- If a worker was unavailable, say so and report what you ran directly.
-- Claim only checks, reviews, and delegated results that actually happened.
-- List verification gaps explicitly in the handoff.
+Summarize meaningful checks and results. Distinguish inspection from checks
+that actually ran. Claim only reviews and delegated work that actually
+happened. Flag material verification gaps and their impact.

@@ -9,35 +9,19 @@ license: Complete terms in LICENSE
 Carry one routine software change through working implementation, verification,
 accepted corrections, and authorized delivery. A first patch is not completion.
 
-## Route First
+## Scale the Work
 
-Before the first edit, name the shape and the risk level, then read both files
-below in full. They are short, and they hold the checks and done conditions this
-page leaves out.
+For an obvious, reversible edit with no behavior, contract, or shared-state
+change, make the edit and check the affected result directly.
 
-1. Read your shape's section of [task-shapes.md](references/task-shapes.md).
+For substantive changes, use [gates.md](references/gates.md) to scale
+verification and review to the risk. Consult the relevant section of
+[task-shapes.md](references/task-shapes.md) when the approach, evidence, or
+completion criteria are unclear. For a legacy replacement, check the
+[modernization scope](references/modernization.md) before editing.
 
-   | Shape         | Use for                                                  |
-   | ------------- | -------------------------------------------------------- |
-   | Bug fix       | restoring intended behavior                              |
-   | Feature       | adding behavior                                          |
-   | Configuration | changing settings, options, dependency versions, or pins |
-   | Refactor      | changing structure while behavior stays identical        |
-   | Modernization | replacing a legacy language, runtime, or toolchain       |
-   | Prototype     | answering whether an approach works                      |
-   | Evaluation    | choosing between options                                 |
-
-2. Read [gates.md](references/gates.md). It sets the risk level, the checks and
-   review each level requires, and when correction ends.
-
-A trivial change, meaning an obvious, reversible edit with no behavior, contract,
-or shared-state change, may skip both files: make it, run the focused check, and
-report. Modernization also reads [modernization.md](references/modernization.md).
-
-Read these when you reach the step:
-
-- Before delegating any work: [delegation.md](references/delegation.md).
-- Before a handoff, or while acceptance is unclear:
+- When delegating: [delegation.md](references/delegation.md).
+- When handing off work or clarifying acceptance:
   [phase-handoff.md](references/phase-handoff.md).
 
 ## Scope and Authority
@@ -57,16 +41,15 @@ The parent retains architecture acceptance, integration, and final judgment.
 ## Completion
 
 - Establish the intended behavior, affected boundary, and evidence that will
-  demonstrate success, at the depth your shape sets.
+  demonstrate success.
 - Implement the smallest complete change consistent with surrounding code.
-- Verify and review as [gates.md](references/gates.md) requires for the risk
-  level. Add tests only when they establish a meaningful contract.
+- Verify the result. Add tests only for meaningful behavior.
 - Resolve accepted blockers and rerun checks the corrections invalidated.
   Continue while making progress; stop for a concrete blocker, missing
   authority, or an explicit budget limit, not because the first patch or review
   finished.
-- Complete authorized delivery and task-owned cleanup. Report the result, the
-  checks that actually ran, and material gaps.
+- Complete authorized delivery and task-owned cleanup. Summarize the outcome,
+  meaningful checks, and material gaps.
 
 ## Methods
 

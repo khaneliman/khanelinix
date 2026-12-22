@@ -83,8 +83,6 @@ class FrontmatterContract(unittest.TestCase):
         self.assertTrue(description)
         self.assertLessEqual(len(description), MAX_DESCRIPTION_CHARACTERS)
 
-
-
     def test_playbook_stays_under_line_budget(self) -> None:
         self.assertLess(len(read(SKILL_MD).splitlines()), MAX_PLAYBOOK_LINES)
 
@@ -92,13 +90,6 @@ class FrontmatterContract(unittest.TestCase):
 class PlaybookContract(unittest.TestCase):
     def setUp(self) -> None:
         _, self.body = split_frontmatter(read(SKILL_MD))
-
-
-
-
-
-
-
 
     def test_declares_external_write_fences(self) -> None:
         lowered = self.body.lower()
@@ -114,36 +105,13 @@ class PlaybookContract(unittest.TestCase):
         for capability in ("push", "merge", "publish", "deploy", "pull request"):
             self.assertIn(capability, authority)
 
-    def test_routes_to_references_before_the_first_edit(self) -> None:
-        self.assertLess(
-            self.body.index("## Route First"), self.body.index("## Scope and Authority")
-        )
-        route = self.body.split("## Route First", maxsplit=1)[1].split(
-            "## Scope and Authority", maxsplit=1
-        )[0]
-        self.assertIn("Before the first edit", route)
-        self.assertIn("read both files", route)
-        for name in ("task-shapes.md", "gates.md", "delegation.md"):
-            self.assertIn(f"(references/{name})", route)
-        self.assertNotIn("when needed", self.body.lower())
-
     def test_parent_retains_final_authority(self) -> None:
         lowered = self.body.lower()
         self.assertIn("final judgment", lowered)
         self.assertIn("architecture acceptance", lowered)
 
 
-
 class ReferenceReachability(unittest.TestCase):
-    def test_required_references_exist(self) -> None:
-        for name in (
-            "task-shapes.md",
-            "delegation.md",
-            "gates.md",
-            "modernization.md",
-        ):
-            self.assertTrue((REFERENCES / name).is_file(), name)
-
     def test_every_local_link_resolves(self) -> None:
         documents = [SKILL_MD, *sorted(REFERENCES.glob("*.md"))]
         for document in documents:
@@ -153,13 +121,20 @@ class ReferenceReachability(unittest.TestCase):
 
     def test_playbook_links_each_reference(self) -> None:
         targets = set(markdown_targets(SKILL_MD))
-        for name in ("task-shapes.md", "delegation.md", "gates.md"):
+        for name in (
+            "task-shapes.md",
+            "gates.md",
+            "delegation.md",
+            "modernization.md",
+            "phase-handoff.md",
+            "frontend-verification.md",
+        ):
             self.assertIn(f"references/{name}", targets)
 
 
 class GatesContract(unittest.TestCase):
     def setUp(self) -> None:
-        self.text = read(REFERENCES / "gates.md").lower()
+        self.text = normalized(REFERENCES / "gates.md").lower()
 
     def test_declares_risk_levels(self) -> None:
         for level in ("trivial", "normal", "high"):
@@ -167,7 +142,6 @@ class GatesContract(unittest.TestCase):
 
     def test_focused_verification_is_the_minimum(self) -> None:
         self.assertRegex(self.text, r"focused verification is the minimum")
-
 
     def test_correction_is_not_limited_to_one_pass(self) -> None:
         self.assertNotIn("one correction", self.text)
@@ -188,14 +162,10 @@ class RepositoryRoutingContract(unittest.TestCase):
         if not BASE_MD.is_file() or not MULTI_PROVIDER_ROOT.is_dir():
             self.skipTest("repository integration sources are not installed")
 
-
     def test_base_routes_concrete_provider_work_to_overlay(self) -> None:
         text = normalized(BASE_MD)
         self.assertIn("`multi-provider-sdlc` select concrete models", text)
         self.assertIn("Use `multi-provider-sdlc` when provider diversity", text)
-
-
-
 
     def test_multi_provider_root_rejects_lifecycle_ownership(self) -> None:
         text = normalized(MULTI_PROVIDER_ROOT / "SKILL.md")
@@ -301,7 +271,7 @@ class MarketplaceCompositionContract(unittest.TestCase):
 
 class DelegationContract(unittest.TestCase):
     def setUp(self) -> None:
-        self.text = read(REFERENCES / "delegation.md").lower()
+        self.text = normalized(REFERENCES / "delegation.md").lower()
 
     def test_packet_fields_are_declared(self) -> None:
         for field in (

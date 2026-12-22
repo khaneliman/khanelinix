@@ -1,18 +1,14 @@
 # Delegation
 
-Delegate bounded work. Keep planning, integration, and final judgment in the
-parent thread.
-
-Do trivial work directly when assigning and integrating a worker would take more
-time than the task. Favor parallel workers for useful independent slices, but
-judge total verified completion time, including retries and repair, not worker
-speed alone. A worker that repeatedly needs substantial correction is not a
-cheaper route merely because it answers quickly. Keep required review separate
-from the implementation; the author's own checks are not independent review.
+Delegate when parallel work or isolating a large investigation saves more than
+briefing, checking, and integrating the result costs. Use a fresh reviewer
+when [independent review](gates.md#review-gate) is required; an author's own
+checks are not independent review.
 
 ## Worker Packet
 
-Give every worker exactly these fields. Omit conversational context.
+Give the worker a self-contained brief. Include what they need to act safely
+without the conversation:
 
 - **Task**: one bounded outcome.
 - **Paths**: files or directories in scope.
@@ -74,5 +70,5 @@ with the same write policy and lane.
 
 ## When Workers Are Unavailable
 
-Do the work directly. Never claim delegated evidence that did not run. State
-that delegation was unavailable and report the checks you ran yourself.
+Do the work directly where possible. Never claim delegated evidence that did
+not run. Flag any missing independent review or material gap.

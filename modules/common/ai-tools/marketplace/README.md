@@ -154,13 +154,13 @@ interfaces or state ownership remain uncertain.
 
 ## Choose the task shape
 
-Before the first edit, `engineering-workflow` picks one task shape and reads its
-section plus the risk gates. Each shape describes useful evidence, a
-verification target, and a completion signal.
+For a trivial edit, check the affected result directly. For substantive work,
+scale verification and review to risk. Consult the relevant task shape when the
+approach, verification target, or completion criteria are unclear.
 
 | Shape         | Required emphasis                                                            |
 | ------------- | ---------------------------------------------------------------------------- |
-| Bug fix       | Reproduce first, fix the cause, and rerun the failing signal.                |
+| Bug fix       | Establish the failure, fix the cause, and verify the affected behavior.      |
 | Feature       | Read contracts, shape types and placement, then test new and shared paths.   |
 | Configuration | Read the owning layer and inherited default, change only the delta, verify.  |
 | Refactor      | Find callers, pin behavior, subtract first, and prove behavior parity.       |
