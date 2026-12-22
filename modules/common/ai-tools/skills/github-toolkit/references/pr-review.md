@@ -58,8 +58,12 @@ review operations, and the public comment format.
    task. Add genuinely new findings to that same pending review. For a delegated
    review, the child returns evidence without GitHub writes; the parent owns
    draft delivery and readback. Do not delete or replace an existing review to
-   simplify the write. For a no-issues verdict, create or update a short pending
-   summary when GitHub permits it, without overwriting unrelated draft content.
+   simplify the write. For a no-issues verdict, create or update a brief
+   conversational pending summary (such as `LGTM` or `Looks good to me.`) when
+   GitHub permits it, without overwriting unrelated draft content; never use
+   robotic phrasing like `No issues found.`. When later asked to submit a
+   pending review with nothing to report, drop the commentless placeholder
+   draft and submit a blank approval unless the user wants a note.
 9. For pending-review delivery, read back the review and comments from GitHub.
    Completion requires the intended bodies and anchors, current-head validation,
    `PENDING` state, and null `submitted_at`. Link the PR's Files changed page
@@ -284,9 +288,10 @@ Missing coverage can be a finding when repository policy or risk requires it.
 
 ## Review Writing
 
-- Keep the public review body to a short outcome. Do not repeat inline findings
-  or publish cleared premise concerns, confidence scores, and investigation
-  logs.
+- Leave the review body empty when inline comments or a blank approval carry
+  the review; otherwise keep it brief and conversational. Do not repeat inline
+  findings or publish cleared premise concerns, confidence scores, robotic
+  `No issues found.` boilerplate, or investigation logs.
 - For first-pass findings, default to one conventional comment per issue.
   Usually one to three sentences suffice: what triggers the problem, why it
   matters, and the proposed change. Follow the conversation on later passes.
@@ -366,8 +371,10 @@ use `(non-blocking)` or omit decoration. Keep one primary label.
 A no-issues verdict still requires checking premise, scope, API boundary, and
 diff minimality internally. Do not publish that checklist.
 
-No-issues pending summary:
+No-issues pending summary (use conversational wording if a commentless pending
+draft needs a body; when asked to approve with nothing to report, drop the
+placeholder draft and submit a blank approval instead):
 
 ```markdown
-No issues found.
+LGTM
 ```

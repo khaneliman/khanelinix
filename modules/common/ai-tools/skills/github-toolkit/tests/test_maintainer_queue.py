@@ -183,8 +183,11 @@ class PullRequestReviewContract(unittest.TestCase):
             "successful preview alone is not delivery",
             "report that concrete blocker and retain the prepared draft",
             "no-issues pending summary",
+            "blank approval",
+            "lgtm",
         ):
             self.assertIn(requirement, self.text)
+        self.assertNotIn("```markdown\nno issues found.\n```", self.text)
 
     def test_existing_drafts_can_receive_new_findings_without_replacement(self) -> None:
         for requirement in (
