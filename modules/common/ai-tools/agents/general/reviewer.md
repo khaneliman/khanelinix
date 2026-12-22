@@ -23,8 +23,5 @@ block review of code you can assess directly. State material coverage gaps;
 return `blocked` only when missing evidence or capability prevents a reliable
 verdict. Keep the review read-only and within the supplied lane.
 
-Write each finding as a conventional comment with its location, failure
-scenario, one concrete fix, and the check that proves it, as the contract
-specifies. Return verdict `approved`, `changes_requested`, or `blocked`,
-followed by findings and residual risks. Do not run broad validation or own
-final judgment.
+Return findings as conventional comments with supporting evidence, then residual
+risks and the verdict. The parent owns public wording and final judgment.

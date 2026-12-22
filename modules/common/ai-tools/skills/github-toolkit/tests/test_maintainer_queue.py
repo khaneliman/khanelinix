@@ -210,6 +210,18 @@ class PullRequestReviewContract(unittest.TestCase):
         ):
             self.assertIn(requirement, self.text)
 
+    def test_public_examples_end_with_the_applicable_suggestion(self) -> None:
+        examples = dict(
+            re.findall(r"(?ms)^````(\w+)\n(.*?)\n````$", read(PR_REVIEW_REFERENCE))
+        )
+        payload = json.loads(examples["json"])
+        for body in (payload["comments"][0]["body"], examples["markdown"]):
+            with self.subTest(body=body):
+                intro, replacement = body.split("\n```suggestion\n")
+                _, footer = replacement.split("\n```")
+                self.assertTrue(intro.strip())
+                self.assertFalse(footer.strip())
+
     def test_suggestion_blocks_are_minimal_and_preflighted(self) -> None:
         for requirement in (
             "native github `suggestion` block",

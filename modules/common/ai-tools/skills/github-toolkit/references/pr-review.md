@@ -108,9 +108,9 @@ genuinely new issues separate in private review notes.
   correction, and withdraw concerns that no longer hold. Appreciate the
   contributor's effort and apologize for avoidable rework when appropriate; do
   not invent emotional reactions or add canned praise.
-- Reply in the existing thread using its context, not the initial-finding
-  template. A clarification need not repeat the code block or test evidence
-  already visible; include new code when that is what the contributor needs.
+- On follow-up reviews and replies, answer in plain conversation in the existing
+  thread. Skip the opening label and recap. Include new evidence or code only
+  when it answers the contributor's question or changes the finding.
 - Batch actionable findings in one pass. Do not drip-feed nits, turn optional
   preferences into blockers, or raise fresh polish while the author addresses
   the original request. Recheck changed behavior, not the whole PR by default;
@@ -150,7 +150,7 @@ draft before deleting it. Omit `body` for an inline-only review:
       "start_line": 10,
       "line": 12,
       "side": "RIGHT",
-      "body": "issue (blocking): describe validated defect\n\n```suggestion\nexact replacement for lines 10 through 12\n```\n\nDescribe the focused check and observed result."
+      "body": "issue (blocking): <trigger and consequence>\n\n```suggestion\n<exact replacement for lines 10 through 12>\n```"
     }
   ]
 }
@@ -287,31 +287,27 @@ Missing coverage can be a finding when repository policy or risk requires it.
 - Keep the public review body to a short outcome. Do not repeat inline findings
   or publish cleared premise concerns, confidence scores, and investigation
   logs.
-- Write one inline comment per actionable issue. Explain the trigger and
-  consequence, offer the validated fix when available, and describe relevant
-  checks conversationally. Include enough detail to apply the fix safely; keep
-  investigation logs in internal review notes.
+- For first-pass findings, default to one conventional comment per issue.
+  Usually one to three sentences suffice: what triggers the problem, why it
+  matters, and the proposed change. Follow the conversation on later passes.
+- Keep verification notes private. Include a command only when it helps the
+  author reproduce a failure. Show measurements when they support a performance
+  claim. Describe the behavior, not the steps you took to check it.
 - Invite the contributor into the reasoning. "I think" and "could we" can
   express a collaborative proposal; distinguish expected benefits from observed
   results. Avoid rhetorical questions and vague requests to improve the code.
-- Understand callers, relevant contracts, and edge behavior before recommending
-  replacement code. Validate that exact replacement with a focused check in an
-  isolated scratch copy or worktree; leave the reviewed checkout unchanged. Use
-  repository-ignored build scratch or the user cache, not installed skills. This
-  tests the proposed fix, not the unchanged PR's CI status. To compare with the
-  unfixed head, copy files aside or restore them with `git show HEAD:<path>`.
-  Never use `git stash` in the scratch worktree: worktrees share the user's
-  stash list, so a failed push followed by `pop` or `drop` acts on their
-  entries.
-- For a bug fix, reproduce the relevant failure and check the replacement on
-  that case. Reuse an existing check when adequate; do not automatically ask the
-  author to add a new regression test. Explain what was checked and what
-  happened in natural prose; include the command when useful for reproduction.
-  Static inspection alone is not a claim that code was tested.
-- If validation is unavailable, do not prescribe an optional code replacement. A
-  confirmed defect may still warrant a short finding: give the evidence and
-  state that a fix has not been validated. An architectural question or design
-  proposal may help resolve it without claiming a tested solution.
+- Validate the exact replacement against callers and contracts. Inspection can
+  establish an obvious mismatch or convention. For behavior that depends on
+  execution, reproduce the failure and exercise the fix on that case. Reuse a
+  suitable check rather than asking for a new test by default.
+- Exercise replacements in an isolated copy or worktree under ignored build
+  scratch or the user cache, never in the reviewed checkout or installed skills.
+  To compare with the unfixed head, copy files aside or restore them with
+  `git show HEAD:<path>`. Never use `git stash` in the scratch worktree:
+  worktrees share the user's stash list, so a failed push followed by `pop` or
+  `drop` acts on their entries.
+- Report a confirmed defect even if no fix is proven. Explain the unresolved
+  constraint rather than offering an unvalidated replacement.
 - For repository conventions, link contributor documentation or an existing
   example and briefly explain why it applies. Do not repeat the documentation or
   present a personal preference as repository policy. Use a pinned commit and
@@ -353,27 +349,19 @@ Missing coverage can be a finding when repository policy or risk requires it.
   tooling; before posting, scan the outgoing text for internal command names and
   instruction sources.
 
-For a validated code fix, use this native suggestion structure. Adapt the
-wording to the conversation:
+Example first-pass finding:
 
 ````markdown
-issue: <trigger and consequence>. <why this replacement fixes it, if needed>
+issue (blocking): A timeout of zero falls back to 30 seconds.
 
 ```suggestion
-<exact replacement for the selected lines>
+const timeout = options.timeout ?? 30;
 ```
-
-I tested <relevant case> with `<focused command or probe>`, and
-<observed result>.
 ````
 
-This is a code-fix template, not a requirement to invent code for policy
-findings, design discussions, missing facts, or a confirmed defect without a
-validated fix. Do not invent validation details to fill the example.
-
-Use `issue`, `suggestion`, `question`, `nitpick`, `note`, `praise`, or `todo`.
-Use `(blocking)` only for high-signal defects; otherwise use `(non-blocking)` or
-omit decoration. Keep one primary label.
+For initial findings, use `issue`, `suggestion`, `question`, `nitpick`, `note`,
+`praise`, or `todo`. Use `(blocking)` only for high-signal defects; otherwise
+use `(non-blocking)` or omit decoration. Keep one primary label.
 
 A no-issues verdict still requires checking premise, scope, API boundary, and
 diff minimality internally. Do not publish that checklist.

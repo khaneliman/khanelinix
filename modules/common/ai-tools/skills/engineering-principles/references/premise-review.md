@@ -25,10 +25,10 @@ implementation only.
 | Pull request   | Current PR head and its full thread history    | Duplicate gate, contributor replies, public comment format                               | `github-toolkit` pr-review         |
 | Multi-model    | One packet sent to several model families      | Seat selection, adversarial lenses, lead synthesis                                       | `interrogate`                      |
 
-A kind never redefines the packet, finding format, or verdict. When a new review
-need appears, add a row here instead of writing another contract. Reach analysis
-beyond the diff, such as `blast-radius`, is a probe method rather than a review
-kind; its confirmed risks feed a review's scrutiny.
+The packet, findings, and verdict are internal. The destination determines
+what readers need to see. Reach analysis beyond the diff, such as
+`blast-radius`, is a probe method rather than a review kind; its confirmed
+risks feed a review's scrutiny.
 
 ## Review Order
 
@@ -107,11 +107,10 @@ coverage finding to a concrete behavior and the check that should detect it.
 
 Do not rerun existing tests, builds, linters, or other mechanical checks to
 confirm the current PR state; CI owns that signal. Do not present passing
-checks as review findings or review progress. Run a targeted experiment only
-to resolve a specific review hypothesis that existing CI evidence cannot
-answer. State the hypothesis first and report what the experiment establishes,
-not merely its exit status. Routine validation belongs to the implementation
-or CI-check lane, not the reviewer.
+checks as review findings or review progress. Use a targeted experiment for a
+specific question the available evidence cannot answer, including whether a
+proposed replacement fixes the failure. Keep the hypothesis and result in
+private notes. Routine validation belongs to implementation or CI.
 
 ## Premise Gate
 
@@ -236,26 +235,22 @@ Decorate `(blocking)` when the defect would stop the merge: incorrect behavior
 on a reachable path, data loss, a traced security defect, a violated hard
 constraint, or a failed premise concern. Use `(non-blocking)` for design or
 maintenance risks that are not yet broken, and include a `nitpick` only when it
-is useful. Order findings by severity, blocking first. Each finding carries:
+is useful. Order findings by severity, blocking first.
 
-- **Location:** exact `file:line`, or the plan section for a design review.
-- **Axis:** `Standards`, `Spec`, or both, when one applies, citing the owning
-  rule or requirement.
-- **Failure:** the trigger or input, the current behavior, and the expected
-  behavior, as a concrete scenario of `inputs/state → wrong outcome`.
-- **Evidence:** what was checked and what it showed: the caller path, history,
-  generated output, or the stated hypothesis and probe result. A finding
-  without evidence is a residual risk, not a finding.
-- **Fix:** one concrete correction with the applicable code shape, exact
-  condition, type, or module assignment. State precedence and compatibility
-  behavior when relevant. If repository behavior does not establish one fix,
-  state the unresolved choice and viable alternatives instead of guessing.
-- **Proof:** a focused regression test that fails before the correction; for a
-  design, the check that would expose the failure.
+Point to the exact `file:line` or plan section. Explain the trigger, consequence,
+and expected behavior. Support it with the relevant caller, contract, owning
+rule, measurement, or probe result. A finding without evidence is a residual
+risk, not a finding.
 
-Each finding answers what breaks, why it breaks, the replacement code shape, and
-the proof test. Cite prior art only when it clarifies intent. Prefer this
-repository; use an external repository only when it owns the protocol or
+Give a concrete correction when established, including precedence or
+compatibility where relevant. Otherwise identify the unresolved choice or
+missing evidence. For a behavior defect, identify a case that exposes it. A
+policy or documentation mismatch needs the relevant source, not an invented
+regression test. Keep supporting detail available for the parent; these are
+not fields to paste into a public comment.
+
+Cite prior art only when it clarifies intent. Prefer this repository; use
+an external repository only when it owns the protocol or
 behavior being consumed, linking a pinned commit and exact lines and saying why
 it applies. Do not restate the diff, flag style preferences, pre-existing
 problems, or cases without a reachable path, or leave abstract repair verbs

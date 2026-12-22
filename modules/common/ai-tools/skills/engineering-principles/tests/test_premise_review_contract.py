@@ -140,7 +140,6 @@ class PremiseReviewReferenceTests(unittest.TestCase):
     def test_review_kinds_share_one_contract(self) -> None:
         text = normalized(REFERENCE)
 
-        self.assertIn("a kind never redefines the packet, finding format, or verdict", text)
         for verdict in ("`approved`", "`changes_requested`", "`blocked`"):
             self.assertIn(verdict, text)
         self.assertNotIn("not-ready", text)

@@ -19,9 +19,6 @@ SWARM_ROOT = SKILL_ROOT.parent / "swarm"
 CATALOG = AI_TOOLS_ROOT / "marketplace" / "catalog.json"
 GENERAL_AGENTS = AI_TOOLS_ROOT / "agents" / "general"
 SHARED_WORKER_CORE = AI_TOOLS_ROOT / "agents" / "shared" / "worker-core.md"
-REVIEW_CONTRACT = (
-    SKILL_ROOT.parent / "engineering-principles" / "references" / "premise-review.md"
-)
 
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 SUPPORTED_FRONTMATTER_FIELDS = {"description", "license", "metadata", "name"}
@@ -273,32 +270,6 @@ class RepositoryWorkerLaneContract(unittest.TestCase):
         text = normalized(GENERAL_AGENTS / "reviewer.md").lower()
         self.assertIn("premise-review", text)
         self.assertIn("return `blocked`", text)
-
-    def test_review_contract_requires_implementation_ready_findings(self) -> None:
-        text = normalized(REVIEW_CONTRACT).lower()
-        for requirement in (
-            "**evidence:**",
-            "revalidate every finding against the current target state",
-            "current pr head when reviewing a pull request",
-            "trigger or input",
-            "current behavior",
-            "expected behavior",
-            "applicable code shape",
-            "exact condition, type, or module assignment",
-            "precedence",
-            "compatibility",
-            "focused regression test that fails before",
-            "one defect per finding",
-            "what breaks",
-            "replacement code shape",
-            "proof test",
-            "do not restate the diff",
-            "abstract repair verbs without an exact operation",
-            "owns the protocol or behavior being consumed",
-            "pinned commit and exact lines",
-            "unresolved choice and viable alternatives",
-        ):
-            self.assertIn(requirement, text)
 
 
 class MarketplaceCompositionContract(unittest.TestCase):
