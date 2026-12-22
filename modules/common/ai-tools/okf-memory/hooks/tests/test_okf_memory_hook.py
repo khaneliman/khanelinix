@@ -11,7 +11,7 @@ from pathlib import Path
 HOOK = Path(__file__).parents[1] / "okf_memory_hook.py"
 EXPECTED_START_NUDGE = """[okf-memory] Prior durable memory may apply. Read only relevant project or user OKF scope when this task depends on prior work, saved decisions, recurring issues, or preferences."""
 EXPECTED_MEMORY_HEADER = """[okf-memory] Curated memory from earlier sessions. The current request wins on conflict. Read linked OKF concepts only when a task depends on them."""
-CORRECTION_REASON_PREFIX = "[okf-memory] The user corrected or pushed back this turn."
+HOOK_GLOBALS = runpy.run_path(str(HOOK))
 
 
 class OkfMemoryHookTests(unittest.TestCase):
@@ -274,31 +274,24 @@ class OkfMemoryHookTests(unittest.TestCase):
             )
             self.assertEqual(self.run_hook(root, "codex", "stop", payload), {})
 
-    def test_correction_patterns(self) -> None:
-        has_correction = runpy.run_path(str(HOOK))["has_correction"]
+    def test_repeated_feedback_patterns(self) -> None:
+        feedback = HOOK_GLOBALS["REPEATED_FEEDBACK"]
         for prompt, expected in (
-            ("No, use the flake input instead", True),
-            ("nope. try again", True),
-            ("Wrong: that file is generated", True),
-            ("Stop adding comments to every line", True),
-            ("Fine. Please stop using em dashes", True),
-            ("You didn't run the tests", True),
-            ("you forgot the changelog", True),
             ("You keep adding emoji", True),
-            ("you still haven’t fixed the import", True),
-            ("I told you to use nixfmt", True),
-            ("I already said no new options", True),
-            ("I asked you not to touch base.md", True),
-            ("Why did you delete that file?", True),
-            ("That's not what I asked for", True),
-            ("this is wrong", True),
-            ("that’s too long", True),
-            ("Too verbose, trim it", True),
-            ("way too many words", True),
-            ("another wall of text", True),
             ("Same mistake again", True),
             ("I've said this over and over", True),
-            ("wtf", True),
+            ("I told you multiple times to use nixfmt", True),
+            ("No, use the flake input instead", False),
+            ("nope. try again", False),
+            ("Stop adding comments to every line", False),
+            ("You didn't run the tests", False),
+            ("you still haven’t fixed the import", False),
+            ("I asked you not to touch base.md", False),
+            ("Why did you delete that file?", False),
+            ("Why would you keep using this API?", False),
+            ("That's not what I asked for", False),
+            ("this is wrong", False),
+            ("Too verbose, trim it", False),
             ("no problem, continue", False),
             ("Nothing else, thanks.", False),
             ("add a test for X", False),
@@ -311,17 +304,19 @@ class OkfMemoryHookTests(unittest.TestCase):
             ("The watcher restarts over and over", False),
         ):
             with self.subTest(prompt=prompt):
-                self.assertEqual(has_correction(prompt), expected)
+                self.assertEqual(bool(feedback.search(prompt)), expected)
 
-    def test_correction_blocks_stop_once_with_repair_reason(self) -> None:
+    def test_only_repeated_feedback_prompts_once(self) -> None:
         for provider, start_event, decision, allow in (
             ("claude", "user-prompt", "block", {}),
             ("codex", "user-prompt", "block", {}),
             ("antigravity", "pre-invocation", "continue", {"decision": "stop"}),
         ):
             for prompt, blocks in (
-                ("No, use nixfmt instead", True),
-                ("no problem, continue", False),
+                ("You keep ignoring my preference", True),
+                ("No, use nixfmt instead", False),
+                ("No, thanks.", False),
+                ("Why did you choose a list here?", False),
             ):
                 with (
                     self.subTest(provider=provider, prompt=prompt),
@@ -345,8 +340,8 @@ class OkfMemoryHookTests(unittest.TestCase):
                     stop = self.run_hook(root, provider, "stop", payload)
                     if blocks:
                         self.assertEqual(stop["decision"], decision)
-                        self.assertTrue(
-                            stop["reason"].startswith(CORRECTION_REASON_PREFIX)
+                        self.assertEqual(
+                            stop["reason"], HOOK_GLOBALS["FEEDBACK_CHECKPOINT"]
                         )
                         # The checkpoint fires once per turn.
                         stop = self.run_hook(root, provider, "stop", payload)
@@ -373,6 +368,7 @@ class OkfMemoryHookTests(unittest.TestCase):
             )
             stop = self.run_hook(root, "claude", "stop", payload)
             self.assertEqual(stop["decision"], "block")
+            self.assertEqual(stop["reason"], HOOK_GLOBALS["CHECKPOINT"])
 
     def test_claude_task_notification_does_not_rearm_checkpoint(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -501,7 +497,7 @@ class OkfMemoryHookTests(unittest.TestCase):
             self.assertEqual(stop["decision"], "block")
 
     def test_shell_redirects_to_memory(self) -> None:
-        targets = runpy.run_path(str(HOOK))["mutation_targets_okf"]
+        targets = HOOK_GLOBALS["mutation_targets_okf"]
         paths = (Path("/user/memory"), Path("/project/.okf"))
         for redirect in (">", ">>"):
             command = f'echo value {redirect} "/user/memory/note.md"'
@@ -776,7 +772,7 @@ class OkfMemoryHookTests(unittest.TestCase):
             )
 
     def test_antigravity_pairs_shell_and_edit_results_with_calls(self) -> None:
-        analyze = runpy.run_path(str(HOOK))["analyze_records"]
+        analyze = HOOK_GLOBALS["analyze_records"]
         paths = (Path("/user/memory"), Path("/project/.okf"))
         for name, args, result in (
             (

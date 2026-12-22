@@ -17,10 +17,10 @@ diagnostics.
 
 Routine user turns stay silent for every provider, and linked concepts stay
 on-demand through scoped bundle reads. A Stop checkpoint runs at most once per
-user turn after explicit durable-memory intent, substantial tool work, or a user
-correction. After a correction, the checkpoint asks the agent to find the
-instruction, skill, or memory behind the mistake and repair its owner instead of
-running the usual memory check. Background task notifications continue the
+user turn after an explicit memory request, substantial tool work, or feedback
+that identifies a recurring problem. Only the last case prompts a review of the
+responsible guidance. A question, disagreement, or isolated correction does not
+by itself justify a lasting change. Background task notifications continue the
 current turn and do not re-arm the checkpoint.
 
 Memory written during a running session is already visible to that agent. Read

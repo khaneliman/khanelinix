@@ -29,43 +29,15 @@ MEMORY_INTENT = (
         re.IGNORECASE,
     ),
 )
-# A false positive costs one extra Stop block, so each pattern targets phrasing
-# aimed at the agent rather than words that also describe routine code work.
-CORRECTION = (
-    re.compile(r"^\s*(?:no|nope|wrong)[,.!:]", re.IGNORECASE),
-    re.compile(
-        r"(?:^|[.!?]\s+)(?:please\s+|just\s+)?"
-        r"stop\s+(?:doing|using|adding|making|writing)\b",
-        re.IGNORECASE | re.MULTILINE,
-    ),
-    re.compile(
-        r"\byou\s+(?:didn['’]?t|did\s+not|forgot|missed|ignored|broke"
-        r"|keep\s+(?:doing|using|adding|making|writing|ignoring|forgetting"
-        r"|breaking|missing|repeating)"
-        r"|still\s+(?:didn['’]?t|did\s+not|haven['’]?t|have\s+not"
-        r"|don['’]?t|do\s+not))\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\bi\s+(?:told\s+you|already\s+said|asked\s+(?:you\s+)?(?:to|for|not))\b",
-        re.IGNORECASE,
-    ),
-    re.compile(r"\bwhy\s+(?:did|are|would)\s+you\b", re.IGNORECASE),
-    re.compile(r"\bnot\s+what\s+i\s+(?:asked|wanted|meant)\b", re.IGNORECASE),
-    re.compile(
-        r"\b(?:that['’]?s|that\s+is|this\s+is)\s+(?:wrong|incorrect|too\s+long)\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\btoo\s+(?:verbose|wordy)\b|\bway\s+too\s+many\s+words\b"
-        r"|\bwall\s+of\s+text\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\bsame\s+mistake\b|\bwtf\b"
-        r"|\b(?:said|told\s+you|asked)\b[^.!?\n]{0,30}\bover\s+and\s+over\b",
-        re.IGNORECASE,
-    ),
+# A match costs a Stop block. Require a direct report of recurrence.
+REPEATED_FEEDBACK = re.compile(
+    r"(?:^[ \t]*|[.!?]\s+)(?:"
+    r"you\s+keep\s+(?:doing|using|adding|making|writing|ignoring|forgetting"
+    r"|breaking|missing|repeating)"
+    r"|(?:you\s+made\s+the\s+)?same\s+mistake\s+again"
+    r"|i(?:['’]ve|\s+have)?\s+(?:said|told\s+you|asked)\b[^.!?\n]{0,30}"
+    r"\b(?:over\s+and\s+over|multiple\s+times|repeatedly))\b",
+    re.IGNORECASE | re.MULTILINE,
 )
 DIRECT_MUTATIONS = {
     "apply_patch",
@@ -89,7 +61,7 @@ START_NUDGE = """[okf-memory] Prior durable memory may apply. Read only relevant
 
 CHECKPOINT = """[okf-memory] End-of-task memory check: did this task settle a decision, recurring pitfall, or preference that no skill, contributor document, or code comment already owns? If yes, invoke okf-memory and update the matching project or user OKF concept in place, replacing superseded text. If no, finish normally. This checkpoint runs once per user turn."""
 
-CORRECTION_CHECKPOINT = """[okf-memory] The user corrected or pushed back this turn. Before finishing, find the instruction, skill, or memory that caused or failed to prevent the mistake and repair its owner: workflow rules in the skill or shared instructions, facts and preferences in the matching OKF concept. Replace superseded text instead of adding a competing rule. If it was a one-off, finish normally. Report any change in one line."""
+FEEDBACK_CHECKPOINT = """[okf-memory] Does the feedback reveal a recurring problem or a lasting preference? If not, finish normally. Update only the owner of a demonstrated lesson: the responsible skill or shared instructions for a workflow gap, or the matching OKF concept for a fact or preference. Replace superseded text and report any change in one line."""
 
 
 def load_payload() -> dict[str, Any]:
@@ -110,10 +82,6 @@ def first_string(payload: dict[str, Any], *names: str) -> str:
 
 def has_memory_intent(prompt: str) -> bool:
     return any(pattern.search(prompt) for pattern in MEMORY_INTENT)
-
-
-def has_correction(prompt: str) -> bool:
-    return any(pattern.search(prompt) for pattern in CORRECTION)
 
 
 def project_root(payload: dict[str, Any]) -> Path:
@@ -448,7 +416,7 @@ def reset_turn(
 ) -> None:
     state.update(
         baseline=bundle_digest(memory_paths),
-        correction=has_correction(prompt),
+        repeated_feedback=bool(REPEATED_FEEDBACK.search(prompt)),
         explicit_intent=has_memory_intent(prompt),
         stop_reminded=False,
         transcript=transcript_snapshot(payload),
@@ -705,9 +673,11 @@ def handle_stop(provider: str, payload: dict[str, Any]) -> None:
         tool_count, write_receipt = analyze_records(provider, records, memory_paths)
         current_digest = bundle_digest(memory_paths)
         persisted = write_receipt and current_digest != state.get("baseline")
-        correction = bool(state.get("correction"))
+        repeated_feedback = state.get("repeated_feedback")
         needs_checkpoint = bool(
-            correction or state.get("explicit_intent") or tool_count >= TOOL_THRESHOLD
+            repeated_feedback
+            or state.get("explicit_intent")
+            or tool_count >= TOOL_THRESHOLD
         )
         should_block = bool(
             needs_checkpoint and not persisted and not state.get("stop_reminded")
@@ -720,7 +690,7 @@ def handle_stop(provider: str, payload: dict[str, Any]) -> None:
     if not should_block:
         emit_allow(provider)
         return
-    reason = CORRECTION_CHECKPOINT if correction else CHECKPOINT
+    reason = FEEDBACK_CHECKPOINT if repeated_feedback else CHECKPOINT
     decision = "continue" if provider == "antigravity" else "block"
     print(json.dumps({"decision": decision, "reason": reason}))
 
