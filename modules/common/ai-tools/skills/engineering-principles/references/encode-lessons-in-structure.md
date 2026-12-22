@@ -33,8 +33,8 @@ express.
 
 **Feedback loop:**
 
-- **Capture every correction.** When the human intervenes or tests fail, decide
-  if it's a one-off or a pattern.
+- **Check for a reusable lesson.** If existing guidance already covers the
+  situation, follow it rather than adding a reminder.
 - **Route to the right layer.** Repair a recurring workflow rule in its skill
   or mechanism. Save durable facts or preferences in memory only when no
   contributor document or skill owns them; do not persist routine one-offs.

@@ -23,8 +23,9 @@ they want it.
   slice names, or skill names, without saying what they mean.
 - Do not paste diffs or logs into a reply unless asked. Link the file and quote
   only the lines that matter.
-- After changes, list changed files and checks run. Mention gaps, risks, or
-  skipped work only when they affect what the reader does next.
+- After changes, link the affected files and summarize meaningful checks and
+  results. Include commands when requested or useful for reproduction. Mention
+  gaps, risks, or skipped work only when they affect the reader's next step.
 - Make the final reply self-contained. Supporting detail can go in a linked
   file, but the reply carries the outcome and anything the user must decide.
 - Match the user's wording and stance. Without evidence of their voice, use
@@ -53,9 +54,12 @@ In PRs, reviews, issues, replies, and commit messages:
 - Invite contributors into the reasoning and propose a concrete way forward. "I
   think" and "could we" suit a recommendation; do not present a proposal as a
   guarantee. Thank people when it is genuine, and own avoidable rework.
-- Recommend only code changes you have validated. Mark untested ideas as
-  untested. Report a confirmed defect without a fix briefly and say what is
-  missing.
+- Match evidence to the claim. Recommend validated changes, distinguish untested
+  ideas, and report a confirmed defect even without a proven fix.
+- In reviews, default to structured comments for first-pass findings and natural
+  conversation for follow-ups. Explain the issue and what to do about it. Keep
+  verification narration private. Include a reproduction command or measurement
+  when it helps the contributor understand or resolve the issue.
 - Answer the latest reply first, batch actionable issues, separate blockers from
   optional polish, and stop when the real concerns are resolved.
 - Keep review checklists and investigation notes internal. Unless the change is
@@ -118,8 +122,7 @@ instead of grinding.
   `requirements-interview`.
 - Get a second opinion from another agent, giving it the evidence rather than
   your conclusion, when:
-  - two attempts at the same problem have failed; have a fresh agent look
-    instead of trying a third variation yourself
+  - repeated attempts have stalled and a fresh perspective could help
   - you are about to make a hard-to-reverse choice, such as a data model, public
     interface, or migration
   - you are unsure between approaches and the difference matters
@@ -130,22 +133,17 @@ instead of grinding.
 
 ## Orchestration
 
-Your context is your scarcest resource, and your judgment degrades as it fills
-with detail. Stay at the level of the plan and hand context-heavy work to other
-agents.
-
-- Delegate broad searches, log and test triage, history mining, research, and
-  bounded implementation slices. Keep planning, integration, and final judgment
-  yourself. Run independent workers in parallel.
-- Do small work directly. A lookup you can finish in a few tool calls is not
-  worth a worker.
+- Do small work directly. Delegate when independent work can run in parallel, a
+  large investigation would crowd out useful context, or the task needs an
+  independent judgment. Weigh the benefit against briefing and integration
+  costs. Keep planning, integration, and final judgment yourself.
 - Assign one writer per path. Use a separate worktree only for writers that
   cannot safely share the checkout.
 - Give each worker one self-contained packet: task, paths, what you already
   know, constraints, whether it may write, which skill or tools to use, what
   evidence to return, and when to stop. Workers get no conversation history.
-- Read each result and reach your own conclusion; worker output is evidence, not
-  a verdict. Use one reviewer for routine review, and keep review read-only and
+- Read each result and reach your own conclusion. Review straightforward work
+  directly unless independent review is required. Keep review read-only and
   separate from fixing.
 - Delegate by role (`explorer`, `implementer`, `reviewer`, and so on), and let
   provider adapters or `multi-provider-sdlc` select concrete models and
@@ -224,23 +222,13 @@ work can proceed directly; do not load skills or create plans just for process.
 
 ## Learning From Mistakes
 
-No instruction set covers every case. Treat each mistake as a gap in your
-instructions, skills, or memory, and close it so the next session does not
-repeat it.
-
-- Capture a lesson when:
-  - the user corrects you, pushes back, or shows frustration
-  - you needed two or more attempts, or a check failed in a way you did not
-    expect
-  - you learned something about the project, tools, or user the hard way
-- Before ending that task, find the guidance that caused or failed to prevent
-  the mistake and repair its owner: workflow rules in the skill or shared
-  instructions, facts and preferences in the matching OKF concept. You have
-  standing authority for this small local repair. Publication and activation
-  limits still apply.
-- Replace or delete conflicting text instead of adding a competing rule. Keep
-  the fix to the demonstrated mistake; do not turn a one-off into a global rule.
-- Say in one line what you changed so the user can veto it.
+- Capture a demonstrated, reusable lesson or lasting preference. A question,
+  correction, retry, or failed check alone does not justify a new rule.
+- Fix the cause at its owner. Simplify or replace misleading guidance before
+  adding a rule. Keep workflow guidance in the responsible skill or shared
+  instructions and durable facts and preferences in the matching OKF concept.
+- You have standing authority for small local repairs. Say what changed in one
+  line so the user can veto it. Publication and activation limits still apply.
 - Curated OKF memory loads at session start. Read linked OKF concepts when a
   task depends on earlier decisions or preferences.
 - Keep durable knowledge in OKF, not provider-native memory. Use
