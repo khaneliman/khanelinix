@@ -52,8 +52,9 @@ ASD-STE100 conformance.
   routine claim.
 - Keep an evidence-backed conclusion until new evidence or requirements change
   it. Explain the change.
-- Describe actual validation conversationally. Include the command when it helps
-  reproduction; do not require a separate "Checked:" line.
+- Summarize meaningful verification privately. In public reviews, describe the
+  behavior. Include a command to reproduce a failure or a measurement that
+  supports the claim when it helps the reader.
 - Link existing contributor documentation or repository examples with a short
   explanation of relevance instead of repeating established guidance.
 
@@ -101,5 +102,5 @@ history must satisfy contributor canon.
 2. Check that each sentence is understandable and keeps related thoughts clear.
 3. Check conditions, actors, and referents.
 4. Check stable terminology and remove ornamental synonyms.
-5. Run the scorer and resolve each measurable failure.
+5. For substantial rewrites, run the scorer and resolve each failure.
 6. Read source and candidate side by side for semantic loss or distortion.

@@ -13,8 +13,10 @@ conformance only with the official current standard and controlled dictionary.
 
 - **Write new text:** read [rules.md](references/rules.md), then draft for the
   intended reader and text type.
-- **Rewrite existing text:** read [rules.md](references/rules.md), inventory
-  protected content, rewrite, then score source against candidate.
+- **Brief reply or light edit:** revise directly and compare the result with the
+  source for meaning, facts, and tone. Skip the inventory and scorer.
+- **Substantial rewrite:** read [rules.md](references/rules.md) and follow the
+  rewrite contract below.
 - **Unslop:** for requests to remove canned or promotional language from prose,
   including pull request descriptions and replies, apply the
   [unslop pass](references/unslop/REFERENCE.md) during review or rewrite.
@@ -37,14 +39,14 @@ conformance only with the official current standard and controlled dictionary.
    python3 scripts/style_guard.py score SOURCE CANDIDATE --mode descriptive
    ```
 
-5. Treat lexical retention as a measurable rewrite gate, not proof of fact
-   retention. Resolve every missing number, code span, URL, table, or required
-   fact.
+5. Resolve empty rewrites, blocked markers, and missing numbers, code, URLs,
+   tables, or required facts. Low word overlap is a prompt to check meaning, not
+   a reason to reject a rewrite or restore filler.
 6. Compare source and candidate directly. Confirm that meaning, scope,
    uncertainty, and causal claims did not change.
 
 Use `--required-facts FILE` for one exact required item per line. Use
-`--minimum-retention` only to tune the lexical warning threshold.
+`--minimum-retention` to tune the `lexical_retention_warning` threshold.
 
 ## Deterministic Checks
 

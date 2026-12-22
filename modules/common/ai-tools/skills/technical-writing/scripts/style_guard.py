@@ -71,7 +71,9 @@ FENCED_CODE_RE = re.compile(
     r"^(?P<fence>`{3,}|~{3,})[^\n]*\n.*?^(?P=fence)[ \t]*$",
     re.DOTALL | re.MULTILINE,
 )
-TABLE_SEPARATOR_RE = re.compile(r"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$")
+TABLE_SEPARATOR_RE = re.compile(
+    r"^(?=.*\|)\s*\|?(?:\s*:?-{3,}:?\s*\|)*\s*:?-{3,}:?\s*\|?\s*$"
+)
 TABLE_PIPE_RE = re.compile(r"(?<!\\)\|")
 INLINE_CODE_PIPE_RE = re.compile(r"`[^`\n]*(?<!\\)\|[^`\n]*`")
 TRAILER_RE = re.compile(
@@ -548,6 +550,7 @@ def score_rewrite(
     missing_facts = [fact for fact in required_facts if fact not in candidate]
     metrics = {
         "blocked_output_markers": style_violations(candidate),
+        "empty_rewrite": bool(source.strip() and not candidate.strip()),
         "code_retention": counter_retention(
             code_tokens(source),
             code_tokens(candidate),
@@ -567,15 +570,18 @@ def score_rewrite(
         ),
     }
     metrics["passed"] = bool(
-        not metrics["blocked_output_markers"]
+        not metrics["empty_rewrite"]
+        and not metrics["blocked_output_markers"]
         and not missing_facts
         and metrics["code_retention"] == 1.0
-        and metrics["lexical_retention"] >= minimum_retention
         and metrics["number_retention"] == 1.0
         and metrics["tables_preserved"] == 1.0
         and metrics["url_retention"] == 1.0
     )
     metrics["minimum_lexical_retention"] = minimum_retention
+    metrics["lexical_retention_warning"] = (
+        metrics["lexical_retention"] < minimum_retention
+    )
     return metrics
 
 
@@ -628,7 +634,12 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument(
         "--mode", choices=("procedural", "descriptive"), default="descriptive"
     )
-    score.add_argument("--minimum-retention", type=float, default=0.85)
+    score.add_argument(
+        "--minimum-retention",
+        type=float,
+        default=0.85,
+        help="warn only if word overlap falls below this fraction (default: %(default)s)",
+    )
     score.add_argument("--required-facts", type=Path)
     score.set_defaults(handler=command_score)
     return parser

@@ -294,6 +294,40 @@ class StyleGuardTests(unittest.TestCase):
         self.assertTrue(any("output policy dash" in error for error in errors))
         self.assertTrue(any("line 3" in error for error in errors))
 
+    def test_score_warns_without_rejecting_filler_removal(self) -> None:
+        for threshold, warning in ((0.85, True), (0.5, False)):
+            with self.subTest(threshold=threshold):
+                report = STYLE_GUARD.score_rewrite(
+                    "It's worth noting that an empty list causes a crash.",
+                    "An empty list causes a crash.",
+                    mode="descriptive",
+                    minimum_retention=threshold,
+                    required_facts=[],
+                )
+                self.assertEqual(report["lexical_retention_warning"], warning)
+                self.assertTrue(report["passed"])
+
+    def test_score_rejects_empty_rewrites_and_dropped_tables(self) -> None:
+        for source, candidate, metric, expected in (
+            ("Keep the reviewed checkout unchanged.", " \n", "empty_rewrite", True),
+            (
+                "Options:\n\n| Flag |\n| --- |\n| apply |",
+                "Options:",
+                "tables_preserved",
+                0.0,
+            ),
+        ):
+            with self.subTest(metric=metric):
+                report = STYLE_GUARD.score_rewrite(
+                    source,
+                    candidate,
+                    mode="descriptive",
+                    minimum_retention=0,
+                    required_facts=[],
+                )
+                self.assertFalse(report["passed"])
+                self.assertEqual(report[metric], expected)
+
     def test_score_detects_loss_and_preserves_tables(self) -> None:
         source = (
             "The service waits 30 seconds.\n\n"
