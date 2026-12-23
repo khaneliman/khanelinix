@@ -13,6 +13,13 @@ updates:
     open-pull-requests-limit: 1
     commit-message:
       prefix: "chore(templates/angular)"
+    # Angular supports one TypeScript minor at a time. A newer one breaks the
+    # install, so move it together with an Angular update.
+    ignore:
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
     groups:
       angular-dependencies:
         applies-to: version-updates
