@@ -62,8 +62,8 @@ review operations, and the public comment format.
    conversational pending summary (such as `LGTM` or `Looks good to me.`) when
    GitHub permits it, without overwriting unrelated draft content; never use
    robotic phrasing like `No issues found.`. When later asked to submit a
-   pending review with nothing to report, drop the commentless placeholder
-   draft and submit a blank approval unless the user wants a note.
+   pending review with nothing to report, drop the commentless placeholder draft
+   and submit a blank approval unless the user wants a note.
 9. For pending-review delivery, read back the review and comments from GitHub.
    Completion requires the intended bodies and anchors, current-head validation,
    `PENDING` state, and null `submitted_at`. Link the PR's Files changed page
@@ -288,8 +288,8 @@ Missing coverage can be a finding when repository policy or risk requires it.
 
 ## Review Writing
 
-- Leave the review body empty when inline comments or a blank approval carry
-  the review; otherwise keep it brief and conversational. Do not repeat inline
+- Leave the review body empty when inline comments or a blank approval carry the
+  review; otherwise keep it brief and conversational. Do not repeat inline
   findings or publish cleared premise concerns, confidence scores, robotic
   `No issues found.` boilerplate, or investigation logs.
 - For first-pass findings, default to one conventional comment per issue.
