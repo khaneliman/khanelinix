@@ -87,7 +87,7 @@ in
             }
             {
               provider = "google-ai-ultra";
-              model = "gemini-4-hydrogen";
+              model = "gemini-helium";
             }
           ];
 
@@ -108,7 +108,7 @@ in
             gateway_timeout = 3600;
             gateway_timeout_warning = 900;
             gateway_notify_interval = 180;
-            reasoning_effort = "low";
+            reasoning_effort = "medium";
             tool_use_enforcement = [
               "gpt"
               "codex"
