@@ -52,7 +52,7 @@ class NativeDispatchTests(unittest.TestCase):
                 provider(
                     "work-anthropic",
                     "claudeAgent",
-                    ["claude-opus-5-5", "claude-haiku-5-5"],
+                    ["claude-opus-5-6", "claude-haiku-5-5"],
                 ),
                 provider(
                     "work-google",
@@ -75,7 +75,7 @@ class NativeDispatchTests(unittest.TestCase):
         review = resolver.resolve(self.t3_request(task_type="plan or code review"))
         self.assertEqual(
             review["target"],
-            {"providerInstanceId": "work-anthropic", "model": "claude-opus-5-5"},
+            {"providerInstanceId": "work-anthropic", "model": "claude-opus-5-6"},
         )
         self.assertEqual(review["next_action"], "delegate_task")
         self.assertNotIn("agent_type", review)
@@ -103,7 +103,7 @@ class NativeDispatchTests(unittest.TestCase):
             for subscription, model in (
                 ("google", "gemini-4-neon-high"),
                 ("openai", "gpt-6.3-astra"),
-                ("anthropic", "claude-opus-5-5"),
+                ("anthropic", "claude-opus-5-6"),
             ):
                 with self.subTest(task=task, subscription=subscription):
                     result = resolver.resolve(
@@ -116,7 +116,7 @@ class NativeDispatchTests(unittest.TestCase):
             "providers": [
                 provider("openai", "codex", ["gpt-6-luna"]),
                 provider("anthropic", "claudeAgent", ["claude-haiku-5-5"]),
-                provider("google", "antigravity", ["gemini-4-hydrogen-xhigh"]),
+                provider("google", "antigravity", ["gemini-helium-high"]),
             ]
         }
         request = self.t3_request(capabilities=catalog)
@@ -182,14 +182,14 @@ class NativeDispatchTests(unittest.TestCase):
         catalog = self.catalog()
         catalog["providers"][0]["canRunChildTask"] = False
         result = resolver.resolve(self.t3_request(capabilities=catalog))
-        self.assertEqual(result["target"]["providerInstanceId"], "work-google")
+        self.assertEqual(result["target"]["providerInstanceId"], "work-anthropic")
         catalog["providers"][1]["canRunCrossProviderChildTask"] = False
         catalog["providers"][2]["models"] = []
         result = resolver.resolve(self.t3_request(capabilities=catalog))
         self.assertEqual(result["status"], "blocked")
         catalog = {
             "providers": [
-                provider("wrong", "antigravity", ["claude-opus-5-5", "gpt-6.2-sol"])
+                provider("wrong", "antigravity", ["claude-opus-5-6", "gpt-6.2-sol"])
             ]
         }
         self.assertEqual(
@@ -212,7 +212,7 @@ class NativeDispatchTests(unittest.TestCase):
         catalog["providers"][0]["models"][0]["id"] = "claude-gpt-6.3-astra"
         self.assertEqual(
             resolver.resolve(self.t3_request(capabilities=catalog))["model_id"],
-            "gemini-4-neon",
+            "opus-5-6",
         )
         catalog = self.catalog()
         levels = ["medium"]
@@ -224,7 +224,7 @@ class NativeDispatchTests(unittest.TestCase):
         levels[:] = ["low"]
         self.assertEqual(
             resolver.resolve(self.t3_request(capabilities=catalog))["model_id"],
-            "gemini-4-neon",
+            "opus-5-6",
         )
 
     def test_multiple_accounts_require_explicit_catalog_narrowing(self) -> None:

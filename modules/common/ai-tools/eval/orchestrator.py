@@ -12,8 +12,8 @@ MODEL = "gemini-pro-orchestrator-neon"
 ARMS = (
     None,
     ("gemini-4-neon-xhigh", "gemini-4-carbon-high"),
-    ("gemini-4-neon-high", "gemini-4-hydrogen-high"),
-    ("gemini-4-neon-high", "gemini-4-hydrogen-medium"),
+    ("gemini-4-neon-high", "gemini-helium-high"),
+    ("gemini-4-neon-high", "gemini-helium-medium"),
 )
 CASES = (
     ("a 0 3\nb 1 4\nc 3 5\nd 4 7\ne 2 4\nf 6 8\n", "acf", 3),

@@ -54,13 +54,16 @@ class RouteModelTests(unittest.TestCase):
         self.assertEqual(resolver.resolve(self.request())["reasoning_effort"], "medium")
 
     def test_gateway_names_match_provider_projections(self) -> None:
-        for provider in ("codex", "claude", "opencode"):
+        for provider, worker in (
+            ("codex", "gemini-4-neon"),
+            ("claude", "opus-5-6"),
+            ("opencode", "opus-5-6"),
+        ):
             result = resolver.resolve(self.request(provider=provider, gateway=True))
-            self.assertEqual(result["agent_type"], "gemini-4-neon")
+            self.assertEqual(result["agent_type"], worker)
             self.assertEqual(
                 result["model"],
-                ("cliproxyapi/" if provider == "opencode" else "")
-                + "claude-gemini-4-neon",
+                ("cliproxyapi/" if provider == "opencode" else "") + f"claude-{worker}",
             )
             self.assertIsNone(result["reasoning_effort"])
             codex = resolver.resolve(
@@ -150,7 +153,7 @@ class RouteModelTests(unittest.TestCase):
                 "read-only unless edit is explicit",
             ),
             "focused validation": ("gpt-6-luna", "build artifacts only"),
-            "noisy validation": ("gemini-4-hydrogen", "build artifacts only"),
+            "noisy validation": ("gemini-helium", "build artifacts only"),
         }
         for task, (model, policy) in cases.items():
             with self.subTest(task=task):
@@ -256,7 +259,7 @@ class RouteModelTests(unittest.TestCase):
         claim_state = Path(self.temporary.name) / "claim-conflict.json"
         self.capability.initialize(claim_state, "task-001")
         ok = self.capability.claim_route(
-            claim_state, "task-001", 0, "noisy validation", "gemini-4-hydrogen"
+            claim_state, "task-001", 0, "noisy validation", "gemini-helium"
         )
         self.capability.record_outcome(
             claim_state, "task-001", ok["claimId"], "success"

@@ -27,11 +27,12 @@ class SubscriptionTests(unittest.TestCase):
     def test_exhausted_pool_and_missing_cli(self):
         self.state["pools"]["openai"]["general"] = "open"
         self.assertIsNone(self.route("implementation", "openai"))
-        self.status["gemini-4-neon"] = "not-listed"
         result = self.route("implementation")
         self.assertEqual(
-            result["argv_prefix"], ["claude", "--model", "claude-opus-5-5"]
+            result["argv_prefix"], ["claude", "--model", "claude-opus-5-6"]
         )
+        self.status["opus-5-6"] = "not-listed"
+        self.assertEqual(self.route("implementation")["model_id"], "gemini-4-neon")
 
     def test_unavailable_subscription_returns_none(self):
         self.assertEqual(

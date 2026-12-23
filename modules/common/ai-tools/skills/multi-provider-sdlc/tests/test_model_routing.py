@@ -105,7 +105,7 @@ class ModelRoutingTests(unittest.TestCase):
         routes = {route["need"]: route for route in self.registry["task_routes"]}
         expected_routes = {
             ("plan or code review", "preferred"): [
-                "opus-5-5",
+                "opus-5-6",
                 "gpt-6-3-astra",
                 "gemini-4-neon",
             ],
@@ -116,7 +116,7 @@ class ModelRoutingTests(unittest.TestCase):
             ],
             ("repository discovery", "preferred"): ["gemini-4-neon"],
             ("implementation", "preferred"): ["gpt-6-3-astra"],
-            ("difficult implementation", "preferred"): ["opus-5-5"],
+            ("difficult implementation", "preferred"): ["opus-5-6"],
             ("ambiguous diagnosis", "preferred"): ["gpt-6-3-astra"],
             ("routine code review", "preferred"): ["gpt-6-3-astra"],
             ("multimodal analysis", "preferred"): ["gemini-4-neon"],
@@ -127,15 +127,15 @@ class ModelRoutingTests(unittest.TestCase):
                 self.assertEqual(routes[need][field], models)
         self.assertEqual(
             self.registry["semantic_roles"]["reviewer"]["gateway"]["claude"],
-            "opus-5-5",
+            "opus-5-6",
         )
         self.assertFalse(self.registry["models"]["fable-5-2"]["write"])
         self.assertFalse(self.registry["models"]["fable-5-2"]["workspace_write"])
         self.assertEqual(self.registry["deliberation"]["google"], "gemini-4-neon")
         self.assertEqual(
-            self.registry["deliberation"]["google_fallback"], "gemini-4-hydrogen"
+            self.registry["deliberation"]["google_fallback"], "gemini-helium"
         )
-        self.assertTrue(self.registry["models"]["gemini-4-hydrogen"]["write"])
+        self.assertTrue(self.registry["models"]["gemini-helium"]["write"])
         self.assertTrue(self.registry["models"]["gpt-6-2-sol"]["workspace_write"])
         self.assertFalse(self.registry["models"]["gpt-6-3-astra"]["write"])
         self.assertFalse(self.registry["models"]["gpt-6-2-astra"]["write"])
@@ -168,7 +168,7 @@ class ModelRoutingTests(unittest.TestCase):
                 self.assertTrue(self.registry["models"][model]["publish_alias"])
                 self.assertIn(model, self.registry["cliproxy_alias_order"])
         for surface, models in automatic.items():
-            self.assertNotIn("sonnet-5-5", models, surface)
+            self.assertNotIn("sonnet-5-6", models, surface)
         self.assertNotIn(
             "bounded Sonnet trial",
             {route["need"] for route in self.registry["task_routes"]},
@@ -237,14 +237,14 @@ class ModelRoutingTests(unittest.TestCase):
 
     def test_unknown_quota_pool_is_rejected(self) -> None:
         invalid = copy.deepcopy(self.registry)
-        invalid["models"]["opus-5-5"]["quota_pool"] = "missing"
+        invalid["models"]["opus-5-6"]["quota_pool"] = "missing"
 
         with self.assertRaisesRegex(routes.RoutingError, "unknown quota pool"):
             routes.validate_registry(invalid)
 
     def test_cross_provider_default_is_rejected(self) -> None:
         invalid = copy.deepcopy(self.registry)
-        invalid["gateway_defaults"]["codex"] = "opus-5-5"
+        invalid["gateway_defaults"]["codex"] = "opus-5-6"
 
         with self.assertRaisesRegex(routes.RoutingError, "wrong provider: codex"):
             routes.validate_registry(invalid)
@@ -258,14 +258,14 @@ class ModelRoutingTests(unittest.TestCase):
 
     def test_cross_provider_native_model_is_rejected(self) -> None:
         invalid = copy.deepcopy(self.registry)
-        invalid["semantic_roles"]["reviewer"]["native"]["codex"] = "claude-opus-5-5"
+        invalid["semantic_roles"]["reviewer"]["native"]["codex"] = "claude-opus-5-6"
 
         with self.assertRaisesRegex(routes.RoutingError, "cross-provider native"):
             routes.validate_registry(invalid)
 
     def test_cross_provider_deliberation_seat_is_rejected(self) -> None:
         invalid = copy.deepcopy(self.registry)
-        invalid["deliberation"]["google"] = "opus-5-5"
+        invalid["deliberation"]["google"] = "opus-5-6"
 
         with self.assertRaisesRegex(routes.RoutingError, "wrong provider: google"):
             routes.validate_registry(invalid)
@@ -279,14 +279,14 @@ class ModelRoutingTests(unittest.TestCase):
 
     def test_policy_control_characters_are_rejected(self) -> None:
         cases = {
-            "alias": lambda value: value["models"]["opus-5-5"].__setitem__(
-                "gateway_alias", "claude-opus-5-5\nmodel: injected"
+            "alias": lambda value: value["models"]["opus-5-6"].__setitem__(
+                "gateway_alias", "claude-opus-5-6\nmodel: injected"
             ),
-            "description": lambda value: value["models"]["opus-5-5"].__setitem__(
+            "description": lambda value: value["models"]["opus-5-6"].__setitem__(
                 "description", "worker\tdescription"
             ),
             "model ID": lambda value: value["models"].__setitem__(
-                "model\rID", value["models"].pop("opus-5-5")
+                "model\rID", value["models"].pop("opus-5-6")
             ),
             "provider ID": lambda value: value["subscriptions"].__setitem__(
                 "openai\nprovider", value["subscriptions"].pop("openai")
@@ -331,7 +331,7 @@ class ModelRoutingTests(unittest.TestCase):
 
     def test_unknown_schema_field_is_rejected(self) -> None:
         invalid = copy.deepcopy(self.registry)
-        invalid["models"]["opus-5-5"]["provider_typo"] = "claude"
+        invalid["models"]["opus-5-6"]["provider_typo"] = "claude"
 
         with self.assertRaisesRegex(routes.RoutingError, "unknown or missing"):
             routes.validate_registry(invalid)
@@ -605,7 +605,7 @@ class ModelRoutingTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("nix"), "nix is not installed")
     def test_nix_adapter_rejects_policy_control_characters(self) -> None:
         invalid = copy.deepcopy(self.registry)
-        invalid["models"]["opus-5-5"]["description"] = "worker\ndescription"
+        invalid["models"]["opus-5-6"]["description"] = "worker\ndescription"
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -771,9 +771,9 @@ class ModelRoutingTests(unittest.TestCase):
           {{
             defaults = modelRouting.defaultUpstreamModels;
             aliases = modelRouting.cliproxyAliases;
-            directDefault = modelRouting.directGatewayModelsFor {{}} "claude-opus-5-5";
+            directDefault = modelRouting.directGatewayModelsFor {{}} "claude-opus-5-6";
             directFable = modelRouting.directGatewayModelsFor {{}} "claude-fable-5-2";
-            directSonnet = modelRouting.directGatewayModelsFor {{}} "claude-sonnet-5-5";
+            directSonnet = modelRouting.directGatewayModelsFor {{}} "claude-sonnet-5-6";
             directCustom = modelRouting.directGatewayModelsFor {{}} "claude-custom";
           }}
         """
