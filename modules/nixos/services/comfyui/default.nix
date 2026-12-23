@@ -198,90 +198,106 @@ in
         };
       };
 
-      services.comfyui.preStart = lib.mkAfter ''
-        install -d -m 0755 \
-          /var/lib/comfyui/user/default \
-          /var/lib/comfyui/user/default/workflows/khanelinix
+      services.comfyui = {
+        preStart = lib.mkAfter ''
+          install -d -m 0755 \
+            /var/lib/comfyui/user/default \
+            /var/lib/comfyui/user/default/workflows/khanelinix
 
-        ln -sfnT ${
-          lib.fileset.toSource {
-            root = ./local_first;
-            fileset = lib.fileset.fileFilter (file: !file.hasExt "pyc") ./local_first;
+          ln -sfnT ${
+            lib.fileset.toSource {
+              root = ./local_first;
+              fileset = lib.fileset.fileFilter (file: !file.hasExt "pyc") ./local_first;
+            }
+          } /var/lib/comfyui/custom_nodes/khanelinix_local_first
+          ln -sfnT ${comfyUiGguf} /var/lib/comfyui/custom_nodes/ComfyUI-GGUF
+
+          presetDir=/var/lib/comfyui/user/default/workflows/khanelinix
+          presetState=/var/lib/comfyui/khanelinix-presets
+
+          install -d -m 0755 "$presetState"
+
+          # Seeding tracks the hash of what it last wrote. An untouched preset is
+          # refreshed in place, so a corrected workflow reaches the host without
+          # renaming the file. An edited one is left alone, because the hash no
+          # longer matches. Neither case needs a new filename per revision.
+          seedPreset() {
+            source=$1
+            name=$2
+            destination=$presetDir/$name
+            marker=$presetState/$name.sha256
+
+            if [[ -e "$destination" ]]; then
+              current=$(sha256sum < "$destination" | cut -d ' ' -f 1)
+
+              if [[ -e "$marker" ]]; then
+                seeded=$(cat "$marker" 2>/dev/null || true)
+              else
+                # Adopt presets from before hash tracking only when they still
+                # match the declarative source. A different file is a user edit.
+                seeded=$(sha256sum < "$source" | cut -d ' ' -f 1)
+              fi
+
+              if [[ "$current" != "$seeded" ]]; then
+                return
+              fi
+            fi
+
+            cp "$source" "$destination"
+            chmod 0644 "$destination"
+            sha256sum < "$destination" | cut -d ' ' -f 1 > "$marker"
           }
-        } /var/lib/comfyui/custom_nodes/khanelinix_local_first
-        ln -sfnT ${comfyUiGguf} /var/lib/comfyui/custom_nodes/ComfyUI-GGUF
 
-        presetDir=/var/lib/comfyui/user/default/workflows/khanelinix
-        presetState=/var/lib/comfyui/khanelinix-presets
+          seedPreset \
+            ${workflowPresets}/01-qwen-image-2512.json \
+            01-qwen-image-2512-q5.json
+          seedPreset \
+            ${workflowPresets}/02-qwen-image-edit-2511.json \
+            02-qwen-image-edit-2511.json
+          seedPreset \
+            ${workflowPresets}/03-wan2.1-video.json \
+            03-wan2.1-1.3b-video.json
+          seedPreset \
+            ${workflowPresets}/04-sdxl-cyberrealistic-landscape.json \
+            04-sdxl-cyberrealistic-landscape.json
+          seedPreset \
+            ${workflowPresets}/04-sdxl-cyberrealistic-portrait.json \
+            04-sdxl-cyberrealistic-portrait.json
+          seedPreset \
+            ${workflowPresets}/04-sdxl-cyberrealistic-product.json \
+            04-sdxl-cyberrealistic-product.json
+          seedPreset \
+            ${workflowPresets}/05-sd15-realistic-vision.json \
+            05-sd15-realistic-vision.json
 
-        install -d -m 0755 "$presetState"
+          settingsFile=/var/lib/comfyui/user/default/comfy.settings.json
+          settingsTmp="$settingsFile.tmp"
 
-        # Seeding tracks the hash of what it last wrote. An untouched preset is
-        # refreshed in place, so a corrected workflow reaches the host without
-        # renaming the file. An edited one is left alone, because the hash no
-        # longer matches. Neither case needs a new filename per revision.
-        seedPreset() {
-          source=$1
-          name=$2
-          destination=$presetDir/$name
-          marker=$presetState/$name.sha256
-
-          if [[ -e "$destination" ]]; then
-            current=$(sha256sum < "$destination" | cut -d ' ' -f 1)
-
-            if [[ -e "$marker" ]]; then
-              seeded=$(cat "$marker" 2>/dev/null || true)
-            else
-              # Adopt presets from before hash tracking only when they still
-              # match the declarative source. A different file is a user edit.
-              seeded=$(sha256sum < "$source" | cut -d ' ' -f 1)
-            fi
-
-            if [[ "$current" != "$seeded" ]]; then
-              return
-            fi
+          if [[ -f "$settingsFile" ]]; then
+            ${lib.getExe pkgs.jq} --slurp '.[0] * .[1]' \
+              "$settingsFile" ${localFirstSettings} > "$settingsTmp"
+          else
+            cp ${localFirstSettings} "$settingsTmp"
           fi
 
-          cp "$source" "$destination"
-          chmod 0644 "$destination"
-          sha256sum < "$destination" | cut -d ' ' -f 1 > "$marker"
-        }
+          chmod 0644 "$settingsTmp"
+          mv "$settingsTmp" "$settingsFile"
+        '';
 
-        seedPreset \
-          ${workflowPresets}/01-qwen-image-2512.json \
-          01-qwen-image-2512-q5.json
-        seedPreset \
-          ${workflowPresets}/02-qwen-image-edit-2511.json \
-          02-qwen-image-edit-2511.json
-        seedPreset \
-          ${workflowPresets}/03-wan2.1-video.json \
-          03-wan2.1-1.3b-video.json
-        seedPreset \
-          ${workflowPresets}/04-sdxl-cyberrealistic-landscape.json \
-          04-sdxl-cyberrealistic-landscape.json
-        seedPreset \
-          ${workflowPresets}/04-sdxl-cyberrealistic-portrait.json \
-          04-sdxl-cyberrealistic-portrait.json
-        seedPreset \
-          ${workflowPresets}/04-sdxl-cyberrealistic-product.json \
-          04-sdxl-cyberrealistic-product.json
-        seedPreset \
-          ${workflowPresets}/05-sd15-realistic-vision.json \
-          05-sd15-realistic-vision.json
+        # Start on demand: an idle API on the desktop GPU invites unattended jobs.
+        wantedBy = lib.mkForce [ ];
 
-        settingsFile=/var/lib/comfyui/user/default/comfy.settings.json
-        settingsTmp="$settingsFile.tmp"
-
-        if [[ -f "$settingsFile" ]]; then
-          ${lib.getExe pkgs.jq} --slurp '.[0] * .[1]' \
-            "$settingsFile" ${localFirstSettings} > "$settingsTmp"
-        else
-          cp ${localFirstSettings} "$settingsTmp"
-        fi
-
-        chmod 0644 "$settingsTmp"
-        mv "$settingsTmp" "$settingsFile"
-      '';
+        serviceConfig = {
+          BindPaths = lib.mkIf (cfg.outputDir != null) [ cfg.outputDir ];
+          MemoryHigh = "24G";
+          MemoryMax = "26G";
+          MemorySwapMax = 0;
+          Nice = 10;
+          OOMPolicy = "stop";
+          OOMScoreAdjust = 750;
+          Slice = "system-comfyui.slice";
+        };
+      };
 
       slices.system-comfyui = {
         description = "ComfyUI resource-control slice";
@@ -292,20 +308,6 @@ in
           ManagedOOMMemoryPressureLimit = "40%";
           ManagedOOMMemoryPressureDurationSec = "10s";
         };
-      };
-
-      # Start on demand: an idle API on the desktop GPU invites unattended jobs.
-      services.comfyui.wantedBy = lib.mkForce [ ];
-
-      services.comfyui.serviceConfig = {
-        BindPaths = lib.mkIf (cfg.outputDir != null) [ cfg.outputDir ];
-        MemoryHigh = "24G";
-        MemoryMax = "26G";
-        MemorySwapMax = 0;
-        Nice = 10;
-        OOMPolicy = "stop";
-        OOMScoreAdjust = 750;
-        Slice = "system-comfyui.slice";
       };
     };
   };
