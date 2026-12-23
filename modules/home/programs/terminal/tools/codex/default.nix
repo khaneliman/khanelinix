@@ -122,10 +122,10 @@ let
     }) aiTools.codex.agents;
   codexSkills = aiTools.codex.skillSources;
   codexProfiles = {
-    # Daybreak Blue is available on Sol, but not the default Astra model.
+    # Daybreak Blue is available on GPT-6.1 Sol, but not newer models.
     daybreak = {
       daybreak = true;
-      model = "gpt-6-sol";
+      model = "gpt-6.1-sol";
       model_provider = "openai";
     };
 
