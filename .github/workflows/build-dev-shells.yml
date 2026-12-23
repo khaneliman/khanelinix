@@ -21,6 +21,9 @@ on:
   schedule:
     # Run weekly to keep cache fresh
     - cron: "0 2 * * 0"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build-dev-shells:
     name: Build dev shells on ${{ matrix.system }}

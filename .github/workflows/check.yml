@@ -1,7 +1,14 @@
 name: Check
 permissions:
   contents: read
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   checks:
     name: Check flake on ${{ matrix.system }}
