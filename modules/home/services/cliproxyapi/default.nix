@@ -171,6 +171,7 @@ in
       type = types.attrsOf (types.listOf types.str);
       default = {
         antigravity = [
+          "gemini-2.5-*"
           "gemini-3-flash"
           "gemini-3-flash-agent"
           "gemini-3.1-flash-image"
@@ -178,6 +179,7 @@ in
           "gemini-3.1-pro-low"
           "gemini-3.5-flash-extra-low"
           "gemini-3.5-flash-low"
+          "tab_*"
         ];
         codex = [
           "codex-auto-review"
