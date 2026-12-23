@@ -179,7 +179,11 @@ class PowerShellLockTests(unittest.TestCase):
         wrapper = self.root / "failed-swap.ps1"
         wrapper.write_text(
             "param([string]$Writer)\n"
-            'function Move-Item { throw "injected swap failure" }\n'
+            # Hide the plan after it is read so replacing it fails for real.
+            "function Get-Content {\n"
+            "    Microsoft.PowerShell.Management\\Get-Content @args\n"
+            '    Move-Item -LiteralPath "task_plan.md" -Destination "held.md"\n'
+            "}\n"
             "& $Writer 1 complete\n"
         )
         sentinel = self.root / ".write_lock"
@@ -201,8 +205,9 @@ class PowerShellLockTests(unittest.TestCase):
             check=False,
         )
         self.assertNotEqual(0, result.returncode)
-        self.assertIn("injected swap failure", result.stderr)
-        self.assertEqual(before, (self.root / "task_plan.md").read_bytes())
+        self.assertIn('"Replace"', result.stderr)
+        self.assertEqual(before, (self.root / "held.md").read_bytes())
+        self.assertFalse((self.root / "task_plan.md").exists())
         self.assertEqual([], list(self.root.glob("*.tmp.*")))
         self.assertEqual(b"retained sentinel\n", sentinel.read_bytes())
         owner = self.holder(sentinel)

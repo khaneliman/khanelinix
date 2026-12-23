@@ -1,6 +1,6 @@
 {
 	"name": "planning-with-files",
-	"version": "0.1.9",
+	"version": "0.1.10",
 	"description": "Persist task plans for long-running work.",
 	"author": {
 		"name": "khaneliman"

@@ -157,7 +157,7 @@ try {
             Write-Error ("[phase-status] No **Status:** line found for Phase " + $Phase + ".")
             $rc = 1
         } else {
-            # Atomic-enough swap: write temp, then move over the target.
+            # Atomic swap: write temp, then replace the target.
             # Write BOM-less UTF-8 (platform-major): Set-Content -Encoding utf8 on
             # Windows PowerShell 5.1 prepends a UTF-8 BOM (EF BB BF). The temp file
             # then replaces task_plan.md, so every phase-status call from PS 5.1
@@ -167,7 +167,9 @@ try {
             # UTF8Encoding constructed with $false emits no BOM on every PS version.
             $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
             [System.IO.File]::WriteAllLines($tmpFile, $out, $utf8NoBom)
-            Move-Item -LiteralPath $tmpFile -Destination $planFile -Force
+            # Move-Item -Force deletes the target before renaming, so writers still
+            # resolving the plan can find it missing. Replace has no such gap.
+            [System.IO.File]::Replace($tmpFile, $planFile, [NullString]::Value)
         }
     }
 } catch {
