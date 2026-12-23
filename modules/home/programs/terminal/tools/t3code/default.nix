@@ -481,7 +481,7 @@ in
 
           defaultModelSelection = lib.mkIf claudeCodeEnabled {
             instanceId = "claudeAgent";
-            model = "claude-opus-5-5";
+            model = "claude-opus-5-6";
           };
           # Threads that agents and workflows launch use this while the
           # default model's usage limit is exhausted.
@@ -499,7 +499,7 @@ in
             }
             {
               provider = "claudeAgent";
-              model = "claude-opus-5-5";
+              model = "claude-opus-5-6";
             }
             {
               provider = "codex";
@@ -515,15 +515,11 @@ in
             }
             {
               provider = "antigravity";
-              model = "gemini-4-carbon";
-            }
-            {
-              provider = "antigravity";
               model = "gemini-4-neon";
             }
             {
               provider = "antigravity";
-              model = "gemini-4-hydrogen";
+              model = "gemini-helium";
             }
             {
               provider = "antigravity";
