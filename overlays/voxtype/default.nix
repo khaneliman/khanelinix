@@ -53,7 +53,13 @@ _: final: prev: {
           ./profile-batch.patch
         ];
 
-      # The lockfile includes both the inherited Cargo patches and our patches.
+      # The lockfile includes both the inherited Cargo patches and our patches,
+      # plus security updates upstream's release does not carry. Dependabot
+      # cannot update it without a Cargo.toml, so refresh it with `cargo update`
+      # in the patched source.
+      postPatch = (old.postPatch or "") + ''
+        cp ${./Cargo.lock} Cargo.lock
+      '';
       cargoDeps = final.rustPlatform.importCargoLock {
         lockFile = ./Cargo.lock;
       };
