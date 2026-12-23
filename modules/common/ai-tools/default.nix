@@ -226,8 +226,6 @@ let
   allSkills = lib.filterAttrs isSkillDirectory (builtins.readDir skillsDir);
   skills = lib.mapAttrs (name: _: skillsDir + "/${name}") allSkills;
 
-  inherit (aiAgents) agents;
-
   systemSkillNames = {
     claudeCode = [
       "skill-creator"
@@ -278,15 +276,6 @@ let
       ];
       preferSystem = [
         "skill-creator"
-      ];
-    };
-
-    opencode = {
-      disablePluginSkills = [
-        "frontend-ui-ux"
-        "git-master"
-        "playwright"
-        "playwright-cli"
       ];
     };
 
@@ -377,7 +366,6 @@ in
   workerConcurrencyLimit = 2147483647;
 
   inherit
-    agents
     base
     claudeContextOverride
     codexContext
@@ -444,7 +432,6 @@ in
   };
 
   opencode = {
-    disabledPluginSkills = disabledPluginSkillsForHarness "opencode";
     skills = skillsForHarness "opencode";
     skillSources = skillsAttrsForHarness "opencode";
     renderAgents = aiAgents.toOpenCodeMarkdown;
