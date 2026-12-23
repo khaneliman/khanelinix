@@ -37,8 +37,8 @@
 +					terminalResponse = true
 +					reporter.ensurePublished(ctx)
 +				} else if useResponses {
- 					if gjson.ValidBytes(data) {
- 						switch gjson.GetBytes(data, "type").String() {
+ 					if ojson.ValidBytes(data) {
+ 						switch ojson.GetBytes(data, "type").String() {
  						case "response.completed", "response.incomplete":
 @@ -820,17 +823,21 @@
  }
@@ -216,7 +216,7 @@
 +					t.Error(err)
 +					return
 +				}
-+				if !gjson.GetBytes(body, "messages").IsArray() || gjson.GetBytes(body, "input").Exists() {
++				if !ojson.GetBytes(body, "messages").IsArray() || ojson.GetBytes(body, "input").Exists() {
 +					t.Errorf("chat request not translated: %s", body)
 +				}
 +				if tc.streaming {
@@ -268,7 +268,7 @@
 +				if err != nil {
 +					t.Fatal(err)
 +				}
-+				if gjson.GetBytes(result.Payload, "object").String() != "response" || !strings.Contains(string(result.Payload), "hello") {
++				if ojson.GetBytes(result.Payload, "object").String() != "response" || !strings.Contains(string(result.Payload), "hello") {
 +					t.Fatalf("nonstream not translated to Responses: %s", result.Payload)
 +				}
 +			}

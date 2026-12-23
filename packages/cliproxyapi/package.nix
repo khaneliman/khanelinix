@@ -8,22 +8,18 @@
 
 buildGoModule (finalAttrs: {
   pname = "cliproxyapi";
-  version = "7.3.12-3";
+  version = "8.1.35-0";
 
   src = fetchFromGitHub {
     owner = "kaitranntt";
     repo = "CLIProxyAPIPlus";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-/kP9lO9Zi/7sfYjWiJho8F1p4rSOZH8K1b6RgxOZiqE=";
+    hash = "sha256-ocqhoipSpZw/3BLuOLZhP61yDagH/n5b8CTPGOlKNyg=";
   };
 
-  # Agent SDK requests must not inherit the proxy's older CLI version.
-  patches = [
-    ./agent-sdk-client-version.patch
-    ./copilot-responses-compatibility.patch
-  ];
+  patches = [ ./copilot-responses-compatibility.patch ];
 
-  vendorHash = "sha256-P+0dbN+eKoOSBpJfo4hq86ZbWKUel+5biCBGgePm88k=";
+  vendorHash = "sha256-oRPCdh/a2uX0xsHCRQNG0VxXYRjmOB0biplo4407YH8=";
 
   subPackages = [ "cmd/server" ];
 
@@ -31,17 +27,16 @@ buildGoModule (finalAttrs: {
     "-s"
     "-w"
     "-X main.Version=${finalAttrs.version}"
-    "-X main.Commit=8f22abc"
-    "-X main.BuildDate=2026-10-13T17:54:25Z"
+    "-X main.Commit=49b3bc4"
+    "-X main.BuildDate=2026-12-22T17:52:30Z"
   ];
 
   preCheck = ''
     ${lib.optionalString stdenv.hostPlatform.isDarwin ''
-      go test -run '^TestClaudeRequestVersion$' ./internal/runtime/executor/helps
       go test -run '^$' ./internal/auth/copilot ./internal/runtime/executor
     ''}
     ${lib.optionalString (!stdenv.hostPlatform.isDarwin) ''
-      go test ./internal/auth/copilot ./internal/runtime/executor/helps ./internal/runtime/executor
+      go test ./internal/auth/copilot ./internal/runtime/executor
     ''}
   '';
 
