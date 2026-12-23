@@ -50,10 +50,10 @@ Use the smaller models for settled, narrow work: Luna for mechanical changes and
 reproductions, Haiku for focused checks, and Helium for noisy test runs. See the
 [Helium](routing-evidence-2026-12-23.md) and
 [Neon versus Carbon](routing-evidence-2026-12.md) comparisons. Hydrogen stays
-only as the noisy-validation fallback for gateway sessions, whose catalog did
-not serve Helium on December 23, 2026. Carbon and Gemini 3.8 Flash remain
-explicit-only. Flash uses the tiered gateway route. Neon uses High natively and
-XHigh at the gateway; do not treat these as identical effort levels.
+only as the noisy-validation fallback for clients that cannot serve Helium.
+Carbon and Gemini 3.8 Flash remain explicit-only. Flash uses the tiered gateway
+route. Neon uses High natively and XHigh at the gateway; do not treat these as
+identical effort levels.
 
 Antigravity's Orchestrator modes pair a planner model, which explores, writes
 the plan, and reviews progress, with a faster executor that searches, edits,

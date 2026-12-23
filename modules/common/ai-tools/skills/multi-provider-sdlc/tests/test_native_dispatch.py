@@ -158,23 +158,36 @@ class NativeDispatchTests(unittest.TestCase):
                 "id": "gemini-4-neon",
                 "options": [{"id": "thought_level", "values": levels}],
             },
+            {
+                "id": "gemini-helium",
+                "options": [{"id": "thought_level", "values": levels}],
+            },
         ]
         requests = [
-            self.t3_request(capabilities=catalog, subscription="google", task_type=task)
-            for task in ("plan or code review", "multimodal analysis")
+            (
+                self.t3_request(
+                    capabilities=catalog, subscription="google", task_type=task
+                ),
+                model,
+            )
+            for task, model in (
+                ("plan or code review", "gemini-4-neon"),
+                ("multimodal analysis", "gemini-4-neon"),
+                ("noisy validation", "gemini-helium"),
+            )
         ]
-        for request in requests:
+        for request, model in requests:
             with self.subTest(task=request["task_type"]):
                 self.assertEqual(
                     resolver.resolve(request)["target"],
                     {
                         "providerInstanceId": "work-google",
-                        "model": "gemini-4-neon",
+                        "model": model,
                         "options": {"thought_level": "high"},
                     },
                 )
         levels.clear()
-        for request in requests:
+        for request, _ in requests:
             with self.subTest(task=request["task_type"], levels="none"):
                 self.assertEqual(resolver.resolve(request)["status"], "blocked")
 

@@ -64,8 +64,10 @@ positives.
 
 ## Client limits
 
-- CLIProxyAPI's catalog had no Antigravity Helium entry on December 23, so
-  Hydrogen stays published as the next noisy-validation fallback. Remove it once
-  the gateway serves Helium.
+- CLIProxyAPI 7 lacked Antigravity Helium because it read a static catalog.
+  Version 8.1.35 lists the account's live models and serves it. Hydrogen stays
+  published as the next noisy-validation fallback.
+- Claude Code requests to Google models through the gateway returned 429 on
+  December 23 with quota available. Dispatch those through T3 or `agy`.
 - Antigravity still serves Claude at 5.5, so the `google-*` workers are
   unchanged.
