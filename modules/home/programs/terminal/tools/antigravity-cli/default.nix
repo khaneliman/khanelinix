@@ -49,9 +49,9 @@ in
         "agy-unsafe" = "agy --dangerously-skip-permissions";
 
         # Task shortcuts
-        "agy-deep" = "agy --model \"Gemini 4 Carbon (High)\"";
-        "agy-quick" = "agy --model \"Gemini 4 Hydrogen (High)\"";
-        "agy-nano" = "agy --model \"Gemini 4 Hydrogen (Low)\"";
+        "agy-deep" = "agy --model \"gemini-4-neon-xhigh\"";
+        "agy-quick" = "agy --model \"gemini-helium-high\"";
+        "agy-nano" = "agy --model \"gemini-helium-low\"";
       };
     };
 
