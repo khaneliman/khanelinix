@@ -44,7 +44,7 @@ class RouteModelTests(unittest.TestCase):
             "codex": "gpt-6.3-astra",
             "opencode": "openai/gpt-6.3-astra",
             "claude": "opus",
-            "copilot": "claude-opus-4.6",
+            "copilot": "claude-sonnet-5.6",
         }
         for provider, model in expected.items():
             result = resolver.resolve(self.request(provider=provider))
