@@ -22,20 +22,19 @@ on:
     # Run weekly to keep cache fresh
     - cron: "0 2 * * 0"
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Keep pushes from cancelling the weekly run, the only one that covers macOS.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build-dev-shells:
     name: Build dev shells on ${{ matrix.system }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.system == 'aarch64-darwin' && 'macos-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - system: x86_64-linux
-            os: ubuntu-latest
-          - system: aarch64-darwin
-            os: macos-latest
+        # macOS runners are scarce and jobs fail when none arrives in time, so
+        # build there only on the weekly schedule or by hand.
+        system: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["x86_64-linux", "aarch64-darwin"]' || '["x86_64-linux"]') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
