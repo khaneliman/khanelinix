@@ -20,6 +20,11 @@ updates:
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
+      # zone.js cannot patch Jasmine 7, so the tests crash on startup.
+      - dependency-name: "jasmine-core"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/jasmine"
+        update-types: ["version-update:semver-major"]
     groups:
       angular-dependencies:
         applies-to: version-updates
