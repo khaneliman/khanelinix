@@ -192,6 +192,8 @@ in
 
       services = {
         comfyui = lib.mkIf comfyuiEnabled {
+          # Stopping SwarmUI also releases the GPU.
+          partOf = [ "swarmui.service" ];
           preStart = lib.mkAfter ''
             ln -sfnT \
               ${cfg.package}/share/swarmui/src/BuiltinExtensions/ComfyUIBackend/ExtraNodes/SwarmComfyCommon \
@@ -209,7 +211,7 @@ in
             pkgs.git
           ]
           ++ lib.optional comfyuiEnabled pkgs.curl;
-          wantedBy = [ "multi-user.target" ];
+          # Started by hand, because it pulls in the on-demand ComfyUI backend.
           after = [
             "network-online.target"
           ]

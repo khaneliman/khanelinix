@@ -294,6 +294,9 @@ in
         };
       };
 
+      # Start on demand: an idle API on the desktop GPU invites unattended jobs.
+      services.comfyui.wantedBy = lib.mkForce [ ];
+
       services.comfyui.serviceConfig = {
         BindPaths = lib.mkIf (cfg.outputDir != null) [ cfg.outputDir ];
         MemoryHigh = "24G";
