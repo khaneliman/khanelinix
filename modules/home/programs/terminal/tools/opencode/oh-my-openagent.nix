@@ -11,7 +11,6 @@ let
   aiTools = import (lib.getFile "modules/common/ai-tools") {
     inherit lib;
   };
-  deliberateModel = "openai/gpt-6-luna";
 
   json = pkgs.formats.json { };
 in
@@ -97,7 +96,7 @@ in
               description = "Debugging, diagnosis, and deliberate investigation.";
             };
             unspecified-high = {
-              model = deliberateModel;
+              inherit (config.programs.opencode.settings) model;
               fallback_models = deliberateFallbackModels;
               description = "General engineering work that benefits from stronger reasoning.";
             };

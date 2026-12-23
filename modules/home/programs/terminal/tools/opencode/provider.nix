@@ -22,7 +22,9 @@ in
 {
   config = {
     programs.opencode.settings.provider = {
-      openai.models."gpt-6.3-astra".options.reasoningEffort = "medium";
+      openai.models = lib.genAttrs [ "gpt-6.3-astra" "gpt-6.2-sol" ] (_: {
+        options.reasoningEffort = "medium";
+      });
       cliproxyapi = lib.mkIf (config.khanelinix.services.cliproxyapi.enable or false) {
         models."claude-gpt-6.3-astra".options.reasoningEffort = "medium";
       };

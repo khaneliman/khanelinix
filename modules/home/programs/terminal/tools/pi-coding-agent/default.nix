@@ -121,7 +121,7 @@ in
         pi-deep = "pi --model openai-codex/gpt-6.3-astra --thinking high";
         pi-json = "pi --mode json";
         pi-print = "pi --print";
-        pi-quick = "pi --model openai-codex/gpt-6-luna --thinking low";
+        pi-quick = "pi --model openai-codex/gpt-6-luna --thinking medium";
         pi-read = "pi --tools read,grep,find,ls";
       };
     };
@@ -133,7 +133,7 @@ in
       models = lib.mkIf (localProviders != { }) { providers = localProviders; };
       settings = lib.recursiveUpdate {
         defaultProvider = "openai-codex";
-        defaultModel = "gpt-6-luna";
+        defaultModel = "gpt-6.2-sol";
         defaultThinkingLevel = "high";
         modelThinkingLevels = {
           "openai-codex/gpt-6.3-astra" = "medium";

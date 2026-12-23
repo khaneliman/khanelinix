@@ -28,7 +28,7 @@ let
     inherit lib pkgs;
     gatewayAvailable = config.khanelinix.services.cliproxyapi.enable or false;
   };
-  deliberateModel = "openai/gpt-6-luna";
+  deliberateModel = "openai/gpt-6.2-sol";
 in
 {
   imports = [
@@ -47,8 +47,8 @@ in
     xdg.configFile."opencode/cli.json".force = true;
 
     home.shellAliases = {
-      opencode-coding = "opencode --model openai/gpt-6-luna";
-      opencode-deep = "opencode --model ${deliberateModel}";
+      opencode-coding = "opencode --model ${deliberateModel}";
+      opencode-deep = "opencode --model openai/gpt-6.3-astra";
       opencode-nano = "opencode --model openai/gpt-6-luna";
       opencode-research = "opencode --agent plan --model ${deliberateModel}";
     }
