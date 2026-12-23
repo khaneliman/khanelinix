@@ -5,7 +5,18 @@ authors = ["Austin Horstman <khaneliman12@gmail.com>"]
 edition = "2018"
 
 [dependencies]
-actix-web = "4"
+# The defaults, with the maintained cookie 0.18 in place of cookie 0.16.
+actix-web = { version = "4.24", default-features = false, features = [
+  "compat",
+  "compress-brotli",
+  "compress-gzip",
+  "compress-zstd",
+  "cookies-0_18",
+  "http2",
+  "macros",
+  "unicode",
+  "ws",
+] }
 
 [dev-dependencies]
 actix-rt = "2"
