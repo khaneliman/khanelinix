@@ -285,6 +285,22 @@ in
     "amdgpu.enforce_isolation=1"
   ];
 
+  # Isolation stops ROCm queues whenever graphics work is pending and delays
+  # graphics while compute is active. Under a live desktop that starves ComfyUI
+  # and stalls rendering, so lift it only while ComfyUI runs.
+  systemd.services.comfyui.serviceConfig =
+    let
+      setIsolation =
+        value:
+        "+${pkgs.writeShellScript "amdgpu-isolation-${value}" ''
+          echo ${value} > /sys/bus/pci/devices/0000:0c:00.0/enforce_isolation
+        ''}";
+    in
+    {
+      ExecStartPre = [ (setIsolation "0") ];
+      ExecStopPost = [ (setIsolation "1") ];
+    };
+
   services = {
     displayManager.defaultSession = "hyprland";
     irqbalance.enable = false;
