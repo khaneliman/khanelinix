@@ -56,7 +56,7 @@ in
                     mountOptions = defaultBtrfsOpts;
                   };
                   "@kvm/workloads/build" = {
-                    mountpoint = "/mnt/kvm/workloads/build";
+                    mountpoint = "/home/${config.khanelinix.user.name}/.local/cache/build";
                     mountOptions = defaultBtrfsOpts;
                   };
                   "@kvm/workloads/comfyui" = {
