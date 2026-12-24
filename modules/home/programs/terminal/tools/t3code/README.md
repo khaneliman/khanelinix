@@ -8,9 +8,10 @@
    Home Manager starts new launchd jobs before removing old ones, so stopping
    the old job first avoids a temporary port and state-directory conflict.
 3. Activate the new system or Home Manager generation, then reopen the desktop.
-4. Run `t3 pair` on this host and open its desktop pairing link, or paste its
-   pairing URL into **Settings > Environments > Add environment**. Reuse an
-   existing paired connection if this service is already listed.
+4. Run `t3 pair` on this host and open its `App link`, or paste its pairing URL
+   into **Settings > Environments > Add environment**. Reuse an existing paired
+   connection if this service is already listed. On macOS, open the link after
+   step 3: the desktop binds `t3code://` to itself when it starts.
 
 Leave **Local environment** off and use the service's streamed browser for
 browser automation. Existing Electron website logins do not transfer to that
@@ -29,6 +30,10 @@ systemctl --user restart t3code
 Until then the server runs the previous build, and a newer client may report a
 version mismatch. macOS still restarts the server on activation: Home Manager
 reloads a launchd agent whenever its plist changes.
+
+The macOS desktop runs from Home Manager's copy of the app, which activation
+replaces in place. Restart the desktop after an activation that changes
+Electron.
 
 In that window `t3` on the path is newer than the running server. Subcommands
 that read or write server state, such as `t3 pair` and `t3 environment`, open
