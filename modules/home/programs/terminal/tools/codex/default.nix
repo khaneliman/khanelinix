@@ -366,9 +366,11 @@ in
         # imperative --write-codex-config step.
         mcp_servers =
           lib.optionalAttrs mcpModuleEnabled (
-            lib.mapAttrs (
-              name: policy: (codexMcpTransport.${name} or { }) // policy
-            ) aiTools.permissions.codexMcpServerPolicies
+            # A policy for a server this host does not declare would leave an
+            # entry with no transport, and Codex then rejects the whole file.
+            lib.mapAttrs (name: policy: codexMcpTransport.${name} // policy) (
+              lib.intersectAttrs codexMcpTransport aiTools.permissions.codexMcpServerPolicies
+            )
           )
           // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             node_repl = {
