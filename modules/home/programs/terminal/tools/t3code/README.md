@@ -56,6 +56,9 @@ one machine's cores. `khanelimac-m1` is a host kept for that.
    **Settings > Providers**.
 6. Record the address from `tailscale ip -4` as `tailscaleIp` in
    `systems/fleet-ssh-hosts.nix`.
+7. Add the id from its `~/.t3/userdata/environment-id`, with a weight, to
+   `loadBalancingWeights` in each host's home configuration. Without an entry
+   it counts as normal (50).
 
 A new machine has no projects. Add its checkouts from a paired client, or ask an
 agent on a linked machine to register them. On macOS the server is a login
