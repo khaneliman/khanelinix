@@ -7,9 +7,6 @@
 let
   cfg = config.khanelinix.services.cargo-sweep;
 
-  maxAgeDays = 14;
-  frequency = "weekly";
-
   # launchd discards output unless told where to put it.
   launchdLog = "${config.home.homeDirectory}/Library/Logs/cargo-sweep.log";
 
@@ -26,7 +23,7 @@ let
       roots=(${lib.escapeShellArgs cfg.roots})
       for root in "''${roots[@]}"; do
         [ -d "$root" ] || continue
-        cargo-sweep sweep --recursive --time ${toString maxAgeDays} "$@" "$root"
+        cargo-sweep sweep --recursive --time ${toString cfg.maxAgeDays} "$@" "$root"
       done
     '';
   };
@@ -39,9 +36,26 @@ in
       default = [ "${config.home.homeDirectory}/github" ];
       description = "Directories searched for Cargo projects.";
     };
+    maxAgeDays = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 5;
+      description = "Remove Cargo build artifacts older than this many days.";
+    };
+    frequency = lib.mkOption {
+      type = lib.types.str;
+      default = "daily";
+      description = ''
+        How often to sweep Cargo build artifacts.
+        ${lib.hm.darwin.intervalDocumentation}
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      (lib.hm.darwin.assertInterval "khanelinix.services.cargo-sweep.frequency" cfg.frequency pkgs)
+    ];
+
     home.packages = [ sweepCommand ];
 
     systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
@@ -54,9 +68,9 @@ in
       };
 
       timers.cargo-sweep = {
-        Unit.Description = "Remove old Cargo build artifacts ${frequency}";
+        Unit.Description = "Remove old Cargo build artifacts ${cfg.frequency}";
         Timer = {
-          OnCalendar = frequency;
+          OnCalendar = cfg.frequency;
           Persistent = true;
         };
         Install.WantedBy = [ "timers.target" ];
@@ -69,7 +83,7 @@ in
       domain = "user";
       config = {
         ProgramArguments = [ (lib.getExe sweepCommand) ];
-        StartCalendarInterval = lib.hm.darwin.mkCalendarInterval frequency;
+        StartCalendarInterval = lib.hm.darwin.mkCalendarInterval cfg.frequency;
         StandardOutPath = launchdLog;
         StandardErrorPath = launchdLog;
       };

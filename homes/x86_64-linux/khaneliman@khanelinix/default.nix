@@ -211,6 +211,11 @@ in
     };
 
     services = {
+      cargo-sweep = {
+        enable = true;
+        roots = [ "${config.home.homeDirectory}/Documents/github" ];
+      };
+
       sendspin = {
         enable = true;
         name = "Office Desktop";
