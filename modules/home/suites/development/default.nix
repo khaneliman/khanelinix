@@ -237,7 +237,6 @@ in
           khanelinix.codeburn
           code-review-graph
           hunk
-          lmstudio
           rtk
           semble
           sqlite
@@ -245,7 +244,8 @@ in
           tuicr
           workmux
           zat
-        ];
+        ]
+        ++ lib.optional (cfg.aiEnable && includes "standard") lmstudio;
 
       shellAliases = {
         # Nixpkgs
