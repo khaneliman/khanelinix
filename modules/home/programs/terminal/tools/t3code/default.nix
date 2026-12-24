@@ -211,18 +211,27 @@ in
         name = "t3-pair";
         runtimeInputs = [ pkgs.coreutils ];
         text = ''
-          label=$(uname -n)
-          label=''${label%%.*}
-
-          # t3 keeps the first --label, so caller flags override this default.
+          host=
           if [ "$#" -gt 0 ] && [ "''${1#-}" = "$1" ]; then
             host=$1
             shift
-            # ssh joins arguments into one remote shell command, so quote them.
-            exec ssh "$host" t3 pair --tailscale "''${@@Q}" --label "''${label@Q}"
           fi
 
-          exec t3 pair --tailscale "$@" --label "$label"
+          # t3 rejects a second --label, so add the default only without one.
+          case " $* " in
+            *" --label "* | *" --label="*) ;;
+            *)
+              label=$(uname -n)
+              set -- "$@" --label "''${label%%.*}"
+              ;;
+          esac
+
+          if [ -n "$host" ]; then
+            # ssh joins arguments into one remote shell command, so quote them.
+            exec ssh "$host" t3 pair --tailscale "''${@@Q}"
+          fi
+
+          exec t3 pair --tailscale "$@"
         '';
       };
 
