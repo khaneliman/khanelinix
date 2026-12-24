@@ -32,6 +32,20 @@ in
         defaultSopsFile = lib.getFile "secrets/khanelimac/default.yaml";
       };
     };
+
+    # Other hosts reach this one's T3 Code server through Tailscale Serve.
+    services.tailscale = {
+      enable = true;
+      daemon = true;
+    };
+
+    # System half of the home's agent tooling: managed Codex requirements.
+    suites.development = {
+      enable = true;
+      aiEnable = true;
+      # Only the Command Line Tools are installed.
+      developerDirectory = null;
+    };
   };
 
   networking = {
