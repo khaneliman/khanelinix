@@ -100,7 +100,10 @@ in
     };
 
     services = {
-      cargo-sweep = enabled;
+      cargo-sweep = {
+        enable = true;
+        buildDir = "/Volumes/BuildScratch/cargo";
+      };
       sops = {
         enable = true;
         defaultSopsFile = lib.getFile "secrets/khanelimac/khaneliman/default.yaml";

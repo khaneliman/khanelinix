@@ -214,6 +214,7 @@ in
       cargo-sweep = {
         enable = true;
         roots = [ "${config.home.homeDirectory}/Documents/github" ];
+        buildDir = "${config.home.homeDirectory}/.local/cache/build/cargo";
       };
 
       sendspin = {

@@ -193,6 +193,8 @@ in
   };
 
   system = {
+    defaults.CustomUserPreferences."com.apple.dt.Xcode".IDECustomDerivedDataLocation =
+      "/Volumes/BuildScratch/Xcode-DerivedData";
     primaryUser = "khaneliman";
     stateVersion = 7;
   };
