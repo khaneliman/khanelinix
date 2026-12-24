@@ -38,6 +38,7 @@
 
   "khanelimac-m1" = {
     hostname = "khanelimac-m1.local";
+    tailscaleIp = "100.68.177.17";
     username = "khaneliman";
     system = "darwin";
     gpgAgent = true;
