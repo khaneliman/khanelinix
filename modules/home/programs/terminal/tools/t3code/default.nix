@@ -396,7 +396,12 @@ in
           StandardOutPath = "${config.home.homeDirectory}/Library/Logs/t3code.out.log";
           StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/t3code.err.log";
           EnvironmentVariables = {
-            PATH = "/Applications/Tailscale.app/Contents/MacOS:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+            PATH =
+              # tailscaled's CLI, on a host that runs it in place of the app.
+              lib.optionalString (osConfig.services.tailscale.enable or false) (
+                lib.makeBinPath [ osConfig.services.tailscale.package ] + ":"
+              )
+              + "/Applications/Tailscale.app/Contents/MacOS:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
           };
           # As upstream's own agent: restart after any exit, and avoid the
           # throttling launchd applies to a Background job and its children.
