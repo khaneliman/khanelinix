@@ -67,12 +67,61 @@ in
                 "pnpm_11"
                 "pnpm_10"
               ];
+
+          # macOS takes a running app's identity from the bundle that holds
+          # its executable, and nixpkgs' bundle only launches the Electron.app
+          # in Electron's store path. The app then runs as "Electron" and, at
+          # every start, binds `t3code://` to the bundle id all store Electrons
+          # share. That binding outranks a scheme the bundle declares, so
+          # macOS opens links with a bare Electron. Home Manager copies links
+          # that leave a bundle as files, which makes its copy a whole Electron
+          # app. Running that copy's Electron gives the app its own identity.
+          wholeApp = pkgs.stdenv.hostPlatform.isDarwin && config.targets.darwin.copyApps.enable;
+          appName = "T3 Code (Beta)";
+          electronArg =
+            lib.findFirst (lib.hasPrefix "electron_") (throw "t3code package takes no electron_* argument")
+              (builtins.attrNames t3codeArgs);
+          electronContents = "${pkgs.${electronArg}}/Applications/Electron.app/Contents";
+          appElectron = pkgs.writeShellScriptBin "electron" ''
+            electron=${electronContents}
+            copied=${lib.escapeShellArg "${config.home.homeDirectory}/${config.targets.darwin.copyApps.directory}/${appName}.app/Contents"}
+            version="Frameworks/Electron Framework.framework/Resources/Info.plist"
+            # Another generation's copy may hold a different Electron.
+            if ${lib.getExe' pkgs.diffutils "cmp"} -s "$copied/$version" "$electron/$version"; then
+              electron=$copied
+            fi
+            exec "$electron/MacOS/Electron" "$@"
+          '';
+          overrides = {
+            ${pnpmArg} = pnpm;
+          }
+          // lib.optionalAttrs wholeApp { ${electronArg} = appElectron; };
         in
-        (package.override { ${pnpmArg} = pnpm; }).overrideAttrs (
+        (package.override overrides).overrideAttrs (
           old:
           let
             t3codeVersion =
               (builtins.fromJSON (builtins.readFile (inputs.t3code + "/apps/desktop/package.json"))).version;
+            appInfo = pkgs.writeText "t3code-info.plist" (
+              lib.generators.toPlist { escape = true; } {
+                CFBundleDisplayName = appName;
+                # The app binds its link scheme to this id, and nixpkgs'
+                # default contains spaces.
+                CFBundleIdentifier = "org.nixos.t3code";
+                CFBundleShortVersionString = t3codeVersion;
+                CFBundleVersion = t3codeVersion;
+                # The app-link schemes upstream's packaged app declares.
+                CFBundleURLTypes = [
+                  {
+                    CFBundleURLName = "T3 Code";
+                    CFBundleURLSchemes = [
+                      "t3code"
+                      "t3code-dev"
+                    ];
+                  }
+                ];
+              }
+            );
           in
           {
             src = inputs.t3code // {
@@ -131,6 +180,26 @@ in
             postBuild = (old.postBuild or "") + ''
               ${lib.getExe pkgs.nodejs} ${./prune-node-modules.mjs} "$PWD"
             '';
+            postInstall =
+              (old.postInstall or "")
+              + lib.optionalString wholeApp ''
+                app="$out/Applications/${appName}.app/Contents"
+                ln -s ${electronContents}/Frameworks "$app"
+                ln -s ${electronContents}/MacOS/Electron "$app/MacOS"
+                ln -s ${electronContents}/Resources/* "$app/Resources"
+                # Electron reads its own keys from the main bundle's Info.plist.
+                ${lib.getExe pkgs.python3} - "$app/Info.plist" ${electronContents}/Info.plist \
+                  "$app/Info.plist" ${appInfo} <<'EOF'
+                import plistlib, sys
+
+                merged = {}
+                for path in sys.argv[2:]:
+                    with open(path, "rb") as file:
+                        merged |= plistlib.load(file)
+                with open(sys.argv[1], "wb") as file:
+                    plistlib.dump(merged, file)
+                EOF
+              '';
             # Runtime dependencies contain prebuilt native artifacts. Scanning
             # the JavaScript-heavy closure with Darwin strip costs minutes.
             dontStrip = true;
