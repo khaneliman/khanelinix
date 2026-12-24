@@ -13,8 +13,15 @@ let
   fastNixGc = inputs.fast-nix-gc.packages.${pkgs.stdenv.hostPlatform.system}.default;
   gcInterval = [
     {
-      Weekday = 0;
       Hour = 3;
+      Minute = 15;
+    }
+  ];
+  # Keep optimise weekly: it scans ~2M link inodes and causes APFS contention.
+  optimiseInterval = [
+    {
+      Weekday = 0;
+      Hour = 4;
       Minute = 15;
     }
   ];
@@ -134,7 +141,7 @@ in
           gc = {
             automatic = lib.mkForce (!config.services.fast-nix-gc.automatic);
             interval = gcInterval;
-            options = "--delete-older-than 7d";
+            options = "--delete-older-than 3d";
           };
 
           optimise = {
@@ -143,7 +150,7 @@ in
             automatic = lib.mkForce (
               !applicationFirewallEnabled && !config.services.fast-nix-optimise.automatic
             );
-            interval = lib.map (entry: entry // { Hour = entry.Hour + 1; }) gcInterval;
+            interval = optimiseInterval;
           };
 
           settings = {
@@ -185,8 +192,8 @@ in
             automatic = true;
             package = fastNixGc;
             startCalendarInterval = gcInterval;
-            deleteOlderThan = "14d";
-            keepRecent = "7d";
+            deleteOlderThan = "3d";
+            keepRecent = "1d";
           };
 
           fast-nix-optimise = {
@@ -194,7 +201,7 @@ in
             automatic = true;
             package = if applicationFirewallEnabled then pkgs.fast-nix-optimise else fastNixGc;
             extraArgs = lib.optional applicationFirewallEnabled "--skip-executables";
-            startCalendarInterval = lib.map (entry: entry // { Hour = entry.Hour + 1; }) gcInterval;
+            startCalendarInterval = optimiseInterval;
           };
         };
       }

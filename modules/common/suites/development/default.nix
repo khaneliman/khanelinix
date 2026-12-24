@@ -16,9 +16,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # nix-direnv pins active devshell profiles directly as GC roots; keeping
+    # build-time outputs and derivations of every root retains hundreds of GiB
+    # of dead build dependencies across old generations.
     nix.settings = {
-      keep-derivations = true;
-      keep-outputs = true;
+      keep-derivations = false;
+      keep-outputs = false;
     };
 
     environment.etc = lib.mkIf cfg.aiEnable {
