@@ -52,8 +52,10 @@ one machine's cores. `khanelimac-m1` is a host kept for that.
    device. Within a minute the server publishes itself through Tailscale Serve.
 4. Link it from each machine whose agents should use it. See the next section.
 5. Run `t3-pair <host>` and paste the URL into **Settings > Environments > Add
-   environment** on each desktop or phone. Then sign in to its providers under
-   **Settings > Providers**.
+   environment** on each desktop or phone. The new machine's own desktop app
+   starts with no environments, because **Local environment** is off: on it,
+   run `t3-pair` for its own server and `t3-pair <other-host>` for each other
+   machine. Then sign in to its providers under **Settings > Providers**.
 6. Record the address from `tailscale ip -4` as `tailscaleIp` in
    `systems/fleet-ssh-hosts.nix`.
 7. Add the id from its `~/.t3/userdata/environment-id`, with a weight, to
