@@ -36,6 +36,31 @@ its database themselves and migrate it to their own version. Upstream only
 refuses when the orchestration protocol differs. Do not run them, or the
 `t3-pair` and `t3-link` helpers, until the server has restarted.
 
+# Adding a machine
+
+A second machine can run agent threads when builds, tests, and prompts outgrow
+one machine's cores. `khanelimac-m1` is a host kept for that.
+
+1. Enable the development suite with `aiEnable` in the host's home
+   configuration. That installs the agent CLIs and this service. On nix-darwin,
+   enable it in the system configuration too, for the managed Codex
+   requirements.
+2. Enable `khanelinix.services.tailscale`. On a Mac without Homebrew, add
+   `daemon = true` to run tailscaled from nixpkgs in place of the app.
+3. Deploy, then join the tailnet. With the daemon, run
+   `sudo tailscale up --operator="$USER"` and open the link it prints on any
+   device. Within a minute the server publishes itself through Tailscale Serve.
+4. Link it from each machine whose agents should use it. See the next section.
+5. Run `t3-pair <host>` and paste the URL into **Settings > Environments > Add
+   environment** on each desktop or phone. Then sign in to its providers under
+   **Settings > Providers**.
+6. Record the address from `tailscale ip -4` as `tailscaleIp` in
+   `systems/fleet-ssh-hosts.nix`.
+
+A new machine has no projects. Add its checkouts from a paired client, or ask an
+agent on a linked machine to register them. On macOS the server is a login
+agent: after a reboot it starts once the user logs in at the console.
+
 # Linking machines
 
 A link lets agents on one machine launch and drive threads on another. It needs
