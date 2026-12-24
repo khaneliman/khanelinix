@@ -86,7 +86,9 @@ in
       comfyui = {
         enable = true;
 
-        models = import ./comfyui-models.nix { inherit lib pkgs; };
+        # Keep model weights on nvme0n1p3 instead of bloating /nix/store on /.
+        modelsDir = "/var/lib/comfyui-models";
+        externalModels = import ./comfyui-models.nix { inherit lib; };
 
         # A sustained CyberRealistic queue coincided with an AMDGPU context loss.
         # The trigger is unconfirmed; reduce retained RAM and VRAM as conservative

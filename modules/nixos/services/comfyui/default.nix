@@ -18,7 +18,8 @@ let
     "tokenizer_config.json"
     "vocab.json"
   ];
-  hasClipSegBundle = lib.all (name: builtins.hasAttr name cfg.models) clipSegFiles;
+  allModelNames = lib.unique (builtins.attrNames cfg.models ++ builtins.attrNames cfg.externalModels);
+  hasClipSegBundle = lib.all (name: builtins.elem name allModelNames) clipSegFiles;
 
   userName = config.khanelinix.user.name;
   homeCfg = lib.khanelinix.hmUserConfig config;
@@ -48,12 +49,13 @@ let
     hash = "sha256-/ZwecgxTTMo9J1whdEJci8lEkOy/yP+UmjbpOAA3BvU=";
   };
 
-  # Realize models before activation. ComfyUI consumes the read-only store paths.
+  # Realize Nix-store models before activation. External models live in cfg.modelsDir.
   modelRoot = pkgs.linkFarm "comfyui-models" cfg.models;
 
-  extraModelPaths = (pkgs.formats.yaml { }).generate "comfyui-extra-model-paths.yaml" {
-    khanelinix = {
-      base_path = modelRoot;
+  mkModelSection =
+    basePath:
+    {
+      base_path = basePath;
       checkpoints = "checkpoints";
       diffusion_models = "diffusion_models";
       loras = "loras";
@@ -63,6 +65,100 @@ let
       vae = "vae";
     }
     // lib.optionalAttrs hasClipSegBundle { clipseg = "clipseg"; };
+
+  extraModelPaths = (pkgs.formats.yaml { }).generate "comfyui-extra-model-paths.yaml" (
+    lib.optionalAttrs (cfg.models != { }) {
+      khanelinix = mkModelSection modelRoot;
+    }
+    // lib.optionalAttrs (cfg.modelsDir != null) {
+      ${if cfg.models == { } then "khanelinix" else "khanelinix_external"} = mkModelSection cfg.modelsDir;
+    }
+  );
+
+  externalModelsManifest = (pkgs.formats.json { }).generate "comfyui-external-models.json" (
+    lib.mapAttrsToList (target: spec: {
+      inherit target;
+      inherit (spec) url hash;
+    }) cfg.externalModels
+  );
+
+  syncModelsCommand = pkgs.writeShellApplication {
+    name = "comfyui-sync-models";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+    ];
+    text = ''
+      models_dir=''${1:-${lib.escapeShellArg (toString cfg.modelsDir)}}
+      check_only=false
+      if [ "''${1-}" = "--check" ]; then
+        check_only=true
+        models_dir=''${2:-${lib.escapeShellArg (toString cfg.modelsDir)}}
+      fi
+
+      mkdir -p "$models_dir"
+      declare -A seen_by_hash=()
+      present=0
+      downloaded=0
+      linked=0
+      failed=0
+
+      sri_to_hex() {
+        local hash=$1
+        printf '%s' "''${hash#sha256-}" | base64 -d | od -An -tx1 | tr -d ' \n'
+      }
+
+      while IFS=$'\t' read -r target url hash; do
+        dest="$models_dir/$target"
+        expected=$(sri_to_hex "$hash")
+        if [ -f "$dest" ]; then
+          actual=$(sha256sum -- "$dest" | cut -d ' ' -f 1)
+          if [ "$actual" = "$expected" ]; then
+            seen_by_hash["$hash"]=$dest
+            present=$((present + 1))
+            continue
+          fi
+          printf 'Hash mismatch: %s (expected %s, got %s)\n' "$dest" "$expected" "$actual" >&2
+        fi
+
+        if [ "$check_only" = true ]; then
+          printf 'Missing or invalid: %s\n' "$dest" >&2
+          failed=$((failed + 1))
+          continue
+        fi
+
+        mkdir -p "$(dirname "$dest")"
+        if [ -n "''${seen_by_hash[$hash]:-}" ] && ln -f -- "''${seen_by_hash[$hash]}" "$dest" 2>/dev/null; then
+          linked=$((linked + 1))
+          printf 'Linked %s\n' "$target"
+          continue
+        fi
+
+        tmp="$dest.part"
+        printf 'Downloading %s\n' "$target"
+        if ! curl --fail --location --continue-at - --output "$tmp" -- "$url"; then
+          printf 'Failed to download %s\n' "$target" >&2
+          failed=$((failed + 1))
+          continue
+        fi
+        actual=$(sha256sum -- "$tmp" | cut -d ' ' -f 1)
+        if [ "$actual" != "$expected" ]; then
+          printf 'Downloaded hash mismatch for %s (expected %s, got %s)\n' "$target" "$expected" "$actual" >&2
+          rm -f -- "$tmp"
+          failed=$((failed + 1))
+          continue
+        fi
+        chmod 0644 -- "$tmp"
+        mv -f -- "$tmp" "$dest"
+        seen_by_hash["$hash"]=$dest
+        downloaded=$((downloaded + 1))
+      done < <(jq -r '.[] | [.target, .url, .hash] | @tsv' ${externalModelsManifest})
+
+      printf 'ComfyUI models: %d present, %d downloaded, %d linked, %d failed\n' \
+        "$present" "$downloaded" "$linked" "$failed"
+      [ "$failed" -eq 0 ]
+    '';
   };
 in
 {
@@ -88,6 +184,50 @@ in
         "diffusion_models/qwen_image_fp8_e4m3fn.safetensors". Each value is the
         fetched store path for that file. Weight curation is a host decision, so
         an empty set omits the extra model paths file and its flag.
+      '';
+    };
+
+    modelsDir = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      example = "/var/lib/comfyui-models";
+      description = ''
+        Directory holding externally managed ComfyUI model weights outside
+        `/nix/store`.
+
+        When set, ComfyUI and SwarmUI read weights from this directory through
+        extra model paths and read-only bind mounts instead of realizing them
+        into the Nix store.
+      '';
+    };
+
+    externalModels = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            url = lib.mkOption {
+              type = lib.types.str;
+              description = "Download URL for the model file.";
+            };
+            hash = lib.mkOption {
+              type = lib.types.str;
+              description = "Expected SRI sha256 hash of the model file.";
+            };
+            meta = lib.mkOption {
+              type = lib.types.attrsOf lib.types.anything;
+              default = { };
+              description = "License and provenance metadata for the model file.";
+            };
+          };
+        }
+      );
+      default = { };
+      description = ''
+        Declarative manifest of model weights stored in `modelsDir`.
+
+        Used to generate the `comfyui-sync-models` verification and download
+        helper and to expose subdirectory layout to SwarmUI without adding
+        multi-gigabyte weights to `/nix/store`.
       '';
     };
 
@@ -154,6 +294,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    environment.systemPackages = lib.optional (
+      cfg.modelsDir != null && cfg.externalModels != { }
+    ) syncModelsCommand;
+
     services.comfyui = {
       enable = true;
       # ComfyUI-GGUF also needs sentencepiece, which ComfyUI already depends on.
@@ -180,7 +324,9 @@ in
           "--disable-api-nodes"
         ]
         ++ lib.optional (!cfg.cacheNodeOutputs) "--cache-none"
-        ++ lib.optional (cfg.models != { }) "--extra-model-paths-config=${extraModelPaths}"
+        ++ lib.optional (
+          cfg.models != { } || cfg.modelsDir != null
+        ) "--extra-model-paths-config=${extraModelPaths}"
         ++ lib.optional (cfg.reserveVramGb != null) "--reserve-vram=${toString cfg.reserveVramGb}"
         ++ lib.optional (cfg.outputDir != null) "--output-directory=${cfg.outputDir}";
     };
@@ -190,13 +336,21 @@ in
       # read-only, and ProtectHome=tmpfs hides /home entirely. A bind mount is
       # applied after both, so it reaches through either one. ReadWritePaths
       # would not: under ProtectHome the tmpfs still shadows the target.
-      tmpfiles.settings = lib.mkIf (cfg.outputDir != null) {
-        "10-khanelinix-comfyui-output".${cfg.outputDir}.d = {
-          user = "comfyui";
-          group = cfg.outputGroup;
-          mode = "2775";
+      tmpfiles.settings =
+        lib.optionalAttrs (cfg.outputDir != null) {
+          "10-khanelinix-comfyui-output".${cfg.outputDir}.d = {
+            user = "comfyui";
+            group = cfg.outputGroup;
+            mode = "2775";
+          };
+        }
+        // lib.optionalAttrs (cfg.modelsDir != null) {
+          "10-khanelinix-comfyui-models".${cfg.modelsDir}.d = {
+            user = userName;
+            group = config.users.users.${userName}.group;
+            mode = "0755";
+          };
         };
-      };
 
       services.comfyui = {
         preStart = lib.mkAfter ''
@@ -289,6 +443,7 @@ in
 
         serviceConfig = {
           BindPaths = lib.mkIf (cfg.outputDir != null) [ cfg.outputDir ];
+          BindReadOnlyPaths = lib.optional (cfg.modelsDir != null) cfg.modelsDir;
           MemoryHigh = "24G";
           MemoryMax = "26G";
           MemorySwapMax = 0;

@@ -18,9 +18,14 @@ let
 
   comfyuiEnabled = config.khanelinix.services.comfyui.enable;
   comfyuiModels = config.khanelinix.services.comfyui.models;
-  comfyuiModelRoot = pkgs.linkFarm "comfyui-models" comfyuiModels;
+  comfyuiModelsDir = config.khanelinix.services.comfyui.modelsDir;
+  comfyuiExternalModels = config.khanelinix.services.comfyui.externalModels;
+  comfyuiModelRoot =
+    if comfyuiModels != { } then pkgs.linkFarm "comfyui-models" comfyuiModels else comfyuiModelsDir;
   comfyuiUrl = lib.removeSuffix "/" cfg.comfyuiUrl;
-  modelNames = builtins.attrNames comfyuiModels;
+  modelNames = lib.unique (
+    builtins.attrNames comfyuiModels ++ builtins.attrNames comfyuiExternalModels
+  );
   outputPath = if cfg.outputDir == null then "Output" else toString cfg.outputDir;
 
   hasModelDir = dir: lib.any (lib.hasPrefix "${dir}/") modelNames;
@@ -255,7 +260,7 @@ in
             ln -sfnT ../../src/Extensions ${runtimeName}/src/Extensions
             ln -sfnT ../Models ${runtimeName}/Models
             ln -sfnT ../Output ${runtimeName}/Output
-            ${lib.optionalString comfyuiEnabled ''
+            ${lib.optionalString (comfyuiEnabled && comfyuiModelRoot != null) ''
               # Keep the settings path stable when the declarative model set changes.
               ln -sfnT ${comfyuiModelRoot} Models/khanelinix
             ''}
@@ -304,6 +309,7 @@ in
           serviceConfig = {
             Type = "exec";
             BindPaths = lib.mkIf (cfg.outputDir != null) [ cfg.outputDir ];
+            BindReadOnlyPaths = lib.optional (comfyuiEnabled && comfyuiModelsDir != null) comfyuiModelsDir;
             ExecStart = lib.concatStringsSep " " [
               (lib.getExe swarmuiLauncher)
               "--data_dir /var/lib/swarmui/Data"

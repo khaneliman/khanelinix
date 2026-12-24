@@ -1,4 +1,4 @@
-{ lib, pkgs }:
+{ lib }:
 # This host's curated Qwen image, Qwen edit, MiniMax H3, and Wan video weights.
 let
   # nixpkgs has no OpenRAIL license attribute. Use restrictions make the
@@ -34,13 +34,10 @@ let
 in
 lib.mapAttrs
   (
-    target: source:
-    pkgs.fetchurl (
-      lib.recursiveUpdate {
-        name = baseNameOf target;
-        meta.license = lib.licenses.asl20;
-      } source
-    )
+    _target: source:
+    lib.recursiveUpdate {
+      meta.license = lib.licenses.asl20;
+    } source
   )
   {
     # SwarmClipSeg otherwise downloads these files into mutable ComfyUI state

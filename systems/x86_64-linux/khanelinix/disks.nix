@@ -55,6 +55,18 @@ in
                     mountpoint = "/mnt/kvm";
                     mountOptions = defaultBtrfsOpts;
                   };
+                  "@kvm/workloads/build" = {
+                    mountpoint = "/mnt/kvm/workloads/build";
+                    mountOptions = defaultBtrfsOpts;
+                  };
+                  "@kvm/workloads/comfyui" = {
+                    mountpoint = "/var/lib/comfyui";
+                    mountOptions = defaultBtrfsOpts;
+                  };
+                  "@kvm/workloads/comfyui-models" = {
+                    mountpoint = "/var/lib/comfyui-models";
+                    mountOptions = defaultBtrfsOpts;
+                  };
                   "@kvm/workloads/ollama" = {
                     mountpoint = "/var/lib/private/ollama";
                     mountOptions = defaultBtrfsOpts;
