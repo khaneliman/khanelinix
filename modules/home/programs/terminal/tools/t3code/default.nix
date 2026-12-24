@@ -268,6 +268,7 @@ in
       storageGcCommand = pkgs.writeShellApplication {
         name = "t3code-storage-gc";
         runtimeInputs = [
+          pkgs.btrfs-progs
           pkgs.coreutils
           pkgs.findutils
           pkgs.gawk

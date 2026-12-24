@@ -1,4 +1,5 @@
 import os
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -326,6 +327,46 @@ class StorageGcTests(unittest.TestCase):
         write(self.repo / "target" / ".rustc_info.json")
         age_tree(write(self.repo / "target" / "old-run" / "frame.png").parent, 20 * DAY)
         self.assertNotIn("Would remove", self.run_gc("--dry-run", cwd=self.repo))
+
+    def test_nested_btrfs_subvolumes_are_removed(self):
+        if shutil.which("btrfs") is None:
+            self.skipTest("btrfs command not available")
+        fs_parent = self.root
+        if subprocess.run(["stat", "-f", "-c", "%T", str(fs_parent)], capture_output=True, text=True).stdout.strip() != "btrfs":
+            cache_dir = Path.home() / ".cache"
+            if not cache_dir.is_dir():
+                self.skipTest("no btrfs directory available for test")
+            if subprocess.run(["stat", "-f", "-c", "%T", str(cache_dir)], capture_output=True, text=True).stdout.strip() != "btrfs":
+                self.skipTest("test filesystem is not btrfs")
+            fs_parent = cache_dir
+
+        with tempfile.TemporaryDirectory(dir=fs_parent) as extra:
+            repo = Path(extra).resolve() / "project"
+            repo.mkdir()
+            git("init", "--quiet", "--initial-branch=main", cwd=repo)
+            git("config", "user.name", "Test", cwd=repo)
+            git("config", "user.email", "test@example.com", cwd=repo)
+            write(repo / "tracked.txt", "base\n")
+            write(repo / ".gitignore", "/target/\n")
+            git("add", "tracked.txt", ".gitignore", cwd=repo)
+            git("commit", "--quiet", "-m", "base", cwd=repo)
+            self.projects(("INSERT INTO projection_projects VALUES (?, ?)", [(str(repo), None)]))
+
+            target = repo / "target"
+            write(target / ".rustc_info.json")
+            run_dir = target / "old-run"
+            run_dir.mkdir()
+            outer_sub = run_dir / "outer"
+            inner_sub = outer_sub / "inner"
+            subprocess.run(["btrfs", "subvolume", "create", str(outer_sub)], check=True, capture_output=True)
+            subprocess.run(["btrfs", "subvolume", "create", str(inner_sub)], check=True, capture_output=True)
+            frozen = write(inner_sub / "ro" / "artifact.bin", "data").parent
+            age_tree(run_dir, 20 * DAY)
+            frozen.chmod(0o555)
+
+            output = self.run_gc()
+            self.assertIn(f"Removed {run_dir} (folder idle 14+ days", output)
+            self.assertFalse(run_dir.exists())
 
 
 if __name__ == "__main__":

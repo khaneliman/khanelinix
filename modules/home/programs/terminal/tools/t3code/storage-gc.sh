@@ -98,6 +98,30 @@ cargo_cache_locked() {
     return 1
 }
 
+# Btrfs subvolumes have inode 256 and a distinct st_dev, so -xdev and
+# --one-file-system skip them. Delete them deepest-first; skip mountpoints so
+# a bind-mounted filesystem is never removed.
+remove_btrfs_subvolumes() {
+    local dir=$1 root_mnt subvol subvol_mnt
+    local subvols=()
+    [ "$(stat -f -c %T -- "$dir" 2>/dev/null)" = btrfs ] || return 0
+    root_mnt=$(findmnt -T "$dir" -no TARGET 2>/dev/null) || return 0
+    mapfile -d '' subvols < <(find "$dir" -depth -type d -inum 256 -print0 2>/dev/null)
+    for subvol in "${subvols[@]}"; do
+        [ -d "$subvol" ] || continue
+        [ "$subvol" != "$root_mnt" ] || continue
+        subvol_mnt=$(findmnt -T "$subvol" -no TARGET 2>/dev/null) || continue
+        [ "$subvol_mnt" = "$root_mnt" ] || continue
+        if command -v btrfs >/dev/null 2>&1 && btrfs subvolume delete -- "$subvol" >/dev/null 2>&1; then
+            continue
+        fi
+        # Without user_subvol_rm_allowed, btrfs subvolume delete returns EPERM.
+        # Linux 4.18+ allows unprivileged rmdir on empty subvolumes (rmdir_subvol).
+        find "$subvol" -xdev -type d ! -perm -u+w -exec chmod u+w -- {} + || return 1
+        rm -rf --one-file-system -- "$subvol" || return 1
+    done
+}
+
 remove_dir() {
     local dir=$1 reason=$2 size
     size=$(du -sb -- "$dir" | cut -f1) || return 1
@@ -107,7 +131,8 @@ remove_dir() {
     fi
     # Agents freeze some run output read-only; rm needs writable directories.
     find "$dir" -xdev -type d ! -perm -u+w -exec chmod u+w -- {} + || return 1
-    rm -rf --one-file-system -- "$dir" || return 1
+    remove_btrfs_subvolumes "$dir" || return 1
+    [ ! -e "$dir" ] || rm -rf --one-file-system -- "$dir" || return 1
     dir=$dir reason=$reason size=$size awk 'BEGIN { printf "Removed %s (%s, %.1f GiB)\n", ENVIRON["dir"], ENVIRON["reason"], ENVIRON["size"] / 2^30 }'
 }
 
