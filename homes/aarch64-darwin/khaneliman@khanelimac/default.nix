@@ -129,6 +129,8 @@ in
       "9543d727-e5f3-416d-8b29-7b09efc9d529" = 100;
       # khanelimac: less often.
       "e1219191-0509-4bd7-8b5f-9df9f99709bd" = 25;
+      # khanelimac-m1: normal.
+      "afae7440-1876-4f0e-991a-d2161bcc53d3" = 50;
     };
   };
 
