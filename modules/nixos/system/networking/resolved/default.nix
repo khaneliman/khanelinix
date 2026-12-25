@@ -32,7 +32,10 @@ in
           ];
         }
         // lib.optionalAttrs config.services.avahi.enable {
-          MulticastDNS = "no";
+          # Avahi stays the responder. Nix resolves hosts through files and
+          # dns alone, skipping nss-mdns, so resolved has to answer .local
+          # names for the fleet's LAN caches to resolve.
+          MulticastDNS = "resolve";
         };
       };
     };
