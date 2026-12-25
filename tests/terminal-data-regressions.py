@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 root = pathlib.Path(__file__).resolve().parent.parent
 nixpkgs = pathlib.Path(sys.argv[1]).resolve()
@@ -167,8 +168,19 @@ assert len(fallbacks) == 2
 assert {(directory / "compact-summary.txt").read_text() for directory in fallbacks} == {
     f"fallback {session}\n" for session in sessions
 }
+# Backups older than 3 days are pruned on compaction; newer ones stay.
+stale_dir = backup_root / "compact-stale-20261001-000000-AAAAAA"
+recent_dir = backup_root / "compact-recent-20261009-000000-BBBBBB"
+stale_dir.mkdir()
+recent_dir.mkdir()
+now = time.time()
+os.utime(stale_dir, (now - 4 * 86400, now - 4 * 86400))
+os.utime(recent_dir, (now - 2 * 86400, now - 2 * 86400))
+invoke("pre", "session-c", **fields["session-a"])
+assert not stale_dir.exists()
+assert recent_dir.exists()
 print(
-    "PASS: concurrent pre/post pairing, repeated session, custom PostCompact fallback"
+    "PASS: concurrent pre/post pairing, repeated session, custom PostCompact fallback, 3d pruning"
 )
 
 # Compile the exact POSIX Quote body from the supplied pinned lazygit source,

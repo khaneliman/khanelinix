@@ -171,8 +171,8 @@ in
       )
     );
 
-    systemd.user = mkIf (cfg.quotaWarmup.enable && pkgs.stdenv.hostPlatform.isLinux) {
-      services.ai-quota-warmup-claude = {
+    systemd.user = mkIf pkgs.stdenv.hostPlatform.isLinux {
+      services.ai-quota-warmup-claude = mkIf cfg.quotaWarmup.enable {
         Unit.Description = "Warm Claude CLI quota window";
         Service = {
           Type = "oneshot";
@@ -196,7 +196,7 @@ in
           TimeoutStartSec = "2min";
         };
       };
-      timers.ai-quota-warmup-claude = {
+      timers.ai-quota-warmup-claude = mkIf cfg.quotaWarmup.enable {
         Unit.Description = "Warm Claude quota every 5h1m";
         Timer = {
           # Re-arm after every user-manager restart, not a past calendar date.
@@ -207,6 +207,11 @@ in
         };
         Install.WantedBy = [ "timers.target" ];
       };
+      # PreCompact prunes context-backups during compaction; tmpfiles acts as a
+      # backstop during idle periods so old transcripts still expire.
+      tmpfiles.rules = [
+        "e ${config.xdg.dataHome}/claude-code/context-backups - - - 3d"
+      ];
     };
 
     # Install Claude icon for notifications

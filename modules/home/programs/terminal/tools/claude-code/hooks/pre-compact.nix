@@ -5,6 +5,12 @@
   ...
 }:
 let
+  copyTranscript =
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      ''{ /bin/cp -c "$transcript_path" "$backup_dir/transcript.jsonl" || cp "$transcript_path" "$backup_dir/transcript.jsonl"; } 2>/dev/null || true''
+    else
+      ''cp --reflink=auto "$transcript_path" "$backup_dir/transcript.jsonl" 2>/dev/null || true'';
+
   preCompact = pkgs.writeShellApplication {
     name = "claude-pre-compact-backup";
     runtimeInputs = [
@@ -34,7 +40,7 @@ let
       } >> "$metadata_file"
 
       if [ -n "$transcript_path" ] && [ -f "$transcript_path" ]; then
-        cp "$transcript_path" "$backup_dir/transcript.jsonl" 2>/dev/null || true
+        ${copyTranscript}
         echo "Transcript backup: $backup_dir/transcript.jsonl" >> "$metadata_file"
       fi
 
@@ -48,10 +54,11 @@ let
         git diff --name-only HEAD 2>/dev/null || echo "N/A"
       } >> "$metadata_file"
 
-      # A backup only helps while its session is recent, and nothing else
-      # removes them.
+      # A backup only helps while its session is recent; full transcripts stay
+      # under configDir for cleanupPeriodDays. 4320 minutes = 3 days, matching
+      # the systemd tmpfiles backstop.
       find "$backup_root" -mindepth 1 -maxdepth 1 \
-        \( -name 'compact-*' -o -name '.latest-*' \) -mtime +30 \
+        \( -name 'compact-*' -o -name '.latest-*' \) -mmin +4320 \
         -exec rm -rf {} + 2>/dev/null || true
     '';
   };
