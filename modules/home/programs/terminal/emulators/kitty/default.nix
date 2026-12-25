@@ -443,9 +443,12 @@ in
             ''launch zsh -lc 'sesh connect "$(basename "$(pwd)")"' ''
           else
             "launch";
+        # kitty runs session commands without a shell, so $(...) reaches the
+        # program unexpanded; only a command that starts a shell can use it.
         projectCmd =
+          project: dir:
           if zellijEnabled then
-            ''launch zellij --layout dev attach --create "$(basename "$(pwd)")" options --default-cwd "$(pwd)"''
+            "launch zellij --layout dev attach --create ${project} options --default-cwd ${dir}"
           else if seshCfg.enable then
             ''launch zsh -lc 'sesh connect "$(basename "$(pwd)")"' ''
           else
@@ -456,11 +459,17 @@ in
           [
             (lib.optionalString (!zellijEnabled) "cd ${config.home.homeDirectory}/khanelinix\n" + rootCmd)
           ]
-          ++ map (project: ''
-            new_tab ${project}
-            cd ${config.khanelinix.user.workspaceDirectory}/${project}
-            ${projectCmd}
-          '') seshCfg.pinnedProjects
+          ++ map (
+            project:
+            let
+              dir = "${config.khanelinix.user.workspaceDirectory}/${project}";
+            in
+            ''
+              new_tab ${project}
+              cd ${dir}
+              ${projectCmd project dir}
+            ''
+          ) seshCfg.pinnedProjects
         );
       };
   };
