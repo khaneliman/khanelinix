@@ -236,7 +236,13 @@ in
 
   config = lib.mkMerge [
     (mkIf (config.stylix.enable or false) {
-      stylix.targets.vicinae.enable = lib.mkIf graphical.launchers.vicinae.enable false;
+      stylix.targets = {
+        # Home Manager renamed wayland.windowManager.river to river-classic,
+        # but the stylix target still writes the old option. Drop this once
+        # stylix updates the target (nix-community/stylix#2582).
+        river.enable = false;
+        vicinae.enable = lib.mkIf graphical.launchers.vicinae.enable false;
+      };
     })
     (mkIf (isLinux && (config.stylix.enable or false)) {
       khanelinix.theme.gtk.cursor = mkIf ((config.stylix.cursor or null) != null) {
