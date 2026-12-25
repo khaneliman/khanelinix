@@ -28,8 +28,14 @@ in
             # start each workspace's app then; keep those apps out of
             # startupCommands or they launch twice.
             emptyWorkspaceCommands = {
-              # Code
-              "3" = "kitty zellij";
+              # Code. Run directly instead of as a service: kitty has no
+              # window rule, so only Hyprland's own child takes the
+              # workspace placement the handler requests.
+              "3" =
+                if config.xdg.configFile ? "kitty/nix.conf" then
+                  "kitty --session ${config.xdg.configHome}/kitty/nix.conf"
+                else
+                  "kitty zellij";
 
               "special:scratchpad" = "kitty";
             }
