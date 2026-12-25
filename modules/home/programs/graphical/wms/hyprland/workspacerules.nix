@@ -2,6 +2,7 @@
   config,
   lib,
 
+  osConfig ? { },
   ...
 }:
 let
@@ -20,18 +21,29 @@ in
             # ░▀░▀░▀▀▀░▀░▀░▀░▀░▀▀▀░▀░░░▀░▀░▀▀▀░▀▀▀░░░▀▀▀░▀▀▀░▀░▀░▀░░░▀▀▀░▀▀▀
             ##
 
+            mkBackgroundCommand = lib.khanelinix.uwsmApp osConfig { slice = "b"; };
+
             # Command to run when the workspace is created without windows.
+            # Persistent workspaces are all created at login, so these also
+            # start each workspace's app then; keep those apps out of
+            # startupCommands or they launch twice.
             emptyWorkspaceCommands = {
               # Code
               "3" = "kitty zellij";
-              # Gaming
-              "4" = "steam";
-              # Messaging
-              "5" = "discord";
-              # Mail
-              "6" = "thunderbird";
 
               "special:scratchpad" = "kitty";
+            }
+            # Gaming
+            // lib.optionalAttrs (osConfig.programs.steam.enable or false) {
+              "4" = mkBackgroundCommand (lib.getExe osConfig.programs.steam.package);
+            }
+            # Messaging
+            // lib.optionalAttrs config.programs.vesktop.enable {
+              "5" = mkBackgroundCommand (lib.getExe config.programs.vesktop.package);
+            }
+            # Mail
+            // lib.optionalAttrs config.programs.thunderbird.enable {
+              "6" = mkBackgroundCommand "thunderbird";
             };
           in
           [

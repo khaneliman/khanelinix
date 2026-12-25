@@ -32,6 +32,8 @@ in
     khanelinix.programs.graphical.wms.hyprland.startupCommands =
       let
         mkStartCommand = lib.khanelinix.uwsmApp osConfig;
+        # Steam, Vesktop, and Thunderbird start from workspacerules.nix when
+        # their workspace is created at login.
         appCommands =
           # Regular applications (app-graphical.slice) - actively used, interactive
           (
@@ -39,18 +41,11 @@ in
               (mkStartCommand "${getExe config.programs.firefox.package}")
             ]
             # Background applications (background-graphical.slice) - communication clients, often idle
-            ++ lib.optionals config.programs.vesktop.enable [
-              (mkStartCommand { slice = "b"; } "${getExe config.programs.vesktop.package}")
-            ]
-            ++ lib.optionals (osConfig.programs.steam.enable or false) [
-              (mkStartCommand { slice = "b"; } "${getExe osConfig.programs.steam.package}")
-            ]
             ++ lib.optionals (config.khanelinix.suites.social.enable && socialIncludes "standard") [
               (mkStartCommand { slice = "b"; } "element-desktop")
             ]
             ++ lib.optionals (config.khanelinix.suites.business.enable && businessIncludes "standard") [
               (mkStartCommand { slice = "b"; } "teams-for-linux")
-              (mkStartCommand { slice = "b"; } "thunderbird")
             ]
             # System services and utilities (background-graphical.slice)
             ++ lib.optionals (osConfig.services.hardware.openrgb.enable or false) [
