@@ -30,6 +30,24 @@ in
     "amdgpu.gpu_recovery=1"
   ];
 
+  # The XL2420G's G-SYNC module rejects amdgpu's EDID read on DisplayPort
+  # (drm/amd#927), leaving one 640x480 mode. Load the EDID from firmware.
+  # `e` forces DP-3 on: amdgpu otherwise probes DDC first and never reaches
+  # the override. DP-3 then reports connected even with nothing attached.
+  hardware.display = {
+    edid.linuxhw.XL2420G = [
+      "XL2420G"
+      "2E7C0DC569A3"
+    ];
+    outputs.DP-3 = {
+      edid = "XL2420G.bin";
+      mode = "e";
+    };
+  };
+
+  # amdgpu loads in the initrd, before the root firmware path exists.
+  boot.initrd.extraFirmwarePaths = [ "edid/XL2420G.bin" ];
+
   khanelinix = {
     nix = enabled;
 
