@@ -18,6 +18,9 @@ in
       # Vesktop/Vencord documentation
       # See: https://vencord.dev/
       enable = true;
+      # Vesktop atomically rewrites settings.json on load/unload for runtime
+      # values like splashColor and splashBackground, replacing store symlinks.
+      mutableSettings = true;
       # Home Manager's vencord.useSystem only overrides the entry in home.packages,
       # not config.programs.vesktop.package that WM autostart modules read.
       package = pkgs.vesktop.override { withSystemVencord = true; };
