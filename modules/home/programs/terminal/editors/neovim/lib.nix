@@ -35,8 +35,8 @@ in
       }) packageNames
     );
 
-  # For each nixvim dependency, resolve its actual package name and check
-  # if it's already installed in home.packages.
+  # For each enabled nixvim dependency, resolve its actual package name and
+  # check if it's already installed in home.packages.
   dependenciesToDisable =
     {
       lib,
@@ -47,6 +47,9 @@ in
       deps = khanelivimConfiguration.config.dependencies;
     in
     builtins.filter (
-      name: builtins.hasAttr (lib.getName deps.${name}.package) installedPackageNameSet
+      name:
+      deps.${name}.enable
+      && deps.${name}.package != null
+      && builtins.hasAttr (lib.getName deps.${name}.package) installedPackageNameSet
     ) (builtins.attrNames deps);
 }
