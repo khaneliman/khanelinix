@@ -26,9 +26,15 @@ in
       graphical = {
         addons.mangohud.enableSessionWide = false;
 
-        # 32 GB host and a modpack habit; the 4 GiB default heap stutters on
-        # large packs.
-        apps.prismlauncher.maxMemoryMiB = 8192;
+        apps = {
+          claude-desktop.enable = false;
+          codex-desktop.enable = false;
+          # 32 GB host and a modpack habit; the 4 GiB default heap stutters on
+          # large packs.
+          prismlauncher.maxMemoryMiB = 8192;
+        };
+
+        editors.antigravity.enable = false;
 
         browsers = {
           firefox = {
@@ -89,7 +95,11 @@ in
         tools = {
           # No need for all these on his computer
           carapace.enable = false;
+          codexbar.enable = false;
+          github-copilot-cli.enable = false;
           jujutsu.enable = false;
+          opencode.enable = false;
+          pi-coding-agent.enable = false;
           topgrade.enable = false;
 
           git = {
@@ -106,6 +116,8 @@ in
     };
 
     services = {
+      cliproxyapi.enable = false;
+
       ludusavi = {
         enable = true;
         backupDirectory = "/mnt/austinserver/data/backups/bruddynix";
@@ -125,8 +137,11 @@ in
     suites = {
       business.enable = false;
 
+      # Runs T3 Code agent threads without desktop AI apps, local models, or
+      # gateway harnesses.
       development = {
         enable = true;
+        aiEnable = true;
         nixEnable = true;
       };
 

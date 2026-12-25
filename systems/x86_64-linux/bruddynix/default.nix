@@ -48,6 +48,11 @@ in
   # amdgpu loads in the initrd, before the root firmware path exists.
   boot.initrd.extraFirmwarePaths = [ "edid/XL2420G.bin" ];
 
+  users = {
+    manageLingering = true;
+    users.${config.khanelinix.user.name}.linger = true;
+  };
+
   khanelinix = {
     nix = enabled;
 
@@ -92,6 +97,8 @@ in
     services = {
       avahi = enabled;
       geoclue = enabled;
+      ollama.enable = false;
+      ollama-ui.enable = false;
       power = enabled;
       printing = enabled;
 
@@ -108,6 +115,13 @@ in
       #   sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
       #   defaultSopsFile = lib.getFile "secrets/bruddynix/default.yaml";
       # };
+    };
+
+    # System half of the home's agent tooling: managed Codex requirements,
+    # T3 Code policy, and memory/OOM protection.
+    suites.development = {
+      enable = true;
+      aiEnable = true;
     };
 
     system = {
