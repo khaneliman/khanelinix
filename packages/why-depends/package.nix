@@ -10,6 +10,7 @@ python3Packages.buildPythonApplication rec {
   version = "0.1.0";
 
   format = "other"; # since it's not using setuptools/pyproject.toml
+  dontCheckPythonMetadata = true;
 
   src = ./why-depends.py;
   dontUnpack = true;

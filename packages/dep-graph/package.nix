@@ -11,6 +11,7 @@ python3Packages.buildPythonApplication rec {
   version = "0.1.0";
 
   format = "other";
+  dontCheckPythonMetadata = true;
 
   src = ./dep-graph.py;
   dontUnpack = true;
