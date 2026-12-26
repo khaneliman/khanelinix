@@ -445,6 +445,81 @@ _: {
             );
           };
 
+        wake =
+          let
+            hosts = import ../systems/fleet-ssh-hosts.nix;
+            wakeHosts = lib.filterAttrs (_: cfg: cfg ? wakeMac) hosts;
+
+            formatRow =
+              name: cfg:
+              let
+                pad =
+                  str: n:
+                  let
+                    s = toString str;
+                    diff = n - (lib.stringLength s);
+                  in
+                  if diff > 0 then s + lib.concatStrings (lib.genList (_: " ") diff) else "${s} ";
+              in
+              "${pad name 15}${cfg.wakeMac}";
+
+            hostTable = lib.concatStringsSep "\n" (
+              [ "NAME           MAC" ] ++ lib.mapAttrsToList formatRow wakeHosts
+            );
+
+            hostCases = lib.concatStringsSep "\n" (
+              lib.mapAttrsToList (name: cfg: ''
+                "${name}")
+                  target_mac="${cfg.wakeMac}"
+                  ;;
+              '') wakeHosts
+            );
+          in
+          {
+            type = "app";
+            meta.description = "Send a Wake-on-LAN/WLAN magic packet to a fleet host";
+            program = lib.getExe (
+              pkgs.writeShellApplication {
+                name = "wake";
+                meta = {
+                  mainProgram = "wake";
+                  description = "Send a Wake-on-LAN/WLAN magic packet to a fleet host";
+                };
+                runtimeInputs = [ pkgs.wakeonlan ];
+                text = ''
+                  host_table='${hostTable}'
+
+                  print_usage() {
+                    echo "Usage: wake <host> [wakeonlan args...]"
+                    echo
+                    echo "Available hosts:"
+                    echo "$host_table"
+                  }
+
+                  if [ $# -eq 0 ]; then
+                    print_usage
+                    exit 1
+                  fi
+
+                  target_name="$1"
+                  shift
+
+                  case "$target_name" in
+                  ${hostCases}
+                    *)
+                      echo "Error: Unknown wake host '$target_name'" >&2
+                      echo >&2
+                      print_usage >&2
+                      exit 1
+                      ;;
+                  esac
+
+                  exec wakeonlan "$target_mac" "$@"
+                '';
+              }
+            );
+          };
+
         update-screenshots = {
           type = "app";
           meta.description = "Capture clean desktop screenshots and update README.md";

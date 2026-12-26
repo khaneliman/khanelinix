@@ -7,6 +7,7 @@
   bruddynix = {
     hostname = "bruddynix.local";
     tailscaleIp = "100.99.226.7";
+    wakeMac = "0c:91:92:b9:a2:d5";
     # Gamescope session cannot survive a live switch; see flake/apps.nix.
     deployAction = "boot";
     username = "bruddy";

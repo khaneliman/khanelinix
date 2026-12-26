@@ -25,6 +25,7 @@ in
         openssh
         speedtest-cli
         ssh-copy-id
+        wakeonlan
       ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
         iproute2
