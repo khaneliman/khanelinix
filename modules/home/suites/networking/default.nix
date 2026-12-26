@@ -28,7 +28,7 @@ in
       ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
         iproute2
-        sshfs
+        sshfs-fuse
       ];
 
     khanelinix.services.tailscale.enable = osConfig.services.tailscale.enable or false;

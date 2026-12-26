@@ -31,7 +31,7 @@ in
         cemu
         mgba
         mupen64plus
-        nestopia-ue
+        nestopia
         # FIXME: broken nixpkgs again
         # rpcs3
       ]
