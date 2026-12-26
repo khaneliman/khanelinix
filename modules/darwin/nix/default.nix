@@ -157,9 +157,12 @@ in
             # Nix checks this list on Darwin even when sandbox is false.
             allowed-impure-host-deps = [
               "/bin/sh"
+              "/dev/ptmx"
               "/dev/random"
               "/dev/urandom"
               "/dev/zero"
+              # zig reads this plist during stage 3 to detect the macOS version.
+              "/System/Library/CoreServices/.SystemVersionPlatform.plist"
               # harfbuzz's CoreText tests read the system fonts.
               "/System/Library/Fonts"
               "/usr/bin/ditto"
