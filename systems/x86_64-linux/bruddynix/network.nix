@@ -1,4 +1,12 @@
-{ config, ... }:
+{ config, pkgs, ... }:
+let
+  enablePciWakeupChain = pkgs.writeShellScript "enable-pci-wakeup-chain" ''
+    d="$1"
+    while d="''${d%/*}"; [ -n "$d" ] && [ -w "$d/power/wakeup" ]; do
+      echo enabled > "$d/power/wakeup"
+    done
+  '';
+in
 {
   # FIXME: breaks internet access for some reason
   # networking = {
@@ -10,6 +18,17 @@
   #     "2606:4700:4700::1003"
   #   ];
   # };
+
+  environment.systemPackages = [ pkgs.iw ];
+
+  # NetworkManager.conf [connection] requires numeric flag masks (8 = 0x8 = magic packet).
+  networking.networkmanager.connectionConfig."wifi.wake-on-wlan" = 8;
+
+  # Allow the Intel AX200 (iwlwifi) and its PCIe switch bridges to assert
+  # PME wakeup during S3 suspend.
+  services.udev.extraRules = ''
+    ACTION=="add|bind|change", SUBSYSTEM=="pci", DRIVER=="iwlwifi", ATTR{power/wakeup}="enabled", RUN+="${enablePciWakeupChain} /sys$devpath"
+  '';
 
   systemd = {
     network.networks = {
