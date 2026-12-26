@@ -14,11 +14,14 @@ let
       (
         origDoc.overrideAttrs (old: {
           # Sphinx 9.2 resolves html_search_scorer ('tools/static/search_scorer.js')
-          # relative to CWD instead of sphinxRoot ("Doc").
+          # relative to CWD instead of sphinxRoot ("Doc"). Resolve it via
+          # os.path.abspath in Doc/conf.py (where CWD is Doc/) instead of
+          # symlinking tools -> Doc/tools, which collides with CPython's
+          # top-level Tools/ directory on case-insensitive macOS APFS.
           postPatch = (old.postPatch or "") + ''
-            if [ -d Doc/tools ] && [ ! -e tools ]; then
-              ln -s Doc/tools tools
-            fi
+            substituteInPlace Doc/conf.py \
+              --replace-fail 'html_search_scorer = "tools/static/search_scorer.js"' \
+                             'html_search_scorer = os.path.abspath("tools/static/search_scorer.js")'
           '';
         })
       );
