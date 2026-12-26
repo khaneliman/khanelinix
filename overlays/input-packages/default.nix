@@ -14,7 +14,6 @@ in
     claude-code
     code-review-graph
     git-surgeon
-    hunk
     rtk
     semble
     toon
@@ -31,6 +30,48 @@ in
       inputs.llm-agents.packages.${system}.ck.override { inherit (final) onnxruntime; }
     else
       inputs.llm-agents.packages.${system}.ck;
+
+  # llm-agents instantiates nixpkgs without khanelinix overlays and bun2nix's
+  # easyOverlay captures bun2nix's own perSystem cacheEntryCreator, so on
+  # Darwin hunk pulls an unpatched zig_0_15 that fails under Clang 23.
+  # Drop once overlays/zig is no longer needed.
+  hunk =
+    if final.stdenv.hostPlatform.isDarwin then
+      let
+        bun2nixSrc = inputs.llm-agents.inputs.bun2nix;
+        bun2nixFlake =
+          inputs.flake-parts.lib.mkFlake
+            {
+              inputs = bun2nixSrc.inputs // {
+                self = bun2nixSrc // bun2nixFlake;
+              };
+            }
+            {
+              systems = [ system ];
+              imports = [
+                "${bun2nixSrc}/nix/cargo-toml.nix"
+                "${bun2nixSrc}/nix/bun2nix.nix"
+                "${bun2nixSrc}/nix/fetch-bun-deps.nix"
+                "${bun2nixSrc}/nix/fetch-bun-deps/build-package.nix"
+                "${bun2nixSrc}/nix/fetch-bun-deps/bun-with-node.nix"
+                "${bun2nixSrc}/nix/fetch-bun-deps/cache-entry-creator.nix"
+                "${bun2nixSrc}/nix/fetch-bun-deps/extract-package.nix"
+                "${bun2nixSrc}/nix/fetch-bun-deps/override-package.nix"
+                "${bun2nixSrc}/nix/fetch-bun-deps/patched-dependencies-to-overrides.nix"
+                "${bun2nixSrc}/nix/mk-derivation.nix"
+                "${bun2nixSrc}/nix/mk-derivation/bun2nix-no-op.nix"
+                "${bun2nixSrc}/nix/mk-derivation/hook.nix"
+                "${bun2nixSrc}/nix/write-bun-application.nix"
+                "${bun2nixSrc}/nix/write-bun-script-bin.nix"
+                { perSystem._module.args.pkgs = final; }
+              ];
+            };
+      in
+      inputs.llm-agents.packages.${system}.hunk.override {
+        bun2nixLib = bun2nixFlake.packages.${system}.bun2nix;
+      }
+    else
+      inputs.llm-agents.packages.${system}.hunk;
 
   # Darwin's sandbox crashes the binary's version check, although it runs
   # outside the sandbox. Keep Linux's install check enabled.
