@@ -34,7 +34,17 @@ let
 
   mkBaseKhanelivimConfiguration =
     profile:
-    if profile == "standard" then
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      inputs.khanelivim.lib.mkNixvimConfig {
+        inherit system profile;
+        pkgs = inputs.khanelivim.nixvimConfigurations.${system}.khanelivim.config.nixpkgs.pkgs.extend (
+          lib.composeManyExtensions [
+            inputs.self.overlays.lldb
+            inputs.self.overlays.zig
+          ]
+        );
+      }
+    else if profile == "standard" then
       inputs.khanelivim.nixvimConfigurations.${system}.khanelivim
     else
       inputs.khanelivim.lib.mkNixvimConfig { inherit system profile; };
@@ -53,6 +63,11 @@ let
           plugins = {
             lint.autoInstall.overrides.luacheck = pkgs.lua55Packages.luacheck;
             conform-nvim.autoInstall.overrides = { inherit (pkgs) bicep; };
+            # neovim-nightly's bundled lua.pkgs.rustaceanvim pulls an un-overlaid
+            # vscode-lldb-adapter -> lldb-23; use our overlaid vimPlugins package on Darwin.
+            rustaceanvim.package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
+              pkgs.vimPlugins.rustaceanvim.overrideAttrs { dontBustedCheck = true; }
+            );
           };
           lsp.servers.teal_ls.package = pkgs.lua55Packages.teal-language-server;
 
