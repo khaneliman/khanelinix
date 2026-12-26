@@ -11,7 +11,6 @@ in
     agentsview
     antigravity-cli
     ccusage
-    ck
     claude-code
     code-review-graph
     git-surgeon
@@ -23,6 +22,15 @@ in
     workmux
     zat
     ;
+
+  # llm-agents instantiates nixpkgs without khanelinix overlays, so on Darwin
+  # ck pulls an unpatched onnxruntime -> microsoft-gsl that fails under Clang 23.
+  # Drop once overlays/microsoft-gsl is no longer needed.
+  ck =
+    if final.stdenv.hostPlatform.isDarwin then
+      inputs.llm-agents.packages.${system}.ck.override { inherit (final) onnxruntime; }
+    else
+      inputs.llm-agents.packages.${system}.ck;
 
   # Darwin's sandbox crashes the binary's version check, although it runs
   # outside the sandbox. Keep Linux's install check enabled.
