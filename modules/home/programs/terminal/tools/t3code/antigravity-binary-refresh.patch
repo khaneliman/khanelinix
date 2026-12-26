@@ -1,18 +1,18 @@
 # Refresh Antigravity models once per new custom binaryPath; only managed runtime updates refresh upstream.
 diff --git a/apps/server/src/provider/Drivers/AntigravityDriver.test.ts b/apps/server/src/provider/Drivers/AntigravityDriver.test.ts
-index 486388c2d1..9441a216bd 100644
+index d957282e..e5a4f9f5 100644
 --- a/apps/server/src/provider/Drivers/AntigravityDriver.test.ts
 +++ b/apps/server/src/provider/Drivers/AntigravityDriver.test.ts
-@@ -27,6 +27,8 @@ import * as FileSystem from "effect/FileSystem";
- import * as Layer from "effect/Layer";
+@@ -27,6 +27,8 @@ import * as Layer from "effect/Layer";
  import * as Path from "effect/Path";
+ import * as PlatformError from "effect/PlatformError";
  import * as Redacted from "effect/Redacted";
 +import * as Schedule from "effect/Schedule";
 +import * as TestClock from "effect/testing/TestClock";
  import * as Schema from "effect/Schema";
  import * as Stream from "effect/Stream";
  import * as SubscriptionRef from "effect/SubscriptionRef";
-@@ -929,6 +931,27 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
+@@ -1105,6 +1107,27 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
        }),
    );
  
@@ -41,10 +41,10 @@ index 486388c2d1..9441a216bd 100644
      { phase: "succeeded", message: null },
      { phase: "failed", message: "The download failed its checksum check." },
 diff --git a/apps/server/src/provider/Drivers/AntigravityDriver.ts b/apps/server/src/provider/Drivers/AntigravityDriver.ts
-index d08dd8da6c..a03e83312b 100644
+index 29c22777..cc49d655 100644
 --- a/apps/server/src/provider/Drivers/AntigravityDriver.ts
 +++ b/apps/server/src/provider/Drivers/AntigravityDriver.ts
-@@ -1270,6 +1270,32 @@ export const AntigravityDriver: ProviderDriver<
+@@ -1337,6 +1337,32 @@ export const AntigravityDriver: ProviderDriver<
        ),
      );
  

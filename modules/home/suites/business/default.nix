@@ -89,7 +89,12 @@ in
             # khal reads calendars collected by vdirsyncer, which is Linux only
             khal.enable = lib.mkDefault (cfg.pimEnable && pkgs.stdenv.hostPlatform.isLinux);
             pandoc.enable = lib.mkDefault cfg.publishingEnable;
-            taskwarrior.enable = lib.mkDefault cfg.planningEnable;
+            # taskwarrior 3.6.0 fails offline cxxbridge/clap resolution (4.6.7 vs vendored 4.6.6).
+            taskwarrior.enable = lib.mkDefault (
+              lib.warnIf (lib.versionOlder "3.6.0" pkgs.taskwarrior3.version)
+                "suites/business: taskwarrior3 updated past 3.6.0; check if cxxbridge/clap build works and re-enable"
+                false
+            );
             timewarrior.enable = lib.mkDefault cfg.planningEnable;
             zk.enable = lib.mkDefault cfg.knowledgeEnable;
           };

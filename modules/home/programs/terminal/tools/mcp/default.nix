@@ -95,7 +95,7 @@ in
         fetch = mkIf cfg.fetch.enable {
           # Native browser and web tools cover routine retrieval.
           enabled = false;
-          command = getExe mcpPkgs.mcp-server-fetch;
+          command = getExe pkgs.mcp-server-fetch;
         };
 
         filesystem = mkIf cfg.filesystem.enable {
@@ -113,7 +113,7 @@ in
         git = mkIf cfg.git.enable {
           # Native shell tools cover Git inspection and mutation.
           enabled = false;
-          command = getExe mcpPkgs.mcp-server-git;
+          command = getExe pkgs.mcp-server-git;
         };
 
         bevy-brp = mkIf cfg.bevy.enable {

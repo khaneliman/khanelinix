@@ -9,12 +9,12 @@ _: final: prev: {
         (final.fetchpatch2 {
           name = "voxtype-nemotron-streaming.patch";
           url = "https://github.com/peteonrails/voxtype/commit/5522f32768bd90c0ebcdbb3111c9a0d72070fb6e.patch";
-          hash = "sha256-vrMN2cTIh8G/41y/K8pjZlwFbrkM3vs7+nBDb2ux8tY=";
+          hash = "sha256-UZXLg7+4VQ3jGO8oLSCRl7OYtjpVjCgz2nf3UYHm8GM=";
         })
         (final.fetchpatch2 {
           name = "voxtype-nemotron-integration.patch";
           url = "https://github.com/peteonrails/voxtype/commit/2e1aa958c1cedc35f8139b14799f620a61b03757.patch";
-          hash = "sha256-rtMhG0PZNTyZZclWWY9HXocfTBRDqM0cJbYLA3lB8N0=";
+          hash = "sha256-CTxgOlNB4B1TSW66MbKEUVyEfehw8oU6NtUublEyH8Q=";
         })
       ];
     in
@@ -43,7 +43,7 @@ _: final: prev: {
             name = "voxtype-learn.patch";
             url = "https://github.com/peteonrails/voxtype/commit/9dc192fa2b458a857cfc9e800e5e2653a3f2ff40.patch";
             excludes = [ "Cargo.toml" ];
-            hash = "sha256-6yVsCzxh8bNPoZKhor5M+ZHbfj3OSPNpunjaYxFTNx8=";
+            hash = "sha256-UklfP6t72GwsDzszo1Ahep6dHH5SvgbeU3fK77nFqzY=";
           })
           # Learn into a writable state file the daemon rereads per session,
           # since the generated config.toml is read-only.

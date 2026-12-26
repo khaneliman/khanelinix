@@ -45,14 +45,16 @@ in
           # pnpm 12.9 rejects upstream's lockfile, which applies an `undici@^8`
           # override to a direct `catalog:` dependency. Drop once nixpkgs
           # pnpm_12 reaches the version in upstream's `packageManager`.
-          pnpm_12 = (pkgs.callPackage "${pkgs.path}/pkgs/development/tools/pnpm/generic-rust.nix" {
-            version = "12.26.0";
-            srcHash = "sha256-2tfLwn9otsByuIEozksOVV9f7jcPhIkVveMd6CfkQdc=";
-            cargoHash = "sha256-VIwECY9es+86zTHN6nI+E8AakBn+1aB1+U0jbcV2H88=";
-          }).overrideAttrs (old: {
-            # 12.26 links zstd-sys against the system library through pkg-config.
-            buildInputs = old.buildInputs ++ [ pkgs.zstd ];
-          });
+          pnpm_12 =
+            (pkgs.callPackage "${pkgs.path}/pkgs/development/tools/pnpm/generic-rust.nix" {
+              version = "12.26.0";
+              srcHash = "sha256-2tfLwn9otsByuIEozksOVV9f7jcPhIkVveMd6CfkQdc=";
+              cargoHash = "sha256-VIwECY9es+86zTHN6nI+E8AakBn+1aB1+U0jbcV2H88=";
+            }).overrideAttrs
+              (old: {
+                # 12.26 links zstd-sys against the system library through pkg-config.
+                buildInputs = old.buildInputs ++ [ pkgs.zstd ];
+              });
           pnpm =
             if pkgs.stdenv.hostPlatform.isDarwin then
               pnpm_12.override { nodejs-slim = pkgs.nodejs-slim_24; }
@@ -132,28 +134,9 @@ in
             # Reject fuzzy matches so upstream context shifts cannot silently
             # place a hunk in a different function.
             patchFlags = (old.patchFlags or [ "-p1" ]) ++ [ "--fuzz=0" ];
-            # Drop only nixpkgs 0.1.8's stale vite.config.ts host rewrite and
-            # hardcoded SPDX v3.28.0 copy (preBuild below seeds the packaged
-            # SPDX version); preserve the rest of old.postPatch, including the
-            # Linux T3CODE_BROWSER_PATH wiring from nixpkgs#582335.
-            postPatch = builtins.replaceStrings
-              [
-                ''
-                  substituteInPlace apps/web/vite.config.ts \
-                    --replace-fail 'const host = explicitHost || "localhost";' \
-                                   'const host = explicitHost || "127.0.0.1";'
-                ''
-                ''
-                  mkdir -p .generated/third-party-licenses/spdx/v3.28.0
-                  cp ${pkgs.spdx-license-list-data.json}/json/details/*.json \
-                    .generated/third-party-licenses/spdx/v3.28.0
-                ''
-              ]
-              [
-                ""
-                ""
-              ]
-              (old.postPatch or "");
+            # nixpkgs' 0.1.17 workaround rewrites undici for pnpm 12.9; we build
+            # with pnpm 12.26.0, which handles the catalog natively.
+            prePnpmInstall = "";
             pnpmDeps = pkgs.fetchPnpmDeps {
               inherit (old) pname pnpmWorkspaces;
               version = t3codeVersion;
@@ -168,7 +151,7 @@ in
                 pnpm config set fetch-retries 5
                 pnpm config set network-concurrency 8
               '';
-              hash = "sha256-7Jfx1nPJLCVYH431ezaymXhyo4wTHiz/69Ny1UnWQnc=";
+              hash = "sha256-0uLGsBj8Z/w8z1JUaW2U3fB02jjGC0NZ8VEQqOm2yW0=";
             };
             # License generation otherwise downloads SPDX notices during the sandboxed build.
             preBuild = ''

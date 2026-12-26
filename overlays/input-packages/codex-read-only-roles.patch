@@ -81,8 +81,8 @@
  use crate::environment_selection::default_thread_environment_requests;
  use crate::exec_policy::ExecPolicyManager;
  use crate::exec_policy::InheritedExecPolicy;
-@@ -92,6 +93,7 @@
- use codex_protocol::mcp::ClientMcpExtensions;
+@@ -96,6 +97,7 @@
+ use codex_protocol::models::BaseInstructionsProvenance;
  use codex_protocol::openai_models::ModelInfo;
  use codex_protocol::openai_models::ModelPreset;
 +use codex_protocol::protocol::EnvironmentConfigState;
@@ -168,7 +168,7 @@
      history: InitialHistory,
 --- a/core/src/tools/orchestrator.rs
 +++ b/core/src/tools/orchestrator.rs
-@@ -124,6 +124,12 @@
+@@ -125,6 +125,12 @@
          let otel_tn = flat_tool_name(&tool_ctx.tool_name).into_owned();
          let otel_ci = &tool_ctx.call_id;
          let strict_auto_review = turn_ctx.strict_auto_review_enabled();
@@ -181,7 +181,7 @@
          // 1) Approval
  
          let environment = tool.turn_environment(req);
-@@ -210,12 +216,17 @@
+@@ -211,12 +217,17 @@
          // 2) First attempt under the selected sandbox.
          let has_denied_reads = file_system_sandbox_policy
              .has_denied_read_restrictions_for_convention(environment.executor_path_convention());
@@ -205,15 +205,23 @@
          let (escalated_profile, writable_root_metadata) = if sandbox_override
              == SandboxOverride::EscalatedSandboxWithRestrictions
          {
-@@ -397,7 +408,7 @@
+@@ -398,6 +409,16 @@
                      );
                      return Err(ToolError::Codex(err));
                  }
--                if !tool.escalate_on_failure() {
-+                if read_only || !tool.escalate_on_failure() {
-                     otel.sandbox_outcome(
-                         &otel_tn,
-                         otel_ci,
++                if read_only {
++                    otel.sandbox_outcome(
++                        &otel_tn,
++                        otel_ci,
++                        "denied",
++                        initial_duration,
++                        /*escalated_duration*/ None,
++                    );
++                    return Err(ToolError::Codex(err));
++                }
+                 // Under `Never` or `OnRequest`, do not retry without sandbox;
+                 // surface a concise sandbox denial that preserves the
+                 // original output.
 --- a/thread-manager-sample/src/main.rs
 +++ b/thread-manager-sample/src/main.rs
 @@ -352,6 +352,7 @@

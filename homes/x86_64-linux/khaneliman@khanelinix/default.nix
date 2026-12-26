@@ -218,7 +218,11 @@ in
       };
 
       sendspin = {
-        enable = true;
+        # sendspin 9.1.0 imports symbols removed in aiosendspin 14.0.0.
+        enable =
+          lib.warnIf (lib.versionOlder "9.1.0" pkgs.sendspin.version)
+            "khaneliman@khanelinix: sendspin updated past 9.1.0; check compatibility with aiosendspin 14 and re-enable"
+            false;
         name = "Office Desktop";
       };
 

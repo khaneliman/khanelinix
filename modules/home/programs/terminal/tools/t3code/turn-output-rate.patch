@@ -1,9 +1,9 @@
 # Show output tokens per second of model time on each run's final assistant message.
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 4b7a42a..6d8324c 100644
+index 3e9e8f19..b700b9b1 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -4344,6 +4344,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4366,6 +4366,7 @@ export default function ChatView(props: ChatViewProps) {
                    }
                    listRef={legendListRef}
                    runs={serverProjection?.runs ?? []}
@@ -12,10 +12,10 @@ index 4b7a42a..6d8324c 100644
                    announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
                    detailBehindShell={isDetailBehindShell(
 diff --git a/apps/web/src/components/chat/MessagesTimeline.tsx b/apps/web/src/components/chat/MessagesTimeline.tsx
-index 274de57..150d8b7 100644
+index 8d2ee4c0..ad0f9c69 100644
 --- a/apps/web/src/components/chat/MessagesTimeline.tsx
 +++ b/apps/web/src/components/chat/MessagesTimeline.tsx
-@@ -58,6 +58,7 @@ import {
+@@ -64,6 +64,7 @@ import {
    use,
    useContext,
    useLayoutEffect,
@@ -23,7 +23,7 @@ index 274de57..150d8b7 100644
    useEffect,
    useEffectEvent,
    useId,
-@@ -362,6 +363,8 @@ interface MessagesTimelineProps {
+@@ -369,6 +370,8 @@ interface MessagesTimelineProps {
    workspaceRoot: string | undefined;
    skills?: ReadonlyArray<ProviderMentionSkill>;
    runs: ReadonlyArray<HandoffTimelineRun>;
@@ -32,7 +32,7 @@ index 274de57..150d8b7 100644
    anchorMessageId: MessageId | null;
    onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
    onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
-@@ -485,6 +488,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
+@@ -492,6 +495,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
    workspaceRoot,
    skills = EMPTY_TIMELINE_SKILLS,
    runs: runsProp,
@@ -40,7 +40,7 @@ index 274de57..150d8b7 100644
    anchorMessageId,
    onAnchorReady,
    onAnchorSizeChanged,
-@@ -1498,6 +1502,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
+@@ -1479,6 +1483,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
      };
    };
  
@@ -54,7 +54,7 @@ index 274de57..150d8b7 100644
    // Built from props after the last hook so the compiler can memoize the row context; a map
    // made before a hook would rebuild it, and re-render every row, on each streamed update.
    const pendingApprovalsByRequestId = new Map(
-@@ -1524,6 +1535,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
+@@ -1507,6 +1518,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
      windowsDrivePaths,
      skills,
      runs,
@@ -63,18 +63,18 @@ index 274de57..150d8b7 100644
      onRevertToTurnCount,
      onRunShellCommand,
 diff --git a/apps/web/src/components/chat/ThreadTimeline.tsx b/apps/web/src/components/chat/ThreadTimeline.tsx
-index 1cdc8f6..b09e52a 100644
+index 33ee22ae..f6a941ae 100644
 --- a/apps/web/src/components/chat/ThreadTimeline.tsx
 +++ b/apps/web/src/components/chat/ThreadTimeline.tsx
-@@ -9,6 +9,7 @@ import {
-   resolveThreadSwitchTimeline,
-   timelineHasEphemeralPreviewUrls,
+@@ -11,6 +11,7 @@ import {
  } from "../ChatView.logic";
+ import { FileLinkOpenerContext } from "../files/fileLinkOpener";
+ import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 +import { deriveOutputRateByRunId } from "../../lib/outputRate";
  import { MessagesTimeline } from "./MessagesTimeline";
  
  /**
-@@ -20,14 +21,16 @@ import { MessagesTimeline } from "./MessagesTimeline";
+@@ -22,14 +23,16 @@ import { MessagesTimeline } from "./MessagesTimeline";
  export function ThreadTimeline({
    threadDetailRef,
    entriesInput,
@@ -89,37 +89,38 @@ index 1cdc8f6..b09e52a 100644
    /** Null until the thread's detail may load; see resolveThreadDetailRef. */
    threadDetailRef: ScopedThreadRef | null;
 +  providerTurns: Parameters<typeof deriveOutputRateByRunId>[0];
-   entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems">;
+   /** Without the nodes: every tool call replaces them, so the timeline reads them itself. */
+   entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems" | "nodes">;
    /** A local draft's optimistic rows; null for a server thread. */
-   draftEntries: ReadonlyArray<TimelineEntry> | null;
-@@ -36,6 +39,9 @@ export function ThreadTimeline({
-   detailLoading: boolean;
+@@ -40,6 +43,9 @@ export function ThreadTimeline({
  }) {
    const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
+   const nodes = useThreadNodes(threadDetailRef);
 +  const outputRatesJson = JSON.stringify([
 +    ...deriveOutputRateByRunId(providerTurns, visibleTurnItems),
 +  ]);
    const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
    const serverEntries = useIncrementalTimelineEntries(
      activeThreadKey,
-@@ -60,6 +66,11 @@ export function ThreadTimeline({
-     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
+@@ -66,7 +72,12 @@ export function ThreadTimeline({
    }, [activeThreadKey, detailLoading, entries]);
    return (
--    <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
-+    <MessagesTimeline
-+      {...timelineProps}
-+      syncing={syncing}
-+      timelineEntries={displayedEntries}
-+      outputRatesJson={outputRatesJson}
-+    />
+     <FileLinkOpenerContext value={openFileLinkFromChat}>
+-      <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
++      <MessagesTimeline
++        {...timelineProps}
++        syncing={syncing}
++        timelineEntries={displayedEntries}
++        outputRatesJson={outputRatesJson}
++      />
+     </FileLinkOpenerContext>
    );
  }
 diff --git a/apps/web/src/components/chat/TimelineAssistantRows.tsx b/apps/web/src/components/chat/TimelineAssistantRows.tsx
-index 16b27a2..c3a1973 100644
+index 87205d86..5cf2e4a4 100644
 --- a/apps/web/src/components/chat/TimelineAssistantRows.tsx
 +++ b/apps/web/src/components/chat/TimelineAssistantRows.tsx
-@@ -273,6 +273,7 @@ function AssistantMessageMeta({
+@@ -280,6 +280,7 @@ function AssistantMessageMeta({
  }) {
    const ctx = use(TimelineRowCtx);
    const m = useMessages();
@@ -127,7 +128,7 @@ index 16b27a2..c3a1973 100644
  
    return (
      <div
-@@ -313,6 +314,14 @@ function AssistantMessageMeta({
+@@ -321,6 +322,14 @@ function AssistantMessageMeta({
            {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
          </SharedTooltipTrigger>
        )}
@@ -143,10 +144,10 @@ index 16b27a2..c3a1973 100644
    );
  }
 diff --git a/apps/web/src/components/chat/timelineRowContext.ts b/apps/web/src/components/chat/timelineRowContext.ts
-index 8d9e95c..b9b5a5b 100644
+index ce6ec360..f1c7412b 100644
 --- a/apps/web/src/components/chat/timelineRowContext.ts
 +++ b/apps/web/src/components/chat/timelineRowContext.ts
-@@ -70,6 +70,7 @@ export interface TimelineRowSharedState {
+@@ -72,6 +72,7 @@ export interface TimelineRowSharedState {
    windowsDrivePaths?: boolean | undefined;
    skills: ReadonlyArray<ProviderMentionSkill>;
    runs: ReadonlyArray<HandoffTimelineRun>;
@@ -159,8 +160,11 @@ new file mode 100644
 index 00000000..8e580cae
 --- /dev/null
 +++ b/apps/web/src/lib/outputRate.test.ts
-@@ -0,0 +1,104 @@
-+import type { OrchestrationV2ProviderTurn, OrchestrationV2TurnItem } from "@t3tools/contracts";
+@@ -0,0 +1,107 @@
++import type {
++  OrchestrationV2ProviderTurn,
++  OrchestrationV2TurnItem,
++} from "@t3tools/contracts/orchestrationV2";
 +import { describe, expect, it } from "vite-plus/test";
 +import * as DateTime from "effect/DateTime";
 +import { deriveOutputRateByRunId } from "./outputRate";
@@ -269,13 +273,12 @@ new file mode 100644
 index 00000000..29c99543
 --- /dev/null
 +++ b/apps/web/src/lib/outputRate.ts
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,108 @@
++import type { ProviderTurnId, RunId } from "@t3tools/contracts/baseSchemas";
 +import type {
 +  OrchestrationV2ProviderTurn,
 +  OrchestrationV2TurnItem,
-+  ProviderTurnId,
-+  RunId,
-+} from "@t3tools/contracts";
++} from "@t3tools/contracts/orchestrationV2";
 +import * as DateTime from "effect/DateTime";
 +
 +// The model waits while these run, so their time is not generation time.
