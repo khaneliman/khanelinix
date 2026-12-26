@@ -160,9 +160,6 @@ in
                 .generated/third-party-licenses/spdx/v${pkgs.spdx-license-list-data.version}
             ''
             + (old.preBuild or "");
-            postBuild = (old.postBuild or "") + ''
-              ${lib.getExe pkgs.nodejs} ${./prune-node-modules.mjs} "$PWD"
-            '';
             postInstall =
               (old.postInstall or "")
               + lib.optionalString wholeApp ''
