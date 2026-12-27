@@ -1,11 +1,6 @@
-# pasting with tabs doesn't perform completion
-zstyle ':completion:*' insert-tab pending
-
 # Group matches and describe.
 zstyle ':completion:*' sort false
-zstyle ':completion:complete:*:options' sort false
-zstyle ':completion:*' matcher-list 'm:{[:lower:][:upper:]}={[:upper:][:lower:]}' 'm:{[:lower:][:upper:]}={[:upper:][:lower:]} l:|=* r:|=*' 'm:{[:lower:][:upper:]}={[:upper:][:lower:]} l:|=* r:|=*' 'm:{[:lower:][:upper:]}={[:upper:][:lower:]} l:|=* r:|=*'
-# zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+zstyle ':completion:*' matcher-list 'm:{[:lower:][:upper:]}={[:upper:][:lower:]}' '+l:|=* r:|=*'
 zstyle ':completion:*' select-prompt %SScrolling active: current selection at %p%s
 
 # rehash if command not found
@@ -31,7 +26,6 @@ zstyle ':completion:*:approximate:' max-errors 'reply=( $((($#PREFIX+$#SUFFIX)/3
 # start menu completion only if it could find no unambiguous initial string
 zstyle ':completion:*:correct:*' insert-unambiguous true
 zstyle ':completion:*:corrections' format $'%{\e[0;31m%}%d (errors: %e)%{\e[0m%}'
-zstyle ':completion:*:correct:*' original true
 
 # List directory completions first
 zstyle ':completion:*' list-dirs-first true
@@ -68,7 +62,6 @@ zstyle ':completion:*:manuals.*' insert-sections true
 zstyle ':completion:*:man:*' menu yes select
 
 # provide .. as a completion
-zstyle ':completion:*' special-dirs true
 zstyle ':completion:*' special-dirs ..
 
 # Use caching so that some commands commands (such as apt and dpkg complete)
