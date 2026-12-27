@@ -1,6 +1,9 @@
 # Custom commands for lazygit
 # See: https://github.com/jesseduffield/lazygit/wiki/Custom-Commands-Compendium
-[
+let
+  withReviewMenu = import ./with-review-menu.nix;
+in
+withReviewMenu [
   # Hook bypass commands (override defaults to add --no-verify)
   {
     key = "C";
@@ -174,7 +177,7 @@
   {
     key = "G";
     context = "localBranches";
-    command = "gh pr view -w {{.SelectedLocalBranch.Name}}";
+    command = "gh pr view -w -- {{.SelectedLocalBranch.Name | quote}}";
     description = "Open GitHub PR in browser";
   }
   {
@@ -187,14 +190,16 @@
     key = "V";
     context = "localBranches";
     loadingText = "Checking out GitHub Pull Request...";
-    command = "gh pr checkout {{.Form.PullRequestNumber}}";
+    command = "gh pr checkout -- {{.Form.PullRequestNumber | quote}}";
     description = "Checkout GitHub PR";
     prompts = [
       {
         type = "menuFromCommand";
         title = "Which PR do you want to check out?";
         key = "PullRequestNumber";
-        command = "gh pr list --json number,title,headRefName,updatedAt --template '{{range .}}{{printf \"#%v: %s - %s (%s)\n\" .number .title .headRefName (timeago .updatedAt)}}{{end}}'";
+        command = ''
+          gh pr list --json number,title,headRefName --jq '.[] | "#\(.number): \(.title) - \(.headRefName)"'
+        '';
         filter = "#(?P<number>[0-9]+): (?P<title>.+) - (?P<ref_name>[^ ]+).*";
         valueFormat = "{{.number}}";
         labelFormat = "{{\"#\" | black | bold}}{{.number | white | bold}} {{.title | yellow | bold}}{{\" [\" | black | bold}}{{.ref_name | green}}{{\"]\" | black | bold}}";
@@ -258,7 +263,7 @@
   {
     key = "f";
     context = "commitFiles";
-    command = "git difftool -y {{.SelectedLocalCommit.Sha}} -- {{.SelectedCommitFile.Name}}";
+    command = "git difftool -y {{.SelectedCommit.Hash | quote}} -- {{.SelectedCommitFile.Name | quote}}";
     description = "Compare (difftool) with local copy";
   }
 
