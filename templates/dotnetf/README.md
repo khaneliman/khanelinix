@@ -14,6 +14,9 @@ This flake defines:
 
 ## Development
 
+Run `nix develop` to enter the shell. For automatic loading, review `.envrc` and
+`flake.nix` first, then run `direnv allow` if you trust them.
+
 After changing the [NuGet] dependencies of either project, rerun
 `nix run .#fetchDeps -- nix/deps.json`. The Nix build restores packages from
 this lockfile without contacting NuGet.

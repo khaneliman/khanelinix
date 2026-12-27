@@ -1,7 +1,9 @@
 # Node template
 
-Run `nix develop`, then `npm ci` from the project root. Use `tsc` to compile or
-`npm start` to compile and run the sample.
+Run `nix develop` or, for automatic loading, review `.envrc` and `flake.nix` and
+run `direnv allow`. Then run `npm ci` from the project root.
+
+Use `tsc` to compile or `npm start` to compile and run the sample.
 
 For editor integration, use `typescript-lsp --stdio` from the project root. This
 runs TypeScript 7's native language server. It replaces the old `tsserver`
