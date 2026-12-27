@@ -26,8 +26,8 @@ let
           line = $0
           gsub(/\033\[[0-9;]*m/, "", line)
           if (line ~ /^[ |\\\/]*$/) {
+            if (!skip || line ~ /[\\\/]/) print
             if (started) skip = 1
-            if (line ~ /[\\\/]/) print
           } else if (!skip) {
             started = 1
             print
