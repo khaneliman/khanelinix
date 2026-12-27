@@ -1,0 +1,126 @@
+--- a/avahi-core/internal.h
++++ b/avahi-core/internal.h
+@@ -168,6 +168,6 @@
+ 
+ void avahi_server_prepare_response(AvahiServer *s, AvahiInterface *i, AvahiEntry *e, int unicast_response, int auxiliary);
+-void avahi_server_prepare_matching_responses(AvahiServer *s, AvahiInterface *i, AvahiKey *k, int unicast_response);
+-void avahi_server_generate_response(AvahiServer *s, AvahiInterface *i, AvahiDnsPacket *p, const AvahiAddress *a, uint16_t port, int legacy_unicast, int is_probe);
++int avahi_server_prepare_matching_responses(AvahiServer *s, AvahiInterface *i, AvahiKey *k, int unicast_response);
++void avahi_server_generate_response(AvahiServer *s, AvahiInterface *i, AvahiDnsPacket *p, const AvahiAddress *a, uint16_t port, AvahiDnsPacket *legacy_reply, int is_probe);
+ 
+ void avahi_s_entry_group_change_state(AvahiSEntryGroup *g, AvahiEntryGroupState state);
+--- a/avahi-core/server.c
++++ b/avahi-core/server.c
+@@ -111,5 +111,7 @@
+ }
+ 
+-void avahi_server_prepare_matching_responses(AvahiServer *s, AvahiInterface *i, AvahiKey *k, int unicast_response) {
++int avahi_server_prepare_matching_responses(AvahiServer *s, AvahiInterface *i, AvahiKey *k, int unicast_response) {
++    int matched = 0;
++
+     assert(s);
+     assert(i);
+@@ -124,6 +126,8 @@
+ 
+         for (e = s->entries; e; e = e->entries_next)
+-            if (!e->dead && avahi_key_pattern_match(k, e->record->key) && avahi_entry_is_registered(s, e, i))
++            if (!e->dead && avahi_key_pattern_match(k, e->record->key) && avahi_entry_is_registered(s, e, i)) {
+                 avahi_server_prepare_response(s, i, e, unicast_response, 0);
++                matched = 1;
++            }
+ 
+     } else {
+@@ -133,6 +137,8 @@
+ 
+         for (e = avahi_hashmap_lookup(s->entries_by_key, k); e; e = e->by_key_next)
+-            if (!e->dead && avahi_entry_is_registered(s, e, i))
++            if (!e->dead && avahi_entry_is_registered(s, e, i)) {
+                 avahi_server_prepare_response(s, i, e, unicast_response, 0);
++                matched = 1;
++            }
+     }
+ 
+@@ -145,9 +151,11 @@
+ 
+         if (!(cname_key = avahi_key_new(k->name, AVAHI_DNS_CLASS_IN, AVAHI_DNS_TYPE_CNAME)))
+-            return;
+-
+-        avahi_server_prepare_matching_responses(s, i, cname_key, unicast_response);
++            return matched;
++
++        matched |= avahi_server_prepare_matching_responses(s, i, cname_key, unicast_response);
+         avahi_key_unref(cname_key);
+     }
++
++    return matched;
+ }
+ 
+@@ -361,16 +369,13 @@
+ }
+ 
+-void avahi_server_generate_response(AvahiServer *s, AvahiInterface *i, AvahiDnsPacket *p, const AvahiAddress *a, uint16_t port, int legacy_unicast, int immediately) {
++void avahi_server_generate_response(AvahiServer *s, AvahiInterface *i, AvahiDnsPacket *p, const AvahiAddress *a, uint16_t port, AvahiDnsPacket *legacy_reply, int immediately) {
+ 
+     assert(s);
+     assert(i);
+-    assert(!legacy_unicast || (a && port > 0 && p));
+-
+-    if (legacy_unicast) {
+-        AvahiDnsPacket *reply;
++    assert(!legacy_reply || (a && port > 0 && p));
++
++    if (legacy_reply) {
++        AvahiDnsPacket *reply = legacy_reply;
+         AvahiRecord *r;
+-
+-        if (!(reply = avahi_dns_packet_new_reply(p, 512 + AVAHI_DNS_PACKET_EXTRA_SIZE /* unicast DNS maximum packet size is 512 */ , 1, 1)))
+-            return; /* OOM */
+ 
+         while ((r = avahi_record_list_next(s->record_list, NULL, NULL, NULL))) {
+@@ -572,4 +577,5 @@
+     size_t n;
+     int is_probe;
++    AvahiDnsPacket *legacy_reply = NULL;
+ 
+     assert(s);
+@@ -585,5 +591,5 @@
+     for (n = avahi_dns_packet_get_field(p, AVAHI_DNS_FIELD_QDCOUNT); n > 0; n --) {
+         AvahiKey *key;
+-        int unicast_response = 0;
++        int unicast_response = 0, matched;
+ 
+         if (!(key = avahi_dns_packet_consume_key(p, &unicast_response))) {
+@@ -604,5 +610,17 @@
+             avahi_query_scheduler_incoming(i->query_scheduler, key);
+ 
+-        avahi_server_prepare_matching_responses(s, i, key, unicast_response);
++        matched = avahi_server_prepare_matching_responses(s, i, key, unicast_response);
++
++        /* Echo only questions we answer. An unrelated DNS-SD browse list
++         * can otherwise use the entire 512-byte legacy reply. */
++        if (legacy_unicast && matched) {
++            if (!legacy_reply && !(legacy_reply = avahi_dns_packet_new_reply(p, 512 + AVAHI_DNS_PACKET_EXTRA_SIZE, 0, 1))) {
++                avahi_key_unref(key);
++                goto fail;
++            }
++
++            if (avahi_dns_packet_append_key(legacy_reply, key, unicast_response))
++                avahi_dns_packet_inc_field(legacy_reply, AVAHI_DNS_FIELD_QDCOUNT);
++        }
+         avahi_key_unref(key);
+     }
+@@ -647,10 +665,12 @@
+     }
+ 
+-    if (!avahi_record_list_is_empty(s->record_list))
+-        avahi_server_generate_response(s, i, p, a, port, legacy_unicast, is_probe);
++    if (legacy_reply || !avahi_record_list_is_empty(s->record_list))
++        avahi_server_generate_response(s, i, p, a, port, legacy_reply, is_probe);
+ 
+     return;
+ 
+ fail:
++    if (legacy_reply)
++        avahi_dns_packet_free(legacy_reply);
+     avahi_record_list_flush(s->record_list);
+ }

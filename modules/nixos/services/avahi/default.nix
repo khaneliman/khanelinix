@@ -1,7 +1,7 @@
 {
   config,
   lib,
-
+  pkgs,
   ...
 }:
 let
@@ -17,6 +17,7 @@ in
   config = mkIf cfg.enable {
     services.avahi = {
       enable = true;
+      package = pkgs.avahi-legacy-unicast;
 
       extraServiceFiles = mkIf (config.services.samba.enable && config.services.samba.smbd.enable) {
         smb = /* xml */ ''

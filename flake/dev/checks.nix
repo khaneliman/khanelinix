@@ -245,6 +245,7 @@
         );
       }
       // lib.optionalAttrs (system == "x86_64-linux") {
+        avahi-legacy-unicast = import ./avahi-legacy-unicast.nix { inherit pkgs; };
         khanelinix-snapper = import ./khanelinix-snapper.nix { inherit pkgs; };
         khanelilab-cutover = import ./khanelilab-cutover.nix {
           inherit pkgs;
