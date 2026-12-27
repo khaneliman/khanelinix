@@ -25,6 +25,15 @@ in
         message = "khanelinix.environments.home-network.serverHostname must be set explicitly.";
       }
     ];
+
+    # The boot notifier can run before an NFS mount ever starts rpc-statd.
+    systemd.services.rpc-statd-notify = mkIf cfg.enableNFSMounts {
+      serviceConfig.StateDirectory = [
+        "nfs/sm"
+        "nfs/sm.bak"
+      ];
+    };
+
     # NFS automounts to home server
     fileSystems = mkIf cfg.enableNFSMounts (
       lib.mapAttrs'
