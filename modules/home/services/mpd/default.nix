@@ -71,6 +71,7 @@ in
         };
 
         extraConfig = ''
+          zeroconf_enabled      "no"
           auto_update           "yes"
           volume_normalization  "yes"
           restore_paused        "yes"
