@@ -1304,7 +1304,7 @@ assert(keep_awake.options.updates == true)
 assert(keep_awake.options.icon.string == icons.power_sf)
 assert(keep_awake.options.icon.font.family == settings.font)
 assert(keep_awake.options.icon.font.size == settings.font_sizes.control_icon)
-assert(objects["power_modes.summary"].options.label.string == "Awake on")
+assert(objects["power_modes.summary"].options.label.string == "Screen on")
 assert(objects["power_modes.awake"].options.label.string == "On")
 keep_awake_snapshot = "awake=on\nclamshell=on\n"
 keep_awake.events.power_mode_change()
