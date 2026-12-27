@@ -109,7 +109,7 @@ in
         ${optionalString seshCfg.enable ''
           bind-key 9 run-shell "sesh connect --root '#{pane_current_path}'"
           bind-key M-l run-shell "sesh last"
-          bind-key S display-popup -E -w 80% -h 70% "sesh connect \"$(sesh list | fzf)\""
+          bind-key S display-popup -E -w 80% -h 70% -d '#{pane_current_path}' sesh-pick
         ''}
 
         set-option -sa terminal-features ",tmux-256color:RGB,xterm-256color:RGB,xterm-ghostty:RGB,xterm-kitty:RGB,*:extkeys"

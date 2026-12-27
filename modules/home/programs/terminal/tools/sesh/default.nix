@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -34,11 +35,25 @@ in
   };
 
   config = mkIf cfg.enable {
+    home.packages = [
+      (pkgs.writeShellApplication {
+        name = "sesh-pick";
+        runtimeInputs = [
+          pkgs.git
+          pkgs.fzf
+          pkgs.python3
+        ];
+        text = ''
+          exec python3 ${./picker.py} ${lib.escapeShellArg githubRoot} ${lib.optionalString config.programs.zellij.enable "--zellij"} "$@"
+        '';
+      })
+    ];
+
     home.shellAliases = {
       sl = "sesh list";
       tl = "sesh last";
       troot = ''sesh connect --root "$(pwd)"'';
-      ts = ''sesh connect "$(sesh list | fzf)"'';
+      ts = "sesh-pick";
     };
 
     programs.sesh = {
