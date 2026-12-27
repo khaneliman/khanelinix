@@ -143,7 +143,7 @@
   }
   {
     key = "<c-l>";
-    context = "global";
+    context = "files";
     command = /* Bash */ ''
       set -eu
 
@@ -346,7 +346,6 @@
         options = [
           {
             name = "no";
-            value = "";
           }
           {
             name = "yes";
