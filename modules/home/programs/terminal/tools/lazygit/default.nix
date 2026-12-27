@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
 
   ...
 }:
@@ -8,6 +9,12 @@ let
   inherit (lib) mkIf;
 
   cfg = config.khanelinix.programs.terminal.tools.lazygit;
+  difftastic = display: {
+    name = "Difftastic (${display})";
+    type = "extDiff";
+    command = "difft --color=always --background={{colorScheme}} --context={{diffContext}} --width={{width}} --display=${display}";
+  };
+  batTheme = config.programs.bat.config.theme or null;
   active =
     config.khanelinix.theme.active or {
       danger = "#f7768e";
@@ -22,6 +29,8 @@ in
   };
 
   config = mkIf cfg.enable {
+    home.packages = [ pkgs.difftastic ];
+
     programs.lazygit = {
       enable = true;
 
@@ -51,8 +60,23 @@ in
         };
 
         git = {
-          diffRenderers = mkIf config.programs.delta.enable [
-            { command = "delta --{{colorScheme}} --paging=never"; }
+          diffRenderers = [
+            (difftastic "side-by-side")
+            (difftastic "inline")
+          ]
+          ++ lib.optional config.programs.delta.enable {
+            name = "Delta (adaptive)";
+            command =
+              "delta --{{colorScheme}} --paging=never --side-by-side=hunk,120 --keep-plus-minus-markers --width={{width}}"
+              + lib.optionalString (
+                config.programs.bat.enable && batTheme != null
+              ) " --syntax-theme=${lib.escapeShellArg batTheme}";
+          }
+          ++ [
+            {
+              type = "rawGit";
+              name = "Git raw";
+            }
             { type = "builtin"; }
           ];
           overrideGpg = true;
