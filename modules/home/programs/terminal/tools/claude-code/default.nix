@@ -45,6 +45,7 @@ let
 
   claudeIcon = ./assets/claude.ico;
   claudeNotify = import ./notify.nix { inherit config lib pkgs; };
+  quotaWarmup = import ./quota-warmup.nix { inherit pkgs; };
 
   # Codex-style status line: model+reasoning, session/worktree, context, speed,
   # limits.
@@ -176,7 +177,9 @@ in
         Unit.Description = "Warm Claude CLI quota window";
         Service = {
           Type = "oneshot";
+          CacheDirectory = "claude-quota-warmup";
           ExecStart = lib.escapeShellArgs [
+            (lib.getExe quotaWarmup)
             (lib.getExe config.programs.claude-code.package)
             "--settings"
             (builtins.toJSON {

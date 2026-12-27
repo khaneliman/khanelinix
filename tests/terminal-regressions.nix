@@ -181,6 +181,7 @@ let
     inherit claudeNotify lib pkgs;
   };
   testClaudeNotify = lib.getExe claudeNotify;
+  quotaWarmup = import (source + "/tools/claude-code/quota-warmup.nix") { inherit pkgs; };
   testSubagentStop = (builtins.head (builtins.head subagentStop.SubagentStop).hooks).command;
   aliases = codex.config.content.home.shellAliases // opencode.config.content.home.shellAliases;
   compat = import (source + "/shells/alias-compat.nix") { inherit lib pkgs; };
@@ -205,6 +206,7 @@ in
     testSubagentStop
     ;
   packages = [
+    quotaWarmup
     pkgs.fish
     pkgs.bash
     pkgs.git
@@ -212,6 +214,7 @@ in
     pkgs.libnotify
     gpuHelper
   ];
+  claudeWarmup = lib.getExe quotaWarmup;
   llmGpu = lib.getExe gpuHelper;
   localModels = {
     enabled = renderLocalModels args.osConfig;

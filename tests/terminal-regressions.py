@@ -21,6 +21,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -437,6 +438,46 @@ with tempfile.TemporaryDirectory(prefix="runtime-", dir=cache) as directory:
         ]
 
     check("Claude notifications name the repository", claude_notification)
+
+    def claude_warmup():
+        reset = work / "reset"
+        deadline = int(time.time()) + 3600
+
+        def warm(status, until, code=1):
+            event = {
+                "type": "rate_limit_event",
+                "rate_limit_info": {"status": status, "resetsAt": until},
+            }
+            return run(
+                [
+                    render["claudeWarmup"],
+                    render["bash"],
+                    "-c",
+                    'echo called >&2; echo "$EVENT"; exit "$STATUS"',
+                ],
+                env=os.environ
+                | {
+                    "CACHE_DIRECTORY": str(work),
+                    "EVENT": json.dumps(event),
+                    "STATUS": str(code),
+                },
+            )
+
+        for status, until in (
+            ("allowed_warning", deadline),
+            ("rejected", None),
+            ("rejected", 1),
+        ):
+            assert warm(status, until).returncode == 1 and not reset.exists()
+        assert warm("rejected", deadline).returncode == 0
+        assert int(reset.read_text()) == deadline
+        skipped = warm("allowed", None, 42)
+        assert skipped.returncode == 0 and "called" not in skipped.stderr
+        reset.write_text("1")
+        assert warm("allowed", None, 42).returncode == 42
+        assert warm("allowed", None, 0).returncode == 0
+
+    check("Claude warmup skips only a confirmed quota window", claude_warmup)
 
     def aliases():
         expected = {
