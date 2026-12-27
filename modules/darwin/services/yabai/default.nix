@@ -121,6 +121,11 @@ in
       };
     };
 
+    # Activation restarts Dock while yabai may be reloading and miss dock_did_restart.
+    system.activationScripts.postActivation.text = lib.mkIf cfg.enableScriptingAddition ''
+      launchctl kickstart system/${config.launchd.daemons.yabai-sa.serviceConfig.Label}
+    '';
+
     launchd.user.agents.yabai.serviceConfig = {
       StandardErrorPath = cfg.logPaths.stderr;
       StandardOutPath = cfg.logPaths.stdout;
