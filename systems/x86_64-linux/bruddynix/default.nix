@@ -22,6 +22,12 @@ in
   # LAN latency and dropped mDNS responses, which breaks remote deploys.
   networking.networkmanager.wifi.powersave = false;
 
+  # On resume irqbalance tries to move the kernel-managed NVMe queues.
+  systemd.services.irqbalance.serviceConfig.ExecStart = [
+    ""
+    "${lib.getExe config.services.irqbalance.package} --journal --banmod=nvme"
+  ];
+
   boot.kernelParams = [
     "amdgpu.sg_display=0"
     "amdgpu.dcdebugmask=0x10"
