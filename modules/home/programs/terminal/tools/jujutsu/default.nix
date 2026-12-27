@@ -69,6 +69,13 @@ in
               "-n"
               "10"
             ];
+            overview = [
+              "log"
+              "-r"
+              "mutable()"
+              "-T"
+              ''separate(" ", change_id.shortest(8), bookmarks, working_copies, if(conflict, label("conflict", "conflict")), coalesce(description.first_line(), "(undescribed)")) ++ "\n"''
+            ];
             recent = [
               "log"
               "--no-pager"
