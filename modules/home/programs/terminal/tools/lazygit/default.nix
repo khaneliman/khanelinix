@@ -51,6 +51,10 @@ in
         };
 
         git = {
+          diffRenderers = mkIf config.programs.delta.enable [
+            { command = "delta --{{colorScheme}} --paging=never"; }
+            { type = "builtin"; }
+          ];
           overrideGpg = true;
           mainBranches = [
             "main"
