@@ -77,19 +77,13 @@
                 # Alt+Tab can be reserved for switching desktop windows.
                 {
                   bind = {
-                    _args = [
-                      "Alt ."
-                      "Alt Tab"
-                    ];
+                    _args = [ "Alt ." ];
                     _children = [ { GoToNextTab = { }; } ];
                   };
                 } # Go to next tab
                 {
                   bind = {
-                    _args = [
-                      "Alt ,"
-                      "Alt Shift Tab"
-                    ];
+                    _args = [ "Alt ," ];
                     _children = [ { GoToPreviousTab = { }; } ];
                   };
                 } # Go to previous tab
