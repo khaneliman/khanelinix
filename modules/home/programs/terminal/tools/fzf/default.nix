@@ -30,7 +30,7 @@ in
         defaultOptions = [
           "--layout=reverse" # Top-first.
           "--exact" # Substring matching by default, `'`-quote for subsequence matching.
-          "--bind=alt-p:toggle-preview,alt-a:select-all"
+          "--bind=alt-a:select-all"
           "--multi"
           "--no-mouse"
           "--info=inline"
@@ -43,8 +43,18 @@ in
           "--border=rounded"
         ];
 
-        historyWidget.command = lib.mkIf config.programs.atuin.enable "";
+        fileWidget = {
+          command = config.programs.fzf.defaultCommand;
+          options = [
+            "--preview='${lib.getExe pkgs.bat} --color=always --paging=never --line-range=:200 -- {}'"
+            "--preview-window=hidden"
+            "--bind=alt-p:toggle-preview"
+          ];
+        };
 
+        historyWidget.command = mkIf config.programs.atuin.enable "";
+
+        # Zsh loads fzf before fzf-tab so the latter keeps Tab.
         enableZshIntegration = false;
 
         tmux = {

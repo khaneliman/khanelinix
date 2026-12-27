@@ -185,7 +185,9 @@ in
           ))
 
           (lib.mkOrder 500 ''
-            source <(${lib.getExe config.programs.fzf.package} --zsh)
+            ${lib.optionalString config.programs.fzf.enable ''
+              source <(${lib.getExe config.programs.fzf.package} --zsh)
+            ''}
             source ${config.programs.git.package}/share/git/contrib/completion/git-prompt.sh
           '')
 
