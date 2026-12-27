@@ -1,0 +1,33 @@
+--- a/modules/system/defaults-write.nix
++++ b/modules/system/defaults-write.nix
+@@ -129,4 +129,8 @@
+         '';
+ 
++    system.systemBuilderCommands = mkIf (dock != [ ]) ''
++      echo ${builtins.hashString "sha256" (concatStringsSep "\n" dock)} > "$out/dock-defaults-hash"
++    '';
++
+     system.activationScripts.userDefaults.text =
+       mkIfLists
+@@ -164,5 +168,11 @@
+           ${concatStringsSep "\n" menuExtraClock}
+           ${concatStringsSep "\n" desktopservices}
+-          ${concatStringsSep "\n" dock}
++          ${optionalString (dock != [ ]) ''
++            if ! cmp -s "$systemConfig/dock-defaults-hash" /run/current-system/dock-defaults-hash; then
++              ${concatStringsSep "\n" dock}
++              echo >&2 "restarting Dock..."
++              killall -qu ${escapeShellArg config.system.primaryUser} Dock || true
++            fi
++          ''}
+           ${concatStringsSep "\n" finder}
+           ${concatStringsSep "\n" hitoolbox}
+@@ -180,8 +190,3 @@
+           ${concatStringsSep "\n" WindowManager}
+           ${concatStringsSep "\n" controlcenter}
+-
+-          ${optionalString (length dock > 0) ''
+-            echo >&2 "restarting Dock..."
+-            killall -qu ${escapeShellArg config.system.primaryUser} Dock || true
+-          ''}
+         '';
