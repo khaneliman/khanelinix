@@ -1,0 +1,28 @@
+--- a/src/skhd.c
++++ b/src/skhd.c
+@@ -426,10 +426,11 @@ static void dump_secure_keyboard_entry_process_info(void)
+     pid_t pid;
+     char *process_name = secure_keyboard_entry_process_info(&pid);
+     if (process_name) {
+-        error("skhd: secure keyboard entry is enabled by (%lld) '%s'! abort..\n", pid, process_name);
++        warn("skhd: waiting for secure keyboard entry held by (%d) '%s'\n", pid, process_name);
++        free(process_name);
+     } else {
+-        error("skhd: secure keyboard entry is enabled! abort..\n");
++        warn("skhd: waiting for secure keyboard entry to end\n");
+     }
+ }
+ 
+ static GLOBAL_CONNECTION_CALLBACK(connection_handler)
+@@ -472,6 +473,11 @@ int main(int argc, char **argv)
+ 
+     if (secure_keyboard_entry_enabled()) {
++        // The initial config read will pick up reloads sent while locked.
++        signal(SIGUSR1, SIG_IGN);
+         dump_secure_keyboard_entry_process_info();
++        do {
++            sleep(2);
++        } while (secure_keyboard_entry_enabled());
+     }
+ 
+     if (!check_privileges()) {
