@@ -9,6 +9,32 @@ let
   inherit (lib) mkIf;
 
   cfg = config.khanelinix.programs.terminal.tools.lazygit;
+  branchLog = name: args: {
+    inherit name;
+    customLogCommand = "git log --color=always ${args} {{branchName}} --";
+    wrapLines = false;
+  };
+  compactGraph = pkgs.writeShellScript "lazygit-compact-graph" ''
+    set -o pipefail
+    git log --graph --color=always \
+      --pretty=format:'%x1e%C(yellow)%h%Creset %C(cyan)%an%Creset  %C(bold)%s%Creset%C(auto)%d%Creset%n%w(72,2,2)%b%w(0,0,0)' \
+      "$1" -- |
+      ${lib.getExe pkgs.gawk} '
+        # Git prefixes even blank body lines with colored graph lanes.
+        sub(/\036/, "") { started = skip = 0; print; next }
+        {
+          line = $0
+          gsub(/\033\[[0-9;]*m/, "", line)
+          if (line ~ /^[ |\\\/]*$/) {
+            if (started) skip = 1
+            if (line ~ /[\\\/]/) print
+          } else if (!skip) {
+            started = 1
+            print
+          }
+        }
+      '
+  '';
   difftastic = display: {
     name = "Difftastic (${display})";
     type = "extDiff";
@@ -60,6 +86,20 @@ in
         };
 
         git = {
+          branchLogs = [
+            {
+              name = "Graph + notes";
+              customLogCommand = "${compactGraph} {{branchName}}";
+              wrapLines = false;
+            }
+            (branchLog "Notes" "--pretty=format:'%C(yellow)%h%Creset  %C(cyan)%as%Creset  %C(magenta)%an%Creset  %C(auto)%d%Creset%n%C(bold)%s%Creset%n%w(72,2,2)%b%w(0,0,0)%n'")
+            (branchLog "Files" "--stat=72 --no-merges --pretty=format:'%C(yellow)%h%Creset  %s'")
+            {
+              name = "Mainline";
+              firstParent = true;
+            }
+            (branchLog "Releases" "--first-parent --simplify-by-decoration --decorate=short --pretty=format:'%C(cyan)%as%Creset %C(auto)%d%Creset  %s'")
+          ];
           diffRenderers = [
             (difftastic "side-by-side")
             (difftastic "inline")
