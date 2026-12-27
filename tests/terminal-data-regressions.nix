@@ -71,6 +71,7 @@ in
   ];
   rendered = {
     inherit hookSettings;
+    jaq = pkgs.lib.getExe pkgs.jaq;
     syncHooks = toString syncHooks;
     clearHooks = toString clearHooks;
     hookSyncAfter = (hookActivation true hookSettings).content.after;
@@ -86,6 +87,7 @@ in
     lazygitSource = toString pkgs.lazygit.src;
   };
   dependencies = [
+    pkgs.jaq
     pkgs.go
     pkgs.lazygit.src
   ];

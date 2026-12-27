@@ -46,6 +46,53 @@ rendered = json.loads(
 )
 (scratch / "rendered.json").write_text(json.dumps(rendered, indent=2))
 
+
+def reconcile_browser(settings, defaults):
+    migration = root / "modules/home/programs/terminal/tools/codex/reconcile-browser.jq"
+    return json.loads(
+        subprocess.check_output(
+            [
+                rendered["jaq"],
+                "--argjson",
+                "static",
+                json.dumps(defaults),
+                "-f",
+                migration,
+            ],
+            input=json.dumps(settings),
+            text=True,
+        )
+    )
+
+
+store = "/nix/store/" + "a" * 32
+bridge = f"{store}-codex-browser-use-linux-chromium-0.1/bin/codex-node-repl-mcp"
+managed = {"node_repl": {"command": f"{store}-codex-chromium/libexec/node_repl"}}
+other_server = {"other": {"command": "another-server"}}
+custom = {"env": {"KEEP": "yes"}, "startup_timeout_sec": 30}
+legacy = custom | {"command": bridge, "default_tools_approval_mode": "approve"}
+before = {"mcp_servers": other_server | {"node_repl": legacy}}
+after = {"mcp_servers": other_server | {"node_repl": custom | managed["node_repl"]}}
+assert reconcile_browser({}, managed) == {"mcp_servers": managed}
+assert reconcile_browser(before, managed) == after
+assert reconcile_browser(after, managed) == after
+updated = {
+    "node_repl": {
+        "command": "/nix/store/" + "b" * 32 + "-codex-chromium/libexec/node_repl"
+    }
+}
+assert (
+    reconcile_browser(after, updated)["mcp_servers"]["node_repl"]
+    == custom | updated["node_repl"]
+)
+for settings in (before, after):
+    assert reconcile_browser(settings, {}) == {"mcp_servers": other_server}
+for command in ("/custom/bin/node_repl", f"{store}-codex-desktop/bin/node_repl"):
+    current = {"mcp_servers": {"node_repl": legacy | {"command": command}}}
+    assert reconcile_browser(current, managed) == current
+    assert reconcile_browser(current, {}) == current
+print("PASS: Codex browser install, migration, custom servers and disablement")
+
 assert rendered["hookSyncAfter"] == ["claudeCodeSettings"]
 assert not rendered["immutableHookSync"]
 settings_path = data_home / "claude/settings.json"

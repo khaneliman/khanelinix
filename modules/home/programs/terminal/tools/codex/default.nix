@@ -81,6 +81,14 @@ let
     package = codexBasePackage;
   };
   codexPackage = if gatewayEnabled then gateway.package else codexBasePackage;
+  chromium = import ./chromium.nix {
+    inherit
+      config
+      lib
+      pkgs
+      codexPackage
+      ;
+  };
   defaultModel = "gpt-6.3-astra";
   defaultWebSearch = "live";
   localOverrides =
@@ -197,9 +205,9 @@ in
           '') (lib.attrNames aiTools.codex.plugins)
         );
 
-        # Mutable settings retain removed keys; prune retired Nix-managed agent
-        # roles whose store files will no longer stay pinned.
-        codexPruneRetiredAgents = lib.hm.dag.entryAfter [ "codexMutableSettings" ] (
+        # Mutable settings keep removed keys. Retire only our store-backed
+        # agents and browser commands, not Desktop or user-defined servers.
+        codexReconcileSettings = lib.hm.dag.entryAfter [ "codexMutableSettings" ] (
           lib.hm.generators.mkImpureConfigMerger {
             inherit pkgs;
             format = "toml";
@@ -216,38 +224,25 @@ in
                             else true end)
                   ))
                 else . end
+              | ${builtins.readFile ./reconcile-browser.jq}
             '';
             path = "${codexConfigPath}/config.toml";
-            staticSettings = tomlFormat.generate "codex-no-settings" { };
+            staticSettings = tomlFormat.generate "codex-browser-defaults" (
+              lib.optionalAttrs chromium.enable {
+                node_repl = chromium.server;
+              }
+            );
             mode = "600";
-            verboseMsg = "Pruning retired managed Codex agent roles";
+            verboseMsg = "Reconciling managed Codex agents and browser settings";
           }
         );
-      }
-      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-        # Codex plugin caches are mutable content downloaded at runtime, so
-        # patching them cannot be declared; re-patch on every switch instead.
-        # Non-fatal so a fresh machine (no plugin cache yet) or an unsupported
-        # codex bump does not block activation. The native-messaging manifest and
-        # node_repl MCP server are managed declaratively below, so the installer's
-        # manifest writes are redirected to a scratch root it may own.
-        codexBrowserUseInstall = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          run ${lib.getExe pkgs.khanelinix.codex-browser-use-linux-chromium} install \
-            --codex-home ${codexConfigPath} \
-            --browser-config-root ${config.xdg.stateHome}/codex-browser-use-linux-chromium \
-            --skip-feature-config \
-            --patch-chromium-extension \
-          || verboseEcho "codex-browser-use-linux-chromium install failed (non-fatal); run codex-browser-doctor"
-        '';
       };
       packages =
         lib.optionals gatewayEnabled [
           gateway.direct
           gateway.command
         ]
-        ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-          pkgs.khanelinix.codex-browser-use-linux-chromium
-        ];
+        ++ lib.optional chromium.enable chromium.package;
       shellAliases = {
         codex-daybreak = "codex --strict-config --profile daybreak";
         codex-deep = "codex --strict-config --profile deep";
@@ -275,35 +270,18 @@ in
         codex-exo-coder = ''codex --strict-config -c model_provider='"exo"'${localOverrides} -m mlx-community/Qwen3-Coder-Next-4bit'';
         codex-exo-gpt-oss = ''codex --strict-config -c model_provider='"exo"'${localOverrides} -m mlx-community/gpt-oss-20b-MXFP4-Q8'';
         codex-exo-qwen = ''codex --strict-config -c model_provider='"exo"'${localOverrides} -m mlx-community/Qwen3.6-35B-A3B-5bit'';
-      }
-      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-        codex-browser-doctor = "codex-browser-use-linux-chromium doctor --codex-home ${codexConfigPath}";
       };
     };
 
-    # Official Codex Chrome extension, required by the browser-use bridge.
-    programs.chromium.extensions =
-      lib.mkIf
-        (pkgs.stdenv.hostPlatform.isLinux && config.khanelinix.programs.graphical.browsers.chromium.enable)
-        [
-          { id = "hehggadaopoacecdllhhajmbjkdcmajg"; }
-        ];
+    programs.chromium.extensions = mkIf chromium.enable [
+      { id = "hehggadaopoacecdllhhajmbjkdcmajg"; }
+    ];
 
-    # Native-messaging manifest wiring the Codex extension to the bridge.
-    # force: replaces the manifest earlier installer runs wrote imperatively.
-    xdg.configFile."chromium/NativeMessagingHosts/com.openai.codexextension.json" =
-      lib.mkIf
-        (pkgs.stdenv.hostPlatform.isLinux && config.khanelinix.programs.graphical.browsers.chromium.enable)
-        {
-          force = true;
-          text = builtins.toJSON {
-            name = "com.openai.codexextension";
-            description = "Codex Browser Use Linux Chromium native host bridge";
-            path = lib.getExe' pkgs.khanelinix.codex-browser-use-linux-chromium "codex-native-host-bridge";
-            type = "stdio";
-            allowed_origins = [ "chrome-extension://hehggadaopoacecdllhhajmbjkdcmajg/" ];
-          };
-        };
+    xdg.configFile."${chromium.manifest}" = mkIf chromium.enable {
+      # Replace the file left by earlier imperative installs.
+      force = true;
+      source = "${chromium.package}/share/${chromium.manifest}";
+    };
 
     programs.codex = {
       enable = true;
@@ -361,25 +339,13 @@ in
         plan_mode_reasoning_effort = "medium";
         web_search = defaultWebSearch;
 
-        # Browser-side counterpart lives in the chromium native-messaging
-        # manifest; together they let codex drive Chromium without the
-        # imperative --write-codex-config step.
-        mcp_servers =
-          lib.optionalAttrs mcpModuleEnabled (
-            # A policy for a server this host does not declare would leave an
-            # entry with no transport, and Codex then rejects the whole file.
-            lib.mapAttrs (name: policy: codexMcpTransport.${name} // policy) (
-              lib.intersectAttrs codexMcpTransport aiTools.permissions.codexMcpServerPolicies
-            )
+        # A policy for a server this host does not declare would leave an
+        # entry with no transport, and Codex then rejects the whole file.
+        mcp_servers = lib.optionalAttrs mcpModuleEnabled (
+          lib.mapAttrs (name: policy: codexMcpTransport.${name} // policy) (
+            lib.intersectAttrs codexMcpTransport aiTools.permissions.codexMcpServerPolicies
           )
-          // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-            node_repl = {
-              command = lib.getExe' pkgs.khanelinix.codex-browser-use-linux-chromium "codex-node-repl-mcp";
-              # js/js_reset/browser_cleanup drive the local Chromium bridge;
-              # prompting per call makes browser use unusable.
-              default_tools_approval_mode = "approve";
-            };
-          };
+        );
 
         model_providers =
           lib.optionalAttrs swapEnabled {
