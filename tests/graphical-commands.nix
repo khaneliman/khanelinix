@@ -272,6 +272,26 @@ in
   };
   wlogout = cfg.xdg.configFile."wlogout/layout".source.renderedText;
   waybarRender = cfg.xdg.configFile."waybar/config".source.value;
+  waybarSession =
+    let
+      sessions = import (graphical + "/bars/waybar/lib/sessions.nix") {
+        inherit lib pkgs;
+        waybar = pkgs.writeShellScriptBin "waybar" ''
+          printf '%s\n' "$WAYBAR_CONFIG_DIR" "$@"
+        '';
+        configFile = pkgs.writeText "bars.json" ''
+          [{
+            "modules-left": ["hyprland/window", "niri/window", "sway/window"],
+            "modules-right": ["hyprland/submap", "sway/mode", "clock"],
+            "group/control-center": {"modules": ["custom/hyprsunset", "bluetooth"]}
+          }]
+        '';
+      };
+    in
+    (pkgs.linkFarm "test-waybar-session" {
+      bin = "${sessions.package}/bin";
+      "waybar/sessions" = sessions.configs;
+    }).drvPath;
   menus =
     map
       (

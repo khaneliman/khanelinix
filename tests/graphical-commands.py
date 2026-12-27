@@ -1403,6 +1403,38 @@ rendered_waybar = subprocess.check_output(
     ["jq", ".value"], input=json.dumps({"value": data["waybarRender"]}), text=True
 )
 (scratch / "waybar.json").write_text(rendered_waybar)
+session_home = Path(
+    subprocess.check_output(
+        [
+            "nix",
+            "build",
+            "--no-link",
+            "--print-out-paths",
+            data["waybarSession"] + "^*",
+        ],
+        text=True,
+    ).strip()
+)
+for desktop, wm, modes in (
+    ("Hyprland:wlroots", "hyprland", ["hyprland/submap"]),
+    ("GNOME:niri", "niri", []),
+    ("sway", "sway", ["sway/mode"]),
+    ("notniri", None, []),
+):
+    directory, level, value = subprocess.check_output(
+        [session_home / "bin/waybar", "-l", "debug"],
+        env={"XDG_CONFIG_HOME": str(session_home), "XDG_CURRENT_DESKTOP": desktop},
+        text=True,
+    ).splitlines()
+    assert (level, value) == ("-l", "debug")
+    assert Path(directory) == session_home / "waybar/sessions" / (wm or "other")
+    bar = json.loads((Path(directory) / "config").read_text())[0]
+    assert bar["modules-left"] == ([f"{wm}/window"] if wm else [])
+    assert bar["modules-right"] == [*modes, "clock"]
+    assert bar["group/control-center"]["modules"] == (
+        ["custom/hyprsunset", "bluetooth"] if wm == "hyprland" else ["bluetooth"]
+    )
+
 for menu in data["menus"]:
     assert menu["wlogout"] == menu["waybar"]
     for desktop, name, index, argv in (

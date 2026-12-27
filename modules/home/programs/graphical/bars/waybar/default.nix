@@ -18,6 +18,13 @@ let
   inherit (pkgs.stdenv.hostPlatform) isLinux;
 
   cfg = config.khanelinix.programs.graphical.bars.waybar;
+  inherit (config.programs.waybar) settings;
+  hasBars = settings != { } && settings != [ ];
+  sessions = import ./lib/sessions.nix {
+    inherit pkgs lib;
+    inherit (waybar.packages.${system}) waybar;
+    configFile = config.xdg.configFile."waybar/config".source;
+  };
   hasCopilotToken = lib.hasAttrByPath [ "sops" "secrets" "github/copilot-token" ] config;
   hasSops = config.khanelinix.services.sops.enable or false;
   hasSopsCopilotToken = hasSops && hasCopilotToken;
@@ -81,7 +88,7 @@ in
         # Waybar configuration
         # See: https://github.com/Alexays/Waybar/wiki/Configuration
         enable = true;
-        package = waybar.packages.${system}.waybar;
+        inherit (sessions) package;
 
         systemd = {
           enable = true;
@@ -103,6 +110,10 @@ in
           colors + builtins.readFile ./styles/common.css;
       };
 
+      xdg.configFile."waybar/sessions" = mkIf hasBars {
+        source = sessions.configs;
+      };
+
       home.packages = [
         pkgs.khanelinix.codexbar-waybar
       ]
@@ -113,9 +124,12 @@ in
         tailscaleModule.package
       ];
 
-      systemd.user.services.waybar.Service = {
-        Environment = "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}";
-        EnvironmentFile = lib.mkIf hasSopsCopilotToken config.sops.templates."waybar-codexbar.env".path;
+      systemd.user.services.waybar = {
+        Unit.X-Reload-Triggers = mkIf hasBars [ "${sessions.configs}" ];
+        Service = {
+          Environment = "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}";
+          EnvironmentFile = lib.mkIf hasSopsCopilotToken config.sops.templates."waybar-codexbar.env".path;
+        };
       };
 
       sops.templates."waybar-codexbar.env" = lib.mkIf hasSopsCopilotToken {
