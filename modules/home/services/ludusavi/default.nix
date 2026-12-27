@@ -6,6 +6,15 @@
 }:
 let
   cfg = config.khanelinix.services.ludusavi;
+  checkMount = pkgs.writeShellApplication {
+    name = "ludusavi-check-mount";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.netcat-openbsd
+      pkgs.util-linux
+    ];
+    text = builtins.readFile ./check-mount.sh;
+  };
 in
 {
   options.khanelinix.services.ludusavi = {
@@ -80,19 +89,10 @@ in
         UMask = "0077";
         TimeoutStartSec = "30min";
         ExecCondition = lib.mkIf (cfg.networkMount != null) (
-          lib.getExe (
-            pkgs.writeShellScriptBin "ludusavi-check-mount" ''
-              set -eu
-              # Trigger automount before checking; never back up to its local stub.
-              if ! ${lib.getExe' pkgs.coreutils "timeout"} 15 \
-                ${lib.getExe' pkgs.coreutils "stat"} -- ${lib.escapeShellArg "${cfg.networkMount}/."} >/dev/null \
-                || ! ${lib.getExe' pkgs.util-linux "findmnt"} --noheadings --types nfs,nfs4 \
-                  --mountpoint ${lib.escapeShellArg cfg.networkMount} >/dev/null; then
-                echo "Skipping game save backup: NFS mount is unavailable." >&2
-                exit 1
-              fi
-            ''
-          )
+          lib.escapeShellArgs [
+            (lib.getExe checkMount)
+            cfg.networkMount
+          ]
         );
       };
       timers.ludusavi.Timer.Persistent = true;

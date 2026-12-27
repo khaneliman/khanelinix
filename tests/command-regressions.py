@@ -125,6 +125,46 @@ def passed(name):
     print("PASS:", name, flush=True)
 
 
+mount_check = root / "modules/home/services/ludusavi/check-mount.sh"
+mount_stubs = """
+findmnt() {
+    [[ $* == *"--types nfs,nfs4 --mountpoint /game saves" ]] || return 1
+    if [[ $1 == --fstab ]]; then
+        [[ $* == *--nocanonicalize* ]] && echo 'nas.test:/data'
+    else
+        [[ $STATE != stub ]]
+    fi
+}
+timeout() {
+    shift
+    case "$1" in
+        nc) echo "$*"; [[ $STATE != offline && -n ${retried:-} ]] ;;
+        stat) echo "$*" >&2; [[ $STATE != failed ]] ;;
+    esac
+}
+sleep() { retried=yes; SECONDS=$((SECONDS + $1)); }
+"""
+for state in ("ready", "offline", "failed", "stub"):
+    result = subprocess.run(
+        [
+            r["bash"],
+            "-euc",
+            mount_stubs + mount_check.read_text(),
+            "check",
+            "/game saves",
+        ],
+        env=env | {"STATE": state},
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert result.returncode == (0 if state == "ready" else 1), result
+    assert result.stdout.startswith("nc -z nas.test 2049\nnc -z nas.test 2049\n")
+    assert ("stat -- /game saves/." in result.stderr) == (state != "offline")
+passed("game save backups wait for the NFS server and reject unmounted directories")
+
+
 doctor = root / "modules/darwin/programs/terminal/tools/darwin-doctor/doctor.py"
 doctor_spec = work / "darwin-doctor.json"
 certificate = work / "cert.pem"
