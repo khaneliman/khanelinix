@@ -181,11 +181,11 @@ in
         include ${tokyonight}/extras/kitty/tokyonight_${variant}.conf
       '';
 
-      lazygit.settings.gui = {
+      lazygit.settings.gui = mkIf config.programs.lazygit.enable {
         colorScheme = if cfg.variant == "day" then "light" else "dark";
         theme = {
           activeBorderColor = [
-            colors.blue
+            colors.cyan
             "bold"
           ];
           inactiveBorderColor = [ colors.blue7 ];
@@ -194,11 +194,24 @@ in
             "bold"
           ];
           optionsTextColor = [ colors.blue ];
-          selectedLineBgColor = [ colors.bg_highlight ];
+          selectedLineFgColor = [
+            (if variant == "day" then colors.bg_dark else colors.blue6)
+            "bold"
+          ];
+          selectedLineBgColor = [ (if variant == "day" then colors.blue else colors.blue7) ];
+          inactiveViewSelectedLineBgColor = [ colors.bg_highlight ];
           cherryPickedCommitBgColor = [ colors.bg_highlight ];
           cherryPickedCommitFgColor = [ colors.blue ];
-          unstagedChangesColor = [ colors.red1 ];
+          unstagedChangesColor = [ colors.red ];
           defaultFgColor = [ colors.fg ];
+          branchColorPatterns = {
+            "^feat/" = colors.green;
+            "^fix/" = colors.orange;
+            # The lighter violet stays legible on Storm's highlighted rows.
+            "^wip/" = if variant == "day" then colors.purple else colors.magenta;
+            "^backup/" = colors.fg_dark;
+            "^release/" = colors.yellow;
+          };
         };
       };
 
