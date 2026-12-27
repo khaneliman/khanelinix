@@ -78,6 +78,25 @@ let
           }) (_: disabled);
         };
       }
+      (
+        { config, ... }:
+        lib.mkIf
+          (
+            lib.elem "snacks-lazygit" config.khanelivim.git.integrations
+            && config.khanelivim.picker.tool == "snacks"
+          )
+          {
+            extraConfigLuaPost = ''
+              vim.keymap.set("n", "<leader>gk", function()
+                Snacks.lazygit({ args = { "--blame", vim.fn.expand("%:p") .. ":" .. vim.fn.line(".") } })
+              end, { desc = "Jump to line commit in Lazygit" })
+
+              vim.keymap.set("n", "<leader>gl", function()
+                Snacks.picker.git_log_line({ cwd = vim.fn.expand("%:p:h") })
+              end, { desc = "Git line history" })
+            '';
+          }
+      )
       (lib.mkIf (config.khanelinix.theme.catppuccin.enable or false) {
         khanelivim.ui.theme = "catppuccin";
       })
