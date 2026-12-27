@@ -79,13 +79,44 @@ in
           # Hide X of N on lists
           showListFooter = false;
           showRandomTip = false;
-          # Hide keymap hints
-          # showBottomLine = false;
+          sidePanelWidth = 0.38;
           expandFocusedSidePanel = true;
+          expandedSidePanelWeight = 3;
+          shrinkSidePanelsToContent = true;
+          showCommandLog = false;
+          switchTabsWithPanelJumpKeys = true;
+          sidePanels = [
+            [ "status" ]
+            [
+              "files"
+              "submodules"
+            ]
+            [
+              "branches"
+              "worktrees"
+              "remotes"
+              "tags"
+            ]
+            [
+              "commits"
+              "reflog"
+            ]
+            [ "stash" ]
+          ];
+          fileTreeSortOrder = "foldersFirst";
+          showRootItemInFileTree = false;
+          showNumstatInFilesView = true;
+          filterMode = "fuzzy";
+          commitHashLength = 5;
+          showDivergenceFromBaseBranch = "arrowAndNumber";
+          statusPanelView = "allBranchesLog";
           shortTimeFormat = "15:04";
         };
 
         git = {
+          localBranchSortOrder = "recency";
+          log.showGraph = "when-maximised";
+          allBranchesLogs = [ { name = "All refs"; } ];
           branchLogs = [
             {
               name = "Graph + notes";
