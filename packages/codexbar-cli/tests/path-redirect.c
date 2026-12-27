@@ -2,8 +2,10 @@
 
 #include <assert.h>
 #include <fcntl.h>
+#include <openssl/ssl.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -35,7 +37,14 @@ static void check_concurrent_redirect(void) {
   assert(pthread_barrier_destroy(&barrier) == 0);
 }
 
+static void unexpected_cleanup(void) {
+  fputs("OpenSSL cleanup ran during process exit\n", stderr);
+  _Exit(EXIT_FAILURE);
+}
+
 int main(void) {
+  assert(OPENSSL_init_ssl(0, NULL) == 1);
+  assert(OPENSSL_atexit(unexpected_cleanup) == 1);
   check_concurrent_redirect();
   assert(access("/bin/ps", X_OK) == 0);
   assert(access("/usr/bin/lsof", X_OK) == 0);

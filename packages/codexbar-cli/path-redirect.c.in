@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <openssl/crypto.h>
 #include <pthread.h>
 #include <spawn.h>
 #include <stdarg.h>
@@ -81,8 +82,15 @@ static const char *redirect_path(const char *path) {
   return path;
 }
 
-__attribute__((constructor)) static void drop_preload_for_children(void) {
+__attribute__((constructor)) static void init_codexbar(void) {
   unsetenv("LD_PRELOAD");
+
+  // runUsage exits while FoundationNetworking can still be using TLS.
+  // Let the OS reclaim OpenSSL state instead of freeing it under those threads.
+  if (!OPENSSL_init_crypto(OPENSSL_INIT_NO_ATEXIT, NULL)) {
+    fputs("CodexBar: OpenSSL initialization failed\n", stderr);
+    _Exit(EXIT_FAILURE);
+  }
 }
 
 int execve(const char *path, char *const argv[], char *const envp[]) {

@@ -6,6 +6,7 @@
   makeWrapper,
   antigravity-cli,
   curl,
+  openssl,
   sqlite,
   procps,
   lsof,
@@ -53,6 +54,7 @@ stdenv.mkDerivation {
 
   buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
     curl
+    openssl
     sqlite
     stdenv.cc.cc.lib
   ];
@@ -78,7 +80,7 @@ stdenv.mkDerivation {
         --replace-fail @tzdata@ ${tzdata}/share/zoneinfo
 
       $CC -Wall -Wextra -Werror -pthread -shared -fPIC path-redirect.c \
-        -o $out/lib/codexbar-path-redirect.so -ldl
+        -o $out/lib/codexbar-path-redirect.so -ldl -lcrypto
 
       makeWrapper $out/bin/.codexbar-wrapped $out/bin/codexbar \
         --prefix PATH : ${lib.makeBinPath [ antigravity-cli ]} \
@@ -97,7 +99,7 @@ stdenv.mkDerivation {
     runHook preInstallCheck
 
     $CC -Wall -Wextra -Werror -pthread ${./tests/path-redirect.c} -o path-redirect-test \
-      -L$out/lib -Wl,-rpath,$out/lib -l:codexbar-path-redirect.so
+      -L$out/lib -Wl,-rpath,$out/lib -l:codexbar-path-redirect.so -lssl -lcrypto
     ./path-redirect-test
     "$out/bin/codexbar" --version | grep -Fq "${version}"
 
