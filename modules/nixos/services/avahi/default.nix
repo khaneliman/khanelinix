@@ -18,7 +18,7 @@ in
     services.avahi = {
       enable = true;
 
-      extraServiceFiles = {
+      extraServiceFiles = mkIf (config.services.samba.enable && config.services.samba.smbd.enable) {
         smb = /* xml */ ''
           <?xml version="1.0" standalone='no'?><!--*-nxml-*-->
           <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
@@ -49,7 +49,6 @@ in
           publish-addresses = true;
           publish-domain = true;
           publish-hinfo = true;
-          publish-workstation = true;
         };
       };
     };
