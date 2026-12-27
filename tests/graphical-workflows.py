@@ -27,6 +27,23 @@ bar = root / "modules/home/programs/graphical/bars/sketchybar"
 
 
 class Workflows(unittest.TestCase):
+    def test_yabai_spaces_handshake(self):
+        probe = root / "modules/darwin/services/yabai/spaces-ready.py"
+        spec = importlib.util.spec_from_file_location("spaces_ready", probe)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for replies, ready in [
+            ([b"2.1.33\0\x4d", b"\0\0\0\n"], True),
+            ([b"2.1.33\0\x4c\0\0\0\n"], False),
+            ([b"2.1.33\0\x01", b""], False),
+            ([ConnectionRefusedError()], False),
+        ]:
+            with self.subTest(replies=replies), patch("socket.socket") as client:
+                stream = client.return_value.__enter__.return_value
+                stream.recv.side_effect = replies
+                self.assertEqual(module.spaces_ready("test.socket"), ready)
+                stream.sendall.assert_called_once_with(b"\x01\x00\x01")
+
     def test_lua_callbacks(self):
         subprocess.run(
             [args.lua, str(root / "tests/graphical-workflows.lua"), str(root)],

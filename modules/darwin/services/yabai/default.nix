@@ -13,6 +13,12 @@ let
   userHome = config.users.users.${config.khanelinix.user.name}.home;
 
   yabaiPackage = config.services.yabai.package;
+  spacesReady = lib.escapeShellArgs [
+    (getExe pkgs.python3)
+    "-I"
+    ./spaces-ready.py
+    "/tmp/yabai-sa_${config.khanelinix.user.name}.socket"
+  ];
   yabaiConfig = config.services.yabai.config;
   yabaiExtraConfig = config.services.yabai.extraConfig;
   yabaiConfigFile = pkgs.writeScript "yabairc" (
@@ -121,9 +127,11 @@ in
       };
     };
 
-    # Activation restarts Dock while yabai may be reloading and miss dock_did_restart.
+    # A concurrent yabai reload can miss dock_did_restart.
     system.activationScripts.postActivation.text = lib.mkIf cfg.enableScriptingAddition ''
-      launchctl kickstart system/${config.launchd.daemons.yabai-sa.serviceConfig.Label}
+      if ! ${spacesReady}; then
+        launchctl kickstart system/${config.launchd.daemons.yabai-sa.serviceConfig.Label}
+      fi
     '';
 
     launchd.user.agents.yabai.serviceConfig = {
@@ -220,7 +228,7 @@ in
 
           # Signal hooks
           ${lib.optionalString cfg.enableScriptingAddition ''
-            yabai -m signal --add event=dock_did_restart action="sudo yabai --load-sa"
+            yabai -m signal --add event=dock_did_restart action="${spacesReady} || sudo yabai --load-sa"
           ''}
           yabai -m signal --add event=window_focused action="${getExe sketchybar} --trigger window_focus"
           yabai -m signal --add event=display_added action="sleep 1 && source ${getExe yabai-helper} && create_spaces 7"
