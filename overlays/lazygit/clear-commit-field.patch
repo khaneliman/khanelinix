@@ -13,3 +13,29 @@
  	if key.Equals(gocui.NewKeyName(gocui.KeyEnter)) && allowMultiline {
  		v.TextArea.TypeCharacter("\n")
  		v.RenderTextArea()
+--- /dev/null
++++ b/pkg/gui/clear_commit_field_test.go
+@@ -0,0 +1,23 @@
++package gui
++
++import (
++	"testing"
++
++	"github.com/jesseduffield/lazygit/pkg/gocui"
++	"github.com/stretchr/testify/assert"
++)
++
++func TestClearCommitField(t *testing.T) {
++	gui := &Gui{}
++	summary := gocui.NewView("summary", 0, 0, 80, 3, 0)
++	body := gocui.NewView("body", 0, 0, 80, 10, 0)
++	gui.Views.CommitMessage = summary
++	gui.Views.CommitDescription = body
++	summary.TextArea.TypeCharacter("subject")
++	body.TextArea.TypeCharacter("first\nsecond")
++
++	clear := gocui.NewKeyStrMod("x", gocui.ModCtrl)
++	assert.True(t, gui.handleEditorKeypress(body, clear, true))
++	assert.Empty(t, body.TextArea.GetContent())
++	assert.Equal(t, "subject", summary.TextArea.GetContent())
++}
