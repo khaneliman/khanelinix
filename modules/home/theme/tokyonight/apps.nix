@@ -181,23 +181,25 @@ in
         include ${tokyonight}/extras/kitty/tokyonight_${variant}.conf
       '';
 
-      lazygit.settings.gui.theme = {
-        lightTheme = cfg.variant == "day";
-        activeBorderColor = [
-          colors.blue
-          "bold"
-        ];
-        inactiveBorderColor = [ colors.blue7 ];
-        searchingActiveBorderColor = [
-          colors.orange
-          "bold"
-        ];
-        optionsTextColor = [ colors.blue ];
-        selectedLineBgColor = [ colors.bg_highlight ];
-        cherryPickedCommitBgColor = [ colors.bg_highlight ];
-        cherryPickedCommitFgColor = [ colors.blue ];
-        unstagedChangesColor = [ colors.red1 ];
-        defaultFgColor = [ colors.fg ];
+      lazygit.settings.gui = {
+        colorScheme = if cfg.variant == "day" then "light" else "dark";
+        theme = {
+          activeBorderColor = [
+            colors.blue
+            "bold"
+          ];
+          inactiveBorderColor = [ colors.blue7 ];
+          searchingActiveBorderColor = [
+            colors.orange
+            "bold"
+          ];
+          optionsTextColor = [ colors.blue ];
+          selectedLineBgColor = [ colors.bg_highlight ];
+          cherryPickedCommitBgColor = [ colors.bg_highlight ];
+          cherryPickedCommitFgColor = [ colors.blue ];
+          unstagedChangesColor = [ colors.red1 ];
+          defaultFgColor = [ colors.fg ];
+        };
       };
 
       ncspot.settings = {
