@@ -436,41 +436,30 @@ in
       let
         seshCfg = config.khanelinix.programs.terminal.tools.sesh;
         zellijEnabled = config.khanelinix.programs.terminal.tools.zellij.enable;
-        rootCmd =
-          if zellijEnabled then
-            "launch zellij -l system"
-          else if seshCfg.enable then
-            ''launch zsh -lc 'sesh connect "$(basename "$(pwd)")"' ''
-          else
-            "launch";
-        # kitty runs session commands without a shell, so $(...) reaches the
-        # program unexpanded; only a command that starts a shell can use it.
-        projectCmd =
-          project: dir:
-          if zellijEnabled then
-            "launch zellij --layout dev attach --create ${project} options --default-cwd ${dir}"
-          else if seshCfg.enable then
-            ''launch zsh -lc 'sesh connect "$(basename "$(pwd)")"' ''
-          else
-            "launch";
+        root = config.home.homeDirectory + "/khanelinix";
       in
       lib.mkIf (seshCfg.pinnedProjects != [ ]) {
-        text = lib.concatStringsSep "\n\n" (
-          [
-            (lib.optionalString (!zellijEnabled) "cd ${config.home.homeDirectory}/khanelinix\n" + rootCmd)
-          ]
-          ++ map (
-            project:
-            let
-              dir = "${config.khanelinix.user.workspaceDirectory}/${project}";
-            in
+        text =
+          if seshCfg.enable then
             ''
-              new_tab ${project}
-              cd ${dir}
-              ${projectCmd project dir}
+              cd ${root}
+              launch sesh-pick .
             ''
-          ) seshCfg.pinnedProjects
-        );
+          else
+            lib.concatStringsSep "\n\n" (
+              [ (if zellijEnabled then "launch zellij -l system" else "cd ${root}\nlaunch") ]
+              ++ map (
+                project:
+                let
+                  dir = "${config.khanelinix.user.workspaceDirectory}/${project}";
+                in
+                ''
+                  new_tab ${project}
+                  cd ${dir}
+                  launch${lib.optionalString zellijEnabled " zellij --layout dev attach --create ${project} options --default-cwd ${dir}"}
+                ''
+              ) seshCfg.pinnedProjects
+            );
       };
   };
 }
