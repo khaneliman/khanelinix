@@ -202,6 +202,10 @@ evaluate(
         && c.programs.ssh.settings."austinserver austinserver.local server".data.User == "bruddy"
         && k.roles.desktop.enable && k.roles.gamer.enable
         && k.programs.graphical.desktop-environment.plasma.enable
+        && !(c.home.activation ? stylixLookAndFeel)
+        && c.programs.plasma.workspace.lookAndFeel != null
+        && c.programs.plasma.configFile.kdeglobals.KDE.LookAndFeelPackage.value
+          == c.programs.plasma.workspace.lookAndFeel
         && k.services.ludusavi.enable;
       owner = f.homeConfigurations."khaneliman@khanelinix".config.khanelinix;
     in check standalone && check integrated
