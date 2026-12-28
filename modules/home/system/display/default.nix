@@ -40,8 +40,8 @@ let
             description = "Mode height in physical pixels.";
           };
           refresh = mkOption {
-            type = types.numbers.positive;
-            description = "Mode refresh rate in Hz for Hyprland and Niri.";
+            type = types.nullOr types.numbers.positive;
+            description = "Refresh rate in Hz, or null to follow the display's preferred mode in Hyprland and Niri.";
           };
         };
         position = mkOption {
@@ -189,7 +189,11 @@ in
             output:
             {
               output = output.name;
-              mode = "${resolution output}@${builtins.toJSON output.mode.refresh}";
+              mode =
+                if output.mode.refresh == null then
+                  "preferred"
+                else
+                  "${resolution output}@${builtins.toJSON output.mode.refresh}";
               position = "${toString output.hyprland.position.x}x${toString output.hyprland.position.y}";
               inherit (output.hyprland) scale;
             }
@@ -211,11 +215,13 @@ in
           map (output: {
             output = {
               _args = [ output.name ];
-              mode = "${resolution output}@${toString output.mode.refresh}.000";
               scale = output.scale + 0.0;
               position._props = {
                 inherit (output.position) x y;
               };
+            }
+            // lib.optionalAttrs (output.mode.refresh != null) {
+              mode = "${resolution output}@${toString output.mode.refresh}.000";
             }
             // lib.optionalAttrs output.niri.focusAtStartup { focus-at-startup = { }; };
           }) layout.outputs

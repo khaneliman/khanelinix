@@ -109,6 +109,8 @@ elif name == "niri" and "DISPLAY_LAYOUT" in os.environ:
     else:
         missing = disconnected and "DP-2" in sys.argv and "off" not in sys.argv
         print(json.dumps("OutputWasMissing" if missing else "Applied"))
+elif name == "hyprctl" and sys.argv[1] == "eval" and "MONITORS" in os.environ:
+    print("ok")
 elif name in ("niri", "swaymsg", "hyprctl") and "MONITORS" in os.environ:
     print(os.environ["MONITORS"])
 elif name == "niri" and sys.argv[1:] == ["msg", "--json", "event-stream"]:
@@ -313,15 +315,21 @@ def run(command, extra=None, check=True):
     return result, calls
 
 
-# A canceled preview must clear the off flag even for an unplugged Niri output.
+# A display can drop its previous timing when its on-screen refresh setting changes.
 layout = [
     {
         "name": name,
-        "mode": {"width": width, "height": 1080, "refresh": 60},
+        "mode": {"width": width, "height": 1080, "refresh": refresh},
         "position": {"x": x, "y": 0},
         "scale": 1,
+        "hyprland": {
+            "position": {"x": x, "y": 0},
+            "scale": 1,
+            "vrr": 2,
+            "bitdepth": 10,
+        },
     }
-    for name, width, x in (("DP-1", 2560, 0), ("DP-2", 1920, 2560))
+    for name, width, x, refresh in (("DP-1", 2560, 0, None), ("DP-2", 1920, 2560, 60))
 ]
 observed = {
     o["name"]: {"current_mode": 0, "modes": [o["mode"]], "logical": {"scale": 1}}
@@ -333,6 +341,18 @@ load_script(
     runtime_inputs=("notify-send", "busctl"),
 )
 profiles = root / "modules/home/system/display/display-profiles.py"
+monitors = [
+    dict(o["mode"], name=o["name"], disabled=False, dpmsStatus=True, scale=1)
+    for o in layout
+]
+_, calls = run(
+    [sys.executable, str(profiles), json.dumps(layout), "default"],
+    {"XDG_CURRENT_DESKTOP": "Hyprland", "MONITORS": json.dumps(monitors)},
+)
+rules = [c["argv"][1] for c in calls if c["argv"][0] == "eval"]
+assert 'mode="preferred"' in rules[0] and 'mode="1920x1080@60"' in rules[1], rules
+
+# A canceled preview must clear the off flag even for an unplugged Niri output.
 for flags, reply, last in (
     ([], "", "on"),
     (["--inline"], "cancel", "on"),
@@ -348,6 +368,7 @@ for flags, reply, last in (
         },
     )
     assert [c["argv"][4] for c in calls if "DP-2" in c["argv"]][-1] == last
+    assert next(c["argv"][-1] for c in calls if "mode" in c["argv"]) == "auto"
     if flags:
         assert not any(c["name"] == "zenity" for c in calls)
         assert any("--action=accept=Keep" in c["argv"] for c in calls)

@@ -116,7 +116,10 @@ def configure(wm, output, profile="default"):
     name = output["name"]
     mode = output["mode"]
     resolution = f"{mode['width']}x{mode['height']}"
-    timing = f"{resolution}@{mode['refresh']}"
+    if mode["refresh"] is None:
+        timing = "preferred" if wm == "hyprland" else "auto"
+    else:
+        timing = f"{resolution}@{mode['refresh']}"
     settings = output["hyprland"] if wm == "hyprland" else output
     # Keep each connector's position so the displays never overlap during handoff.
     x, y = settings["position"]["x"], settings["position"]["y"]
