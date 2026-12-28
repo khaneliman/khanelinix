@@ -35,10 +35,7 @@ in
       "30-network-defaults-wired" = {
         matchConfig.Name = "en* | eth* | usb*";
         DHCP = "ipv4";
-        networkConfig = {
-          # Enable if `mdns` is not handled by avahi
-          MulticastDNS = !config.services.avahi.enable;
-        };
+        networkConfig.MulticastDNS = config.services.resolved.settings.Resolve.MulticastDNS or "yes";
       };
     };
   };

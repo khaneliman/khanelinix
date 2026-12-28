@@ -16,8 +16,8 @@
           Multicast = true;
         };
         networkConfig = {
-          # Enable if `mdns` is not handled by avahi
-          MulticastDNS = if !config.services.avahi.enable then "yes" else "no";
+          # networkd otherwise disables even resolved's lookup-only mode for Nix.
+          MulticastDNS = config.services.resolved.settings.Resolve.MulticastDNS or "yes";
           IPv6AcceptRA = true;
         };
       };
