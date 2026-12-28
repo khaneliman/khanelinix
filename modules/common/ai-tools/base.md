@@ -206,6 +206,9 @@ work can proceed directly; do not load skills or create plans just for process.
   large or unattended work, `software-engineering` for architecture alone, and
   `architect` for design followed by implementation. Use `how` to explain local
   code and `research` to verify upstream behavior.
+- Skip language and authoring skills for read-only lookups or unrelated asset
+  work, and load reference indexes such as `engineering-principles` only when a
+  workflow or review cites them.
 - When a review asks what could break beyond the diff, use `blast-radius`
   instead of `git-toolkit`. Use `git-toolkit` for general local diff reviews.
   For independent adversarial review, add `interrogate` to the review owner.
