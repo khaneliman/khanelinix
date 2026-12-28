@@ -10,6 +10,7 @@ import stat
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 MODULE_PATH = Path(__file__).with_name("sync-cua-node-paths.py")
 SPEC = importlib.util.spec_from_file_location("sync_cua_node_paths", MODULE_PATH)
@@ -58,9 +59,10 @@ class SyncCuaNodePathsTest(unittest.TestCase):
                 sync.resolve_cua_node_dir(profile_bin),
                 str(base_cua.resolve()),
             )
-            self.assertIsNone(
-                sync.resolve_cua_node_dir(root / "missing" / "codex-desktop")
-            )
+            with patch.dict(os.environ, PATH=str(root / "missing")):
+                self.assertIsNone(
+                    sync.resolve_cua_node_dir(root / "missing" / "codex-desktop")
+                )
 
     def test_sync_plugin_manifest_rewrites_args_command_env_and_is_idempotent(
         self,
