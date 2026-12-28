@@ -8,7 +8,7 @@ hl.monitor({
 
 hl.monitor({
   output = "DP-1",
-  mode = "5120x1440@120",
+  mode = "preferred",
   position = "0x1080",
   scale = 1,
   vrr = 2,

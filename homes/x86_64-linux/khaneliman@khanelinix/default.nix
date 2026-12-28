@@ -283,7 +283,8 @@ in
             mode = {
               width = 5120;
               height = 1440;
-              refresh = 120;
+              # The Neo G9 drops 120 Hz from its mode list when set to 240 Hz.
+              refresh = null;
             };
             position = {
               x = 0;
