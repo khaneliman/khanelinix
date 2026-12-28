@@ -178,6 +178,8 @@ in
         enable = true;
       };
 
+      openlinkhub = enabled;
+
       openssh = {
         enable = true;
       };
