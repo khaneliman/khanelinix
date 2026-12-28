@@ -8,6 +8,7 @@
 let
   inherit (lib) mkIf types;
   inherit (lib.khanelinix) mkOpt;
+  inherit (config.programs.plasma.workspace) lookAndFeel;
 
   cfg = config.khanelinix.programs.graphical.desktop-environment.plasma;
   catppuccinCfg = config.khanelinix.theme.catppuccin;
@@ -42,6 +43,10 @@ in
 
     programs.plasma = {
       enable = true;
+
+      # Plasma reads this before login scripts run. Plasma Manager skips an
+      # unchanged theme script even if another tool replaced the defaults.
+      configFile.kdeglobals.KDE.LookAndFeelPackage = mkIf (lookAndFeel != null) lookAndFeel;
 
       hotkeys.commands.annotate-screenshot = lib.mkIf flameshotEnabled {
         name = "Annotate Screenshot";

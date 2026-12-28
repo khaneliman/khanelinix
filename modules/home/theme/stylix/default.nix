@@ -253,6 +253,11 @@ in
 
       stylix.targets = {
         ashell.enable = lib.mkIf graphical.bars.ashell.enable false;
+        # Plasma Manager owns explicit global themes. Stylix also tries to
+        # apply its own at activation, before the desktop has a session bus.
+        kde.enable = mkIf (
+          config.programs.plasma.enable && config.programs.plasma.workspace.lookAndFeel != null
+        ) false;
         rofi.enable = lib.mkIf graphical.launchers.rofi.enable false;
         swaylock.enable = lib.mkIf graphical.screenlockers.swaylock.enable false;
         swaync.enable = lib.mkIf graphical.addons.swaync.enable false;
