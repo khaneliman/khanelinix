@@ -145,23 +145,28 @@ in
       beesd = mkIf cfg.dedupe {
         filesystems = mkIf (builtins.length dedupeFilesystems > 0) dedupeFilesystemsAttrSets;
       };
-    };
-    systemd.services = lib.mkMerge [
-      (lib.mkIf cfg.autoScrub (lib.listToAttrs (map hardenBtrfsScrubService cfg.scrubMounts)))
-      {
-        cpulimit-bees = {
-          enable = cfg.dedupe;
-          after = [ "sysinit.target" ];
-          description = "CPU Limit Bees";
-          wantedBy = [ "multi-user.target" ];
 
-          serviceConfig = {
-            Type = "simple";
-            ExecStart = "${getExe pkgs.cpulimit} -e bees -l 20";
-            Restart = "always";
+      dbus.packages = [ pkgs.btrfs-assistant ];
+    };
+    systemd = {
+      packages = [ pkgs.btrfs-assistant ];
+      services = lib.mkMerge [
+        (lib.mkIf cfg.autoScrub (lib.listToAttrs (map hardenBtrfsScrubService cfg.scrubMounts)))
+        {
+          cpulimit-bees = {
+            enable = cfg.dedupe;
+            after = [ "sysinit.target" ];
+            description = "CPU Limit Bees";
+            wantedBy = [ "multi-user.target" ];
+
+            serviceConfig = {
+              Type = "simple";
+              ExecStart = "${getExe pkgs.cpulimit} -e bees -l 20";
+              Restart = "always";
+            };
           };
-        };
-      }
-    ];
+        }
+      ];
+    };
   };
 }
