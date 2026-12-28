@@ -15,6 +15,9 @@ in
   options.khanelinix.hardware.storage = {
     enable = lib.mkEnableOption "support for extra storage devices";
     ssdEnable = mkBoolOpt true "Whether or not to enable support for SSD storage devices.";
+    smartEnable = mkBoolOpt (
+      !config.khanelinix.archetypes.vm.enable
+    ) "Whether or not to enable SMART drive health monitoring with smartd.";
     nvmeMaxLatencyUs =
       lib.mkOpt lib.types.int 100
         "NVMe power management: allow deeper power states but limit latency. 0 disables power management.";
@@ -22,14 +25,29 @@ in
   };
 
   config = mkIf cfg.enable {
-    environment.systemPackages = with pkgs; [
-      btrfs-progs
-      nfs-utils
-      ntfs3g
-      nvme-cli
-    ];
+    environment.systemPackages =
+      with pkgs;
+      [
+        btrfs-progs
+        nfs-utils
+        ntfs3g
+        nvme-cli
+      ]
+      ++ lib.optionals cfg.smartEnable [
+        pkgs.smartmontools
+      ];
 
-    services.fstrim.enable = lib.mkDefault cfg.ssdEnable;
+    services = {
+      fstrim.enable = lib.mkDefault cfg.ssdEnable;
+      smartd = {
+        enable = lib.mkDefault cfg.smartEnable;
+        # Both upstream earlyoom and smartd set services.systembus-notify.enable
+        # via mkDefault; align with earlyoom to avoid a priority conflict.
+        notifications.systembus-notify.enable = lib.mkDefault (
+          config.services.earlyoom.enable && config.services.earlyoom.enableNotifications
+        );
+      };
+    };
 
     # NVMe power management: allow deeper power states but limit latency
     # Default is 25000us (25ms) - we use 100us for low-latency desktop
