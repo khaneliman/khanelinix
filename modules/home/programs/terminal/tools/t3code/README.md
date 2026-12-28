@@ -126,19 +126,31 @@ python3 -B modules/home/programs/terminal/tools/t3code/repair-connection.test.py
 
 # Managed policy
 
-`khanelinix.services.t3code.policy` installs `/etc/t3code/policy.json` on NixOS.
-It turns telemetry off for the server, the desktop app, and server-opened
-browsers, and marks updates as managed elsewhere, so an update a client asks for
-is refused instead of failing. The NixOS development suite enables it wherever
-this module is enabled. macOS has no policy yet; its server still gets telemetry
-off from the service environment.
+`khanelinix.services.t3code.policy` is enabled by the common development suite
+wherever this Home Manager module is enabled. It turns telemetry off for the
+server, the desktop app, and server-opened browsers, marks updates as managed
+elsewhere so client-requested updates are refused instead of failing, and blocks
+`ingest.t3.codes` on both `127.0.0.1` and `::1`:
 
-Every T3 Code server and desktop app on the host loads the file, including a
-development build, and none of them starts on a key its version does not know.
-A policy file also rules out running a server without authentication. The build
-runs `t3 policy check` with the packaged version, so a bad policy fails the
-rebuild instead. After activation and a server restart, `t3 policy show` reports
-what was loaded.
+- On NixOS, it installs `/etc/t3code/policy.json` and adds `ingest.t3.codes` via
+  `networking.hosts`.
+- On macOS, it installs `/Library/Application Support/T3Code/policy.json` unless
+  `/Library/Managed Preferences/com.t3tools.t3code.plist` already exists (T3
+  Code refuses to start when both policy sources are present), and maintains a
+  `# BEGIN khanelinix t3code` .. `# END khanelinix t3code` block in `/etc/hosts`
+  followed by a DNS cache flush.
+
+Every T3 Code server and desktop app on the host loads the policy file,
+including a development build, and none of them starts on a key its version does
+not know. A policy file also rules out running a server without authentication.
+The build runs `t3 policy check` with the packaged version, so a bad policy
+fails the rebuild instead. After activation and a server restart,
+`t3 policy show` reports what was loaded.
+
+The Home Manager module also sets `T3CODE_TELEMETRY_ENABLED=false` and
+`T3CODE_OTEL_SDK_DISABLED=true` in `home.sessionVariables`, Linux
+`systemd.user.sessionVariables`, and the server environment file so desktop
+apps, shells, and both Linux and macOS services inherit both opt-out flags.
 
 # Memory protection
 

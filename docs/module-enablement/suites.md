@@ -78,12 +78,12 @@ Suites bundle related modules by platform and purpose.
 
 **Conditional Services:**
 
-| When Enabled             | Service               | Purpose                             |
-| ------------------------ | --------------------- | ----------------------------------- |
-| `aiEnable`               | `ollama`, `ollama-ui` | Local LLM inference                 |
-| `dockerEnable`           | `podman`              | Container runtime                   |
-| Home Manager `t3code` on | `t3code.policy`       | Telemetry and updates policy        |
-| Home Manager `t3code` on | `t3code.protect`      | Memory protection for the T3 server |
+| When Enabled             | Service               | Purpose                                                    |
+| ------------------------ | --------------------- | ---------------------------------------------------------- |
+| `aiEnable`               | `ollama`, `ollama-ui` | Local LLM inference                                        |
+| `dockerEnable`           | `podman`              | Container runtime                                          |
+| Home Manager `t3code` on | `t3code.policy`       | Telemetry policy, update lock, and `ingest.t3.codes` block |
+| Home Manager `t3code` on | `t3code.protect`      | Memory protection for the T3 server                        |
 
 </details>
 
@@ -191,6 +191,7 @@ The NixOS `home-lab` archetype enables these suites by default.
 | **Homebrew Casks** | `docker-desktop`       | `containerBackend == "docker-desktop"` |
 | **Homebrew Casks** | `ollamac`              | `aiEnable`                             |
 | **Mac App Store**  | Patterns, Xcode        | `khanelinix.tools.homebrew.masEnable`  |
+| **Khanelinix**     | `t3code.policy`        | Home Manager `t3code` on               |
 
 </details>
 
