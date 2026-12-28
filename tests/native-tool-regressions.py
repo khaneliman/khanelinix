@@ -343,9 +343,14 @@ end
     assert status.exists(), "WezTerm observer did not run"
     record = json.loads(status.read_text())
     assert record["ok"] is True, record
-    assert re.search(
-        r"\{\s*key = 'S',\s*mods = 'CTRL',\s*action = act\.PasteFrom 'PrimarySelection'\s*\}",
-        bindings,
+    expected = {
+        "key = 'S'",
+        "mods = 'CTRL'",
+        "action = act.PasteFrom 'PrimarySelection'",
+    }
+    assert any(
+        {field.strip() for field in entry.split(",")} == expected
+        for entry in re.findall(r"\{([^{}]*)\}", bindings)
     ), "WezTerm used default keys instead of the wrapper's primary-selection binding"
     assert record["font_size"] == 13 and record["scrollback_lines"] == 10000, record
     assert record["fonts_present"] is True, record
