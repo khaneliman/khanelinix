@@ -36,7 +36,7 @@ check "$(jq '.[1]."has-focus" = false' <<<"$six")" '1:'
 check "$desktops" '0:'
 check "$(jq '.[:7]' <<<"$desktops")" '0:'
 check "$(jq '.[:7] | .[6]."is-native-fullscreen" = true' <<<"$desktops")" \
-    '0:<-m space --create><-m space --focus 7><wallpaper><-m space 2 --focus>'
+    '0:<-m space --create><-m space --focus 7><wallpaper><-m space --focus 2>'
 check "$(jq '.[:4]' <<<"$desktops")" \
-    '1:<-m space --create><-m space --focus 5><-m space 2 --focus>' '-m space --focus 5'
+    '1:<-m space --create><-m space --focus 5><-m space --focus 2>' '-m space --focus 5'
 printf 'create_spaces snapshot and refill checks passed\n'

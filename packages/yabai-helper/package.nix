@@ -242,12 +242,12 @@ writeShellApplication {
       for ((i = count + 1; i <= needed; i++)); do
         echo "$i"
         if ! yabai -m space --create || ! yabai -m space --focus "$i"; then
-          yabai -m space "$current" --focus
+          yabai -m space --focus "$current"
           return 1
         fi
         set_random_wallpaper
       done
-      yabai -m space "$current" --focus
+      yabai -m space --focus "$current"
     }
 
     set_wallpaper() {
