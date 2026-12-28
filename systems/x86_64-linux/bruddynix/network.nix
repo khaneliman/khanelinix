@@ -21,6 +21,12 @@ in
 
   environment.systemPackages = [ pkgs.iw ];
 
+  # Set the global Wi-Fi regulatory domain so 5 GHz channels are not stuck on
+  # world-regdom passive scan at boot.
+  boot.extraModprobeConfig = ''
+    options cfg80211 ieee80211_regdom=US
+  '';
+
   # NetworkManager.conf [connection] requires numeric flag masks (8 = 0x8 = magic packet).
   networking.networkmanager.connectionConfig."wifi.wake-on-wlan" = 8;
 
