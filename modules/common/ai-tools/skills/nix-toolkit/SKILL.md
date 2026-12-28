@@ -1,6 +1,6 @@
 ---
 name: nix-toolkit
-description: Author, review, or diagnose Nix expressions, modules, packages, and flakes, including builds, closures, and evaluation performance.
+description: Author, review, or diagnose Nix expressions, modules, packages, and flakes, including builds, closures, and evaluation performance. Use when writing, reviewing, or debugging Nix; skip for read-only lookups.
 ---
 
 # Nix Toolkit Playbook

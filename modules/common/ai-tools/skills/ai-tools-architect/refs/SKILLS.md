@@ -192,5 +192,7 @@ source; read unknown or external scripts before first use.
   Validate that these declarations agree.
 - A skill that another skill must invoke cannot be user-only; hide it from Codex
   implicit matching only with the `agents/openai.yaml` policy.
-- Do not remove a useful route or make skills explicit-only merely to fit a
-  description budget.
+- Fix over-triggering by tightening frontmatter triggers, exclusions, and shared
+  routing context first. Keep skills implicitly discoverable unless they are
+  explicit opt-in overlays or side-effecting commands; do not disable implicit
+  invocation merely to patch loose wording or fit a description budget.

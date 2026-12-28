@@ -18,7 +18,7 @@
 			},
 			"displayName": "AI Tools Architect",
 			"description": "Design and audit portable AI-tool configuration.",
-			"version": "0.2.1",
+			"version": "0.2.2",
 			"category": "Developer Tools"
 		},
 		{
@@ -110,7 +110,7 @@
 			},
 			"displayName": ".NET Toolkit",
 			"description": "Build and maintain .NET web apps, APIs, and Blazor front ends.",
-			"version": "0.1.2",
+			"version": "0.1.3",
 			"category": "Developer Tools"
 		},
 		{
@@ -121,7 +121,7 @@
 			},
 			"displayName": "Engineering Principles",
 			"description": "Principles for lean, verified agentic work.",
-			"version": "0.1.24",
+			"version": "0.1.25",
 			"category": "Developer Tools"
 		},
 		{
@@ -164,7 +164,7 @@
 			},
 			"displayName": "Figure It Out",
 			"description": "Design an auditable playbook when no narrower one fits.",
-			"version": "0.1.11",
+			"version": "0.1.12",
 			"category": "Developer Tools"
 		},
 		{
@@ -257,7 +257,7 @@
 			},
 			"displayName": "Lua Toolkit",
 			"description": "Build Neovim plugins and migrate Lua programs.",
-			"version": "0.2.1",
+			"version": "0.2.2",
 			"category": "Developer Tools"
 		},
 		{
@@ -301,7 +301,7 @@
 			},
 			"displayName": "Nix Toolkit",
 			"description": "Author Nix code and diagnose builds, flakes, and evaluation.",
-			"version": "0.4.14",
+			"version": "0.4.15",
 			"category": "Developer Tools"
 		},
 		{
@@ -334,7 +334,7 @@
 			},
 			"displayName": "Planning With Files",
 			"description": "Persist task plans for long-running work.",
-			"version": "0.1.10",
+			"version": "0.1.11",
 			"category": "Developer Tools"
 		},
 		{
@@ -393,7 +393,7 @@
 			},
 			"displayName": "Rust Toolkit",
 			"description": "Build and maintain Rust crates, services, and CLIs.",
-			"version": "0.1.7",
+			"version": "0.1.8",
 			"category": "Developer Tools"
 		},
 		{
@@ -459,7 +459,7 @@
 			},
 			"displayName": "TDD",
 			"description": "Implement behavior through a red-green-refactor loop.",
-			"version": "0.1.4",
+			"version": "0.1.5",
 			"category": "Developer Tools"
 		},
 		{

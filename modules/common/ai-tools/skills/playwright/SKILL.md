@@ -1,6 +1,6 @@
 ---
 name: "playwright"
-description: "Use when the task requires automating a real browser from the terminal (navigation, form filling, snapshots, screenshots, data extraction, UI-flow debugging) via the bundled Nix-backed Playwright wrapper script."
+description: "Use when automating a real browser from the terminal (navigation, forms, snapshots, screenshots, scraping, UI-flow debugging) via the Nix-backed Playwright wrapper; prefer host-native browser or HTML preview tools first when they suffice."
 ---
 
 # Playwright CLI Skill

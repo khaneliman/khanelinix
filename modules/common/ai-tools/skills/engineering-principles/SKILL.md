@@ -1,6 +1,6 @@
 ---
 name: engineering-principles
-description: "Methods for an active engineering task: diff sizing, work sequencing, refactoring, debugging, commit stacks, verification, context pressure, recurring corrections, and tool choice."
+description: "Reference index of engineering methods (diff sizing, domain modeling, debugging, review, verification). Load only when a workflow skill or review contract cites a principle, not standalone."
 license: Complete terms in LICENSE
 ---
 

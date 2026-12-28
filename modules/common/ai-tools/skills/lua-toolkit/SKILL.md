@@ -1,6 +1,6 @@
 ---
 name: lua-toolkit
-description: Create, refactor, test, or release Neovim Lua plugins; assess Lua 5.1-5.5 compatibility and migrate standalone or embedded Lua programs.
+description: Create, refactor, test, or release Neovim Lua plugins; assess Lua 5.1-5.5 compatibility and migrate standalone or embedded Lua programs. Use when authoring, testing, or migrating Lua; skip for read-only lookups.
 ---
 
 # Lua Toolkit

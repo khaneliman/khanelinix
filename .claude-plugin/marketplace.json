@@ -9,7 +9,7 @@
 		{
 			"name": "ai-tools-architect",
 			"description": "Design and audit portable AI-tool configuration.",
-			"version": "0.2.1",
+			"version": "0.2.2",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -89,7 +89,7 @@
 		{
 			"name": "dotnet-toolkit",
 			"description": "Build and maintain .NET web apps, APIs, and Blazor front ends.",
-			"version": "0.1.2",
+			"version": "0.1.3",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -99,7 +99,7 @@
 		{
 			"name": "engineering-principles",
 			"description": "Principles for lean, verified agentic work.",
-			"version": "0.1.24",
+			"version": "0.1.25",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -119,7 +119,7 @@
 		{
 			"name": "figure-it-out",
 			"description": "Design an auditable playbook when no narrower one fits.",
-			"version": "0.1.11",
+			"version": "0.1.12",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -199,7 +199,7 @@
 		{
 			"name": "lua-toolkit",
 			"description": "Build Neovim plugins and migrate Lua programs.",
-			"version": "0.2.1",
+			"version": "0.2.2",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -239,7 +239,7 @@
 		{
 			"name": "nix-toolkit",
 			"description": "Author Nix code and diagnose builds, flakes, and evaluation.",
-			"version": "0.4.14",
+			"version": "0.4.15",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -269,7 +269,7 @@
 		{
 			"name": "planning-with-files",
 			"description": "Persist task plans for long-running work.",
-			"version": "0.1.10",
+			"version": "0.1.11",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -319,7 +319,7 @@
 		{
 			"name": "rust-toolkit",
 			"description": "Build and maintain Rust crates, services, and CLIs.",
-			"version": "0.1.7",
+			"version": "0.1.8",
 			"author": {
 				"name": "khaneliman"
 			},
@@ -379,7 +379,7 @@
 		{
 			"name": "tdd",
 			"description": "Implement behavior through a red-green-refactor loop.",
-			"version": "0.1.4",
+			"version": "0.1.5",
 			"author": {
 				"name": "khaneliman"
 			},

@@ -1,6 +1,6 @@
 ---
 name: rust-toolkit
-description: Build, debug, review, or migrate Rust crates and Cargo workspaces, including unsafe code and performance.
+description: Build, debug, review, or migrate Rust crates and Cargo workspaces, including unsafe code and performance. Use when writing, debugging, or reviewing Rust code; skip for read-only lookups or non-code assets.
 ---
 
 # Rust Toolkit

@@ -1,6 +1,6 @@
 ---
 name: figure-it-out
-description: "Run large migrations or unattended work with a hypothesis loop and decision trail. Use for /figure-it-out or when no narrower playbook fits. For repository-wide migrations, use software-engineering for the architecture plan."
+description: "Run large cross-cutting migrations or unattended runs with a hypothesis loop and decision trail. Use for /figure-it-out or explicit multi-session work; skip for routine features, audits, or domain-owned work. Plan repo-wide migrations with software-engineering."
 ---
 
 # Figure It Out

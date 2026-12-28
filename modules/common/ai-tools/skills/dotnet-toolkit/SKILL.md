@@ -1,6 +1,6 @@
 ---
 name: dotnet-toolkit
-description: Build, debug, or review C# and ASP.NET Core applications, including Blazor, EF Core, HTTP APIs, and worker services.
+description: Build, debug, or review C# and ASP.NET Core applications, including Blazor, EF Core, HTTP APIs, and worker services. Use when writing, debugging, or reviewing .NET code; skip for read-only lookups.
 ---
 
 # .NET Toolkit

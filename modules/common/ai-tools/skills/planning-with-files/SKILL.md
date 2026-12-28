@@ -1,6 +1,6 @@
 ---
 name: planning-with-files
-description: "Optional persistent file-based planning for multi-phase or long-running work that benefits from recovery across sessions or compaction. Use when requested or when persistence materially improves continuity."
+description: "Optional persistent file-based planning for research, audits, or multi-session work that must survive compaction. Use when requested or for durable multi-phase tracking; skip for routine single-session edits."
 metadata:
   version: "3.4.0"
 ---
