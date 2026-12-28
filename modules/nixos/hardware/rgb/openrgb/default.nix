@@ -10,6 +10,35 @@ let
   inherit (lib.khanelinix) mkOpt;
 
   cfg = config.khanelinix.hardware.rgb.openrgb;
+  openlinkhubCfg = config.khanelinix.services.openlinkhub;
+  useOpenLinkHubBridge = openlinkhubCfg.enable && openlinkhubCfg.openrgb.enable;
+  basePackage = pkgs.openrgb-with-all-plugins;
+
+  wrappedOpenrgbBin = pkgs.writeShellScript "openrgb" ''
+    for arg in "$@"; do
+      case "$arg" in
+        --server|--client)
+          exec ${lib.getExe basePackage} "$@"
+          ;;
+      esac
+    done
+    exec ${lib.getExe basePackage} --client "127.0.0.1:${toString openlinkhubCfg.openrgb.port}" "$@"
+  '';
+
+  # Automatically attach client invocations (GUI, launcher, autostart, CLI) to
+  # OpenLinkHub's OpenRGB bridge port while leaving `--server` and explicit
+  # `--client` calls untouched.
+  wrappedPackage = pkgs.symlinkJoin {
+    name = "openrgb-with-openlinkhub-bridge";
+    paths = [ basePackage ];
+    postBuild = ''
+      rm "$out/bin/openrgb"
+      ln -s "${wrappedOpenrgbBin}" "$out/bin/openrgb"
+    '';
+    meta = basePackage.meta // {
+      mainProgram = "openrgb";
+    };
+  };
 in
 {
   options.khanelinix.hardware.rgb.openrgb = with types; {
@@ -32,18 +61,31 @@ in
       i2c-tools
     ];
 
-    khanelinix.home.configFile =
-      { }
-      // lib.optionalAttrs (cfg.openRGBConfig != null) {
-        "OpenRGB/sizes.ors".source = cfg.openRGBConfig + "/sizes.ors";
-        "OpenRGB/Default.orp".source = cfg.openRGBConfig + "/Default.orp";
-      };
+    khanelinix.home.configFile = {
+      # Avoid the filename `OpenRGB.desktop`, which OpenRGB's GUI deletes or
+      # overwrites on startup based on its internal AutoStart setting.
+      "autostart/openrgb-client.desktop".text = ''
+        [Desktop Entry]
+        Type=Application
+        Name=OpenRGB
+        Comment=OpenRGB SDK Client
+        Icon=org.openrgb.OpenRGB
+        Exec=openrgb --startminimized
+        StartupNotify=false
+        Terminal=false
+        Categories=Utility;
+      '';
+    }
+    // lib.optionalAttrs (cfg.openRGBConfig != null) {
+      "OpenRGB/sizes.ors".source = cfg.openRGBConfig + "/sizes.ors";
+      "OpenRGB/Default.orp".source = cfg.openRGBConfig + "/Default.orp";
+    };
 
     services.hardware.openrgb = {
       # OpenRGB documentation
       # See: https://openrgb.org/
       enable = true;
-      package = pkgs.openrgb-with-all-plugins;
+      package = if useOpenLinkHubBridge then wrappedPackage else basePackage;
 
       inherit (cfg) motherboard;
     };
