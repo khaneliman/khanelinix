@@ -32,7 +32,7 @@ in
             on-timeout = "loginctl lock-session";
           }
           {
-            timeout = 3600;
+            timeout = 900;
             on-timeout = "hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
             on-resume = "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
           }
