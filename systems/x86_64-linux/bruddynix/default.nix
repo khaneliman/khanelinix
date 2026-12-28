@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -28,13 +29,30 @@ in
     "${lib.getExe config.services.irqbalance.package} --journal --banmod=nvme"
   ];
 
-  boot.kernelParams = [
-    "amdgpu.sg_display=0"
-    "amdgpu.dcdebugmask=0x10"
-    # A wedged Navi 10 spent four days in SDMA ring-reset loops that never
-    # cleared. Let the driver escalate to a full GPU reset instead.
-    "amdgpu.gpu_recovery=1"
-  ];
+  boot = {
+    kernelParams = [
+      "amdgpu.sg_display=0"
+      "amdgpu.dcdebugmask=0x10"
+      # A wedged Navi 10 spent four days in SDMA ring-reset loops that never
+      # cleared. Let the driver escalate to a full GPU reset instead.
+      "amdgpu.gpu_recovery=1"
+    ];
+
+    # Linux 7.5 enables fence interrupts before KFD starts. Otherwise this
+    # Navi 10 waits twice for SDMA0's 500 ms fallback timer on every boot.
+    kernelPatches =
+      lib.optional (lib.versions.majorMinor config.boot.kernelPackages.kernel.version == "7.4")
+        {
+          name = "amdgpu-fence-interrupts-before-kfd";
+          patch = pkgs.fetchpatch2 {
+            url = "https://github.com/torvalds/linux/commit/5b63c87c384a7ef821d975fa37e57ec77e0e27de.patch";
+            hash = "sha256-YI5mxhmQdHsyV8DeIY1tjwQRoujZiZH+4ieeSRevWWE=";
+          };
+        };
+
+    # amdgpu loads in the initrd, before the root firmware path exists.
+    initrd.extraFirmwarePaths = [ "edid/XL2420G.bin" ];
+  };
 
   # The XL2420G's G-SYNC module rejects amdgpu's EDID read on DisplayPort
   # (drm/amd#927), leaving one 640x480 mode. Load the EDID from firmware.
@@ -52,9 +70,6 @@ in
       mode = "1920x1080@144e";
     };
   };
-
-  # amdgpu loads in the initrd, before the root firmware path exists.
-  boot.initrd.extraFirmwarePaths = [ "edid/XL2420G.bin" ];
 
   users = {
     manageLingering = true;
