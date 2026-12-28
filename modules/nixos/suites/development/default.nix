@@ -53,10 +53,7 @@ in
       services = {
         ollama.enable = lib.mkDefault cfg.aiEnable;
         ollama-ui.enable = lib.mkDefault cfg.aiEnable;
-        t3code = {
-          policy.enable = lib.mkDefault t3codeEnabled;
-          protect.enable = lib.mkDefault t3codeEnabled;
-        };
+        t3code.protect.enable = lib.mkDefault t3codeEnabled;
         # NOTE: 13 GB closure size!!
         # open-webui.enable = lib.mkDefault cfg.aiEnable;
       };

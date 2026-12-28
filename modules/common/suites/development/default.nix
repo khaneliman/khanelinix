@@ -6,6 +6,8 @@
 }:
 let
   cfg = config.khanelinix.suites.development;
+  homeCfg = lib.khanelinix.hmUserConfig config;
+  t3codeEnabled = homeCfg.khanelinix.programs.terminal.tools.t3code.enable or false;
   aiTools = import (lib.getFile "modules/common/ai-tools") { inherit lib pkgs; };
   tomlFormat = pkgs.formats.toml { };
 in
@@ -23,6 +25,8 @@ in
       keep-derivations = false;
       keep-outputs = false;
     };
+
+    khanelinix.services.t3code.policy.enable = lib.mkDefault t3codeEnabled;
 
     environment.etc = lib.mkIf cfg.aiEnable {
       "codex/requirements.toml".source =

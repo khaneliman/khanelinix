@@ -8,6 +8,7 @@
 let
   cfg = config.khanelinix.services.t3code;
   homeCfg = lib.khanelinix.hmUserConfig config;
+  policy = import ../../../common/services/t3code/policy.nix { inherit homeCfg pkgs; };
 
   inherit (config.users.users.${config.khanelinix.user.name}) uid;
   tailscaleEnabled = config.services.tailscale.enable;
@@ -18,37 +19,23 @@ let
   # Near the floor, yet unlike -1000 the kernel can still kill it as a last
   # resort.
   protectedOomScore = -900;
-
-  policy = (pkgs.formats.json { }).generate "t3code-policy.json" {
-    schemaVersion = 1;
-    organization = "khanelinix";
-    limits = {
-      telemetry = false;
-      # Nix installs every build, so an update a client asks for cannot work.
-      updates.mode = "off";
-    };
-  };
 in
 {
-  options.khanelinix.services.t3code = {
-    policy.enable = lib.mkEnableOption "the managed T3 Code policy";
-    protect.enable = lib.mkEnableOption "memory protection for the T3 Code user server";
-  };
+  imports = [ ../../../common/services/t3code ];
+
+  options.khanelinix.services.t3code.protect.enable =
+    lib.mkEnableOption "memory protection for the T3 Code user server";
 
   config = lib.mkMerge [
     (lib.mkIf cfg.policy.enable {
-      # Every T3 Code server and desktop app on the host loads this file, and
-      # refuses to start on a key its version does not know. Check it with the
-      # build that will load it.
-      environment.etc."t3code/policy.json".source =
-        pkgs.runCommand "t3code-policy.json"
-          {
-            nativeBuildInputs = [ (homeCfg.programs.t3code.package or pkgs.t3code) ];
-          }
-          ''
-            HOME=$TMPDIR t3 policy check ${policy}
-            cp ${policy} $out
-          '';
+      environment.etc."t3code/policy.json".source = policy.file;
+
+      # Block telemetry ingestion on both IPv4 and IPv6 so dual-stack resolvers
+      # cannot bypass /etc/hosts with an AAAA lookup.
+      networking.hosts = {
+        "127.0.0.1" = policy.blockedHosts;
+        "::1" = policy.blockedHosts;
+      };
     })
 
     # The declarative form of `t3 service protect`, which writes drop-ins under
