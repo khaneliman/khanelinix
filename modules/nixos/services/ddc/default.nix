@@ -29,10 +29,9 @@ in
       ddcutil
     ];
 
-    services.ddccontrol = {
-      # DDCControl documentation
-      # See: https://github.com/ddccontrol/ddccontrol
-      enable = true;
-    };
+    # `services.ddccontrol` loads the out-of-tree `ddcci` kernel module whose
+    # display auto-probing is broken on kernel 6.8+. `hardware.i2c` loads
+    # `i2c-dev` with `uaccess` permissions, which is all `ddcutil`/`ddcui` need.
+    hardware.i2c.enable = true;
   };
 }
