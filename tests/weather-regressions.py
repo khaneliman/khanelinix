@@ -6,7 +6,7 @@ copies, --root for a complete alternate repository, and --simple-home to expose
 the baseline JSON-quote failure without unusual home-path quoting failing first.
 Fixtures are removed even on failure. --scratch must be outside tests/ and either
 outside the repository or ignored by Git; it defaults to the user's cache.
-Requires Python 3, Nix, jq, gawk, Bash, /bin/sh, and Lua 5.4 already installed.
+Requires Python 3, Nix, jq, gawk, coreutils, flock, Bash, /bin/sh, and Lua 5.4.
 """
 
 import argparse
@@ -17,6 +17,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+FIXTURE_TOOLS = ("jq", "gawk", "mkdir", "flock")
 
 
 def nix_string(value):
@@ -45,11 +47,10 @@ def run_checks(root, tree, nixpkgs, lua, work, simple_home):
             + ':"<b>Today</b>\\n10am sun 72 Clear, humidity"}))\n'
         )
         executable.chmod(0o755)
-    (bin_dir / "jq").unlink(missing_ok=True)
-    (bin_dir / "jq").symlink_to(shutil.which("jq"))
-    jq = Path(shutil.which("jq")).resolve()
-    gawk = shutil.which("gawk")
-    assert gawk
+    tools = {
+        name.upper(): str(Path(shutil.which(name)).resolve()) for name in FIXTURE_TOOLS
+    }
+    (bin_dir / "jq").symlink_to(tools["JQ"])
     # Use the current root library; only package construction is replaced by bodies
     # and harmless executable fixtures. No flake/host evaluation or build is needed.
     expression = """let
@@ -57,6 +58,8 @@ def run_checks(root, tree, nixpkgs, lua, work, simple_home):
       lib = realLib // { getExe = p: if p ? body then p.body else realLib.getExe p; };
       package = exe: { type = "derivation"; outPath = builtins.dirOf (builtins.dirOf exe); meta.mainProgram = builtins.baseNameOf exe; };
       pkgs = {
+        coreutils = package MKDIR;
+        util-linux = package FLOCK;
         jq = package JQ;
         gawk = package GAWK;
         wttrbar = (package WTTR) // { overrideAttrs = attrs: package ALT; };
@@ -75,8 +78,7 @@ def run_checks(root, tree, nixpkgs, lua, work, simple_home):
     """
     for key, value in {
         "NIXPKGS": str(nixpkgs),
-        "JQ": str(jq),
-        "GAWK": str(Path(gawk).resolve()),
+        **tools,
         "WTTR": str(bin_dir / "wttrbar"),
         "ALT": str(bin_dir / "ashell-wttrbar"),
         "HOME": str(home),
@@ -161,7 +163,8 @@ def run_checks(root, tree, nixpkgs, lua, work, simple_home):
             log.unlink(missing_ok=True)
             return subprocess.run(
                 ["bash" if owner != "sketchybar" else "/bin/sh", "-c", command],
-                env=env,
+                # Each location must reach the parser, not Waybar's previous cached result.
+                env=env | {"XDG_CACHE_HOME": tempfile.mkdtemp(dir=work)},
                 cwd=work,
                 capture_output=True,
                 text=True,
@@ -242,7 +245,7 @@ def main():
     nixpkgs = args.nixpkgs.resolve()
     if not (nixpkgs / "lib/default.nix").is_file():
         parser.error("--nixpkgs must name an already-local Nixpkgs source directory")
-    for tool in ("nix", "jq", "gawk", "bash"):
+    for tool in ("nix", "bash", *FIXTURE_TOOLS):
         if not shutil.which(tool):
             parser.error(f"required executable not found: {tool}")
     lua = shutil.which(args.lua)

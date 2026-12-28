@@ -45,7 +45,7 @@ CHECKS = {
     ),
     "weather-regressions": Check(
         ("--nixpkgs", "{nixpkgs}", "--lua", "lua", "--scratch", "{scratch}"),
-        ("lua5_4", "jq"),
+        ("lua5_4", "jq", "util-linux"),
     ),
     "gnome-regressions": Check(
         ("{nixpkgs}", "{home-manager}", "{shell_schemas}", "{desktop_schemas}")

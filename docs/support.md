@@ -184,7 +184,8 @@ name a `7z` executable, not `7zz`. Omitting either skips the combined `.Z`/`.7z`
 fixture. Other extraction cases still run. Use `FISH=fish` without those two
 variables when intentionally accepting that gap.
 
-The Lua checks need Lua 5.4. Weather also needs Bash, jq and gawk. GNOME needs a
+The Lua checks need Lua 5.4. Weather also needs Bash, jq, gawk, GNU coreutils
+and `flock` from util-linux for the Waybar weather cache. GNOME needs a
 PyGObject-enabled Python and compiled schemas from the locked `gnome-shell` and
 `gsettings-desktop-schemas` packages. Set `shellSchemas` and `desktopSchemas` to
 their directories containing `gschemas.compiled`, not the package roots. The
