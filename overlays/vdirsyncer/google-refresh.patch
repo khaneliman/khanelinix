@@ -1,0 +1,23 @@
+--- a/vdirsyncer/storage/google.py
++++ b/vdirsyncer/storage/google.py
+@@ -76,6 +76,8 @@
+         checkdir(expand_path(os.path.dirname(self._token_file)), create=True)
+         with atomic_write(self._token_file, mode="w", overwrite=True) as f:
+             json.dump(token, f)
++        # Each DAV request creates a new OAuth session.
++        self._token = token
+ 
+     @property
+     def _session(self):
+@@ -107,6 +109,11 @@
+         try:
+             with self._token_file.open() as f:
+                 self._token = json.load(f)
++            # Allow for clock skew and transit time without changing the file.
++            if self._token and self._token.get("refresh_token"):
++                expires_at = self._token.get("expires_at")
++                if isinstance(expires_at, (int, float)):
++                    self._token["expires_at"] = expires_at - 30
+         except FileNotFoundError:
+             pass
+         except ValueError as e:
