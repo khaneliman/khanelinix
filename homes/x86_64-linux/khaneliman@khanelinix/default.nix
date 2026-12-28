@@ -253,7 +253,6 @@ in
 
     system = {
       display.layout = {
-        # Keep Hyprland's 10-bit color disabled while troubleshooting DPMS wake crashes.
         outputs = [
           {
             name = "DP-3";
@@ -273,6 +272,7 @@ in
                 y = 0;
               };
               scale = 1.5;
+              bitdepth = 10;
             };
             workspaces = [ 1 ];
             bar = "condensed";
@@ -296,6 +296,7 @@ in
               };
               # Avoid always-on VRR while troubleshooting DPMS wake crashes.
               vrr = 2;
+              bitdepth = 10;
             };
             niri.focusAtStartup = true;
             workspaces = lib.range 2 9;
