@@ -131,6 +131,8 @@ def configure(wm, output, profile="default"):
             )
             if settings["vrr"] is not None:
                 fields += f", vrr={settings['vrr']}"
+            if settings["bitdepth"] is not None:
+                fields += f", bitdepth={settings['bitdepth']}"
         reply = run("hyprctl", "eval", f'hl.monitor({{output="{name}", {fields}}})')
         if reply != "ok":
             raise RuntimeError(f"Hyprland rejected {name}: {reply}")

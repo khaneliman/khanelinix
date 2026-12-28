@@ -86,6 +86,7 @@ let
             description = "Hyprland-specific scale.";
           };
           vrr = mkOpt (types.nullOr types.int) null "Hyprland per-output VRR mode, if set.";
+          bitdepth = mkOpt (types.nullOr types.int) null "Hyprland per-output color bit depth, if set.";
         };
       };
     }
@@ -193,6 +194,7 @@ in
               inherit (output.hyprland) scale;
             }
             // lib.optionalAttrs (output.hyprland.vrr != null) { inherit (output.hyprland) vrr; }
+            // lib.optionalAttrs (output.hyprland.bitdepth != null) { inherit (output.hyprland) bitdepth; }
           ) layout.outputs;
           workspace_rule = map (
             workspace:
