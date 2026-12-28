@@ -111,6 +111,58 @@ for mode, rendered in result["ssh"].items():
         rendered["knownHosts"]["github-ed25519"]["publicKey"]
         == "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
     )
+nixos_enabled = result["t3codeNixos"]["enabled"]
+assert nixos_enabled["hasPolicy"]
+assert "custom.local" in nixos_enabled["v4Hosts"]
+assert "ingest.t3.codes" in nixos_enabled["v4Hosts"]
+assert "ingest.t3.codes" in nixos_enabled["v6Hosts"]
+enabled_host_lines = [
+    line.split() for line in nixos_enabled["hostsFile"].splitlines() if line.strip()
+]
+assert any(
+    parts[0] == "127.0.0.1" and "ingest.t3.codes" in parts[1:]
+    for parts in enabled_host_lines
+)
+assert any(
+    parts[0] == "127.0.0.1" and "custom.local" in parts[1:]
+    for parts in enabled_host_lines
+)
+assert any(
+    parts[0] == "::1" and "ingest.t3.codes" in parts[1:] for parts in enabled_host_lines
+)
+
+nixos_disabled = result["t3codeNixos"]["disabled"]
+assert not nixos_disabled["hasPolicy"]
+assert "custom.local" in nixos_disabled["v4Hosts"]
+assert "ingest.t3.codes" not in nixos_disabled["v4Hosts"]
+assert "ingest.t3.codes" not in nixos_disabled["v6Hosts"]
+assert "ingest.t3.codes" not in nixos_disabled["hostsFile"]
+
+darwin_enabled = result["t3codeDarwin"]["enabled"]
+for needle in (
+    'policyDir="/Library/Application Support/T3Code"',
+    'policyPath="$policyDir/policy.json"',
+    "/Library/Managed Preferences/com.t3tools.t3code.plist",
+    "# BEGIN khanelinix t3code",
+    "127.0.0.1 ingest.t3.codes",
+    "::1 ingest.t3.codes",
+    '/usr/bin/install -m 0644 -o root -g wheel "/nix/store/fake-t3code-policy.json" "$policyPath"',
+):
+    assert needle in darwin_enabled, needle
+
+darwin_disabled = result["t3codeDarwin"]["disabled"]
+for forbidden in (
+    "127.0.0.1 ingest.t3.codes",
+    "::1 ingest.t3.codes",
+    "fake-t3code-policy.json",
+):
+    assert forbidden not in darwin_disabled, forbidden
+for needle in (
+    'grep -Eq \'"organization"[[:space:]]*:[[:space:]]*"khanelinix"\' "$policyPath"',
+    '/bin/rm -f "$policyPath"',
+    'if [ "$hasCompleteBlock" = true ]; then',
+):
+    assert needle in darwin_disabled, needle
 print(
-    "PASS: 64 credential combinations, 10 suite baselines and overrides, WSL gate, SSH resolutions and GPG sockets, 4 LightDM theme selections, Dolphin enablement, restic backup and check jobs"
+    "PASS: 64 credential combinations, 10 suite baselines and overrides, WSL gate, SSH resolutions and GPG sockets, 4 LightDM theme selections, Dolphin enablement, restic backup and check jobs, T3 Code NixOS and Darwin policy/host blocking"
 )

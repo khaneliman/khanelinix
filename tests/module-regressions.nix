@@ -401,6 +401,93 @@ let
       defaultPackage = pkgs.adwaita-icon-theme.outPath;
       customPackage = pkgs.emptyDirectory.outPath;
     };
+  t3codeNixos =
+    enabled:
+    let
+      evaluated = import (nixpkgs + "/nixos/lib/eval-config.nix") {
+        system = builtins.currentSystem;
+        specialArgs = { inherit lib; };
+        modules = [
+          (root + "/modules/nixos/services/t3code")
+          (root + "/modules/nixos/system/networking")
+          (
+            { pkgs, ... }:
+            {
+              options = {
+                khanelinix.user = {
+                  name = lib.mkOption { type = lib.types.str; };
+                  extraGroups = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                  };
+                };
+                home-manager.users = lib.mkOption {
+                  type = lib.types.attrs;
+                  default = { };
+                };
+              };
+              config = {
+                system.stateVersion = "26.11";
+                khanelinix = {
+                  user.name = "test";
+                  system.networking = {
+                    enable = true;
+                    hosts."127.0.0.1" = [ "custom.local" ];
+                  };
+                  services.t3code.policy.enable = enabled;
+                };
+                home-manager.users.test.programs.t3code.package = pkgs.emptyDirectory;
+              };
+            }
+          )
+        ];
+      };
+      inherit (evaluated) config;
+    in
+    {
+      hasPolicy = config.environment.etc ? "t3code/policy.json";
+      v4Hosts = config.networking.hosts."127.0.0.1" or [ ];
+      v6Hosts = config.networking.hosts."::1" or [ ];
+      hostsFile = builtins.readFile config.environment.etc.hosts.source;
+    };
+  t3codeDarwin =
+    enabled:
+    (lib.evalModules {
+      specialArgs = {
+        inherit lib;
+        pkgs =
+          if enabled then
+            {
+              formats.json = _: { generate = name: _: "/nix/store/fake-${name}"; };
+              runCommand =
+                name: _: _:
+                "/nix/store/fake-${name}";
+              t3code = "/nix/store/fake-t3code";
+            }
+          else
+            { };
+      };
+      modules = [
+        (root + "/modules/darwin/services/t3code")
+        {
+          options = {
+            khanelinix.user.name = lib.mkOption { type = lib.types.str; };
+            home-manager.users = lib.mkOption {
+              type = lib.types.attrs;
+              default = { };
+            };
+            system.activationScripts.postActivation.text = lib.mkOption {
+              type = lib.types.lines;
+              default = "";
+            };
+          };
+          config.khanelinix = {
+            user.name = "test";
+            services.t3code.policy.enable = enabled;
+          };
+        }
+      ];
+    }).config.system.activationScripts.postActivation.text;
 in
 {
   credentials =
@@ -511,4 +598,12 @@ in
     assert
       map (lib.hasInfix " check ") enabled.systemd.services.${verify}.serviceConfig.ExecStart == [ true ];
     true;
+  t3codeNixos = {
+    enabled = t3codeNixos true;
+    disabled = t3codeNixos false;
+  };
+  t3codeDarwin = {
+    enabled = t3codeDarwin true;
+    disabled = t3codeDarwin false;
+  };
 }
