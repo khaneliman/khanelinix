@@ -16,7 +16,6 @@ from pathlib import Path
 
 BRANCH_PACKAGES = {
     "codexbar-waybar",
-    "codex-browser-use-linux-chromium",
     "colibri",
     "jj-hunk-tool",
     "lumen",
