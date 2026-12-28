@@ -11,15 +11,25 @@ let
 
   cfg = config.khanelinix.hardware.audio;
 
+  allowedClockRates = [
+    44100
+    48000
+    88200
+    96000
+    192000
+  ];
+
   profileSettings = {
     desktop = {
       "default.clock.rate" = 48000;
+      "default.clock.allowed-rates" = allowedClockRates;
       "default.clock.quantum" = 512;
       "default.clock.min-quantum" = 256;
       "default.clock.max-quantum" = 8192;
     };
     creation = {
       "default.clock.rate" = 48000;
+      "default.clock.allowed-rates" = allowedClockRates;
       "default.clock.quantum" = 256;
       "default.clock.min-quantum" = 128;
       "default.clock.max-quantum" = 8192;
