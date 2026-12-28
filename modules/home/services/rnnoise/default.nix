@@ -87,6 +87,9 @@ in
             "args" = {
               "library.name" = "aec/libspa-aec-webrtc";
               "monitor.mode" = true;
+              # Pin AEC to 48 kHz so global PipeWire rate switching does not
+              # misalign WebRTC processing when the mic is active.
+              "audio.rate" = 48000;
               "audio.position" = [
                 "FL"
                 "FR"
@@ -121,6 +124,9 @@ in
             "args" = {
               "node.description" = "Noise Canceling source";
               "media.name" = "Noise Canceling source";
+              # librnnoise_ladspa requires 48 kHz frames regardless of PipeWire's
+              # active hardware clock rate.
+              "audio.rate" = 48000;
               "filter.graph" = {
                 "nodes" = [
                   {
