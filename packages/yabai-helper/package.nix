@@ -24,6 +24,10 @@ writeShellApplication {
 
   name = "yabai-helper";
 
+  derivationArgs.postCheck = ''
+    bash ${./tests/create-spaces.sh} "$target"
+  '';
+
   text = ''
     set +o errexit
     set +o nounset
@@ -207,10 +211,6 @@ writeShellApplication {
     }
 
     create_spaces() {
-      CURRENT_SPACES=$(yabai -m query --spaces | jq -r '[.[]."is-native-fullscreen"| select(.==false) ]| length')
-      CURRENT_SPACE=$(yabai -m query --spaces --space | jq -r ."index")
-      NEEDED_SPACES=$1
-
       if [[ $1 == "a" ]]; then
         yabai -m space --create
         yabai -m space last --label "$2"
@@ -222,18 +222,32 @@ writeShellApplication {
         return 0
       fi
 
-      if [[ "$CURRENT_SPACES" -ge "$NEEDED_SPACES" ]]; then
-        return
+      # During DarkWake yabai can return an unfinished list. An unknown count is not zero.
+      local spaces count current i needed=$1
+      spaces=$(yabai -m query --spaces) || return 1
+      count=$(jq -es '
+        select(length == 1) | .[0] | arrays
+        | select((map(.index) | sort) == [range(1; length + 1)])
+        | select(all(.[]; ."is-native-fullscreen" | type == "boolean"))
+        | map(select(."is-native-fullscreen" == false)) | length | select(. > 0)
+      ' <<< "$spaces") || return 1
+      if (( count >= needed )); then
+        return 0
       fi
 
-      for i in $(seq $((1 + CURRENT_SPACES)) "$NEEDED_SPACES"); do
+      current=$(jq -e '
+        map(select(."has-focus" == true)) | select(length == 1) | .[0].index
+      ' <<< "$spaces") || return 1
+
+      for ((i = count + 1; i <= needed; i++)); do
         echo "$i"
-        yabai -m space --create
-        yabai -m space --focus "$i"
+        if ! yabai -m space --create || ! yabai -m space --focus "$i"; then
+          yabai -m space "$current" --focus
+          return 1
+        fi
         set_random_wallpaper
       done
-      yabai -m space "$CURRENT_SPACE" --focus
-
+      yabai -m space "$current" --focus
     }
 
     set_wallpaper() {
