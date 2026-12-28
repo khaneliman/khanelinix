@@ -1,6 +1,6 @@
 ---
 name: typescript-best-practices
-description: TypeScript best practices. Use when reading or editing any .ts or .tsx file.
+description: TypeScript type-design, narrowing, and testing rules. Use when writing, editing, or reviewing .ts or .tsx code; skip for read-only lookups.
 ---
 
 # TypeScript best practices
