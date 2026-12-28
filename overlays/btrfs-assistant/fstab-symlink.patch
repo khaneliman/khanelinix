@@ -1,0 +1,31 @@
+diff --git a/src/core/CoreService.cpp b/src/core/CoreService.cpp
+index 7b025ec..edd9539 100644
+--- a/src/core/CoreService.cpp
++++ b/src/core/CoreService.cpp
+@@ -1206,7 +1206,25 @@ Result<QVector<FstabMount>> CoreService::listFstabMounts()
+         return Result<QVector<FstabMount>>::failure(filesystems.error);
+     }
+ 
+-    const UniqueFd file = SafePath::openNoSymlinks(QStringLiteral("/etc/fstab"), O_RDONLY | O_NONBLOCK);
++    UniqueFd file = SafePath::openNoSymlinks(QStringLiteral("/etc/fstab"), O_RDONLY | O_NONBLOCK);
++    if (!file.isValid() && errno == ELOOP) {
++        // NixOS links /etc/fstab into the read-only store via /etc/static/fstab. Pin the target before opening it.
++        const UniqueFd etcDir(open("/etc", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
++        if (etcDir.isValid() && SafePath::isProtected(etcDir.get())) {
++            const UniqueFd pinned(openat(etcDir.get(), "fstab", O_PATH | O_CLOEXEC));
++            struct stat targetInfo;
++            if (!pinned.isValid()) {
++                file.reset();
++            } else if (fstat(pinned.get(), &targetInfo) == 0 && S_ISREG(targetInfo.st_mode) && SafePath::isProtected(targetInfo)) {
++                const QByteArray fdPath = "/proc/self/fd/" + QByteArray::number(pinned.get());
++                file.reset(open(fdPath.constData(), O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC));
++            } else {
++                errno = ELOOP;
++            }
++        } else {
++            errno = ELOOP;
++        }
++    }
+     if (!file.isValid()) {
+         // Without the file nothing is mounted by it
+         return errno == ENOENT

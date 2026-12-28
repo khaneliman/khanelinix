@@ -1,37 +1,49 @@
 # audit-package: btrfs-assistant linux
-# audit-review: Verify rootless polkit behavior and translation lookup on the upstream package.
-_: _final: prev: {
-  btrfs-assistant = prev.btrfs-assistant.overrideAttrs (old: {
-    version = "2.3.1-rootless-polkit";
+# audit-review: Drop once nixpkgs packages the upstream btrfs-assistant zetrian rewrite (4.x).
+_: _final: prev:
+prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
+  btrfs-assistant = prev.btrfs-assistant.overrideAttrs (
+    old:
+    let
+      helperPath = prev.lib.makeBinPath [
+        prev.btrfs-progs
+        prev.coreutils
+        prev.diffutils
+        prev.util-linux
+      ];
+    in
+    {
+      version = "3.99.0-unstable-2026-12-24";
 
-    src = prev.fetchFromGitLab {
-      owner = "khaneliman";
-      repo = "btrfs-assistant";
-      rev = "4979691523d5cb2b2ee2c85490c6c0414f401074";
-      hash = "sha256-jS18A9CHBhyxP8Evz5UgKKT7VPPIdb/2gKElKg8GNeA=";
-    };
+      src = prev.fetchFromGitLab {
+        owner = "btrfs-assistant";
+        repo = "btrfs-assistant";
+        rev = "32f8f18c67b2a58b07aae58dcab09d6ed8d914b3";
+        hash = "sha256-kWZWQgKzemiBuafYZaV2qCTwMb/n3HM2Mf+4h+YDOFs=";
+      };
 
-    patches = [ ];
-    prePatch = "";
-    postPatch = ''
-      # Qt 6.12 cannot distinguish a single record from a QList here.
-      substituteInPlace src/helper/FilesystemBackend.cpp \
-        --replace-fail 'filesystems.append({uuid, label, {}});' \
-          'filesystems.append(FilesystemInfo{uuid, label, {}});'
-      substituteInPlace src/main.cpp \
-        --replace-fail \
-          /usr/share/btrfs-assistant/translations \
-          "$out/share/btrfs-assistant/translations"
-    '';
+      patches = [ ./fstab-symlink.patch ];
+      prePatch = "";
+      postPatch = ''
+        substituteInPlace src/helper/main.cpp \
+          --replace-fail \
+            'setenv("PATH", "/usr/bin:/usr/sbin:/bin:/sbin", 1);' \
+            'setenv("PATH", "${helperPath}:/run/current-system/sw/bin:/usr/bin:/usr/sbin:/bin:/sbin", 1);'
 
-    buildInputs = (old.buildInputs or [ ]) ++ [
-      prev.diffutils
-      prev.kdePackages.polkit-qt-1
-      prev.systemd
-    ];
+        substituteInPlace src/common/SettingRules.cpp data/btrfs-assistant.toml \
+          --replace-fail /usr/bin/snapper ${prev.lib.getExe prev.snapper} \
+          --replace-fail /usr/bin/ssh ${prev.lib.getExe' prev.openssh "ssh"}
+      '';
 
-    meta = old.meta // {
-      mainProgram = "btrfs-assistant";
-    };
-  });
+      buildInputs = (old.buildInputs or [ ]) ++ [
+        prev.diffutils
+        prev.openssh
+        prev.tomlplusplus
+      ];
+
+      meta = old.meta // {
+        mainProgram = "btrfs-assistant";
+      };
+    }
+  );
 }
