@@ -47,7 +47,9 @@ in
     ];
     outputs.DP-3 = {
       edid = "XL2420G.bin";
-      mode = "e";
+      # Match Gamescope so the console handoff doesn't retrain the link
+      # between the EDID's preferred 60 Hz and 144 Hz.
+      mode = "1920x1080@144e";
     };
   };
 
