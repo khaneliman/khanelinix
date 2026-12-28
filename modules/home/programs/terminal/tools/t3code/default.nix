@@ -39,6 +39,11 @@ in
 
       worktreeIdleDays = 3;
 
+      telemetryEnv = {
+        T3CODE_TELEMETRY_ENABLED = "false";
+        T3CODE_OTEL_SDK_DISABLED = "true";
+      };
+
       overrideT3codeSource =
         package:
         let
@@ -354,6 +359,8 @@ in
           ]
           ++ lib.optional pkgs.stdenv.hostPlatform.isLinux storageGcCommand;
 
+        sessionVariables = telemetryEnv;
+
         # A paired client must not start a second writer for the service's state.
         activation.t3codeDesktopSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] (
           lib.hm.generators.mkImpureConfigMerger {
@@ -384,6 +391,8 @@ in
       };
 
       systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        sessionVariables = telemetryEnv;
+
         services = {
           # Home Manager's unit runs `t3 serve` directly, so it gets none of
           # what upstream's own service unit sets for the same server.
@@ -501,7 +510,7 @@ in
           # homePath settings only pass to spawned turns.
           environmentFile = pkgs.writeText "t3code-server.env" (
             lib.concatLines (
-              [ "T3CODE_TELEMETRY_ENABLED=false" ]
+              lib.mapAttrsToList (name: value: "${name}=${value}") telemetryEnv
               ++ lib.optional codexEnabled "CODEX_HOME=${codexHome}"
               ++ lib.optional claudeCodeEnabled "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}"
             )
