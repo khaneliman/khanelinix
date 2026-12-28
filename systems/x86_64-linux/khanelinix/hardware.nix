@@ -22,12 +22,12 @@ in
 
     blacklistedKernelModules = [
       "eeepc_wmi"
-      "ccp"
     ];
 
-    kernelParams = [
-      "iommu=pt"
-      "pcie_aspm=off"
+    # Load NCT6798D Super-I/O sensors before CoolerControl starts instead of
+    # relying on a late dynamic modprobe.
+    kernelModules = [
+      "nct6775"
     ];
 
     # consoleLogLevel = 0;
@@ -132,6 +132,10 @@ in
       platform = "amd";
     };
   };
+
+  # Logitech G502 Lightspeed DPI, polling rate, and onboard profile control.
+  services.ratbagd.enable = true;
+  environment.systemPackages = [ pkgs.piper ];
 
   # Tune CPU with nix
   # Currently 5950x

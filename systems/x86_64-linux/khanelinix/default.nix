@@ -278,10 +278,7 @@ in
 
   hardware.amdgpu.overdrive.enable = true;
 
-  # Retain display workarounds while boot and GPU stability remain under investigation.
   boot.kernelParams = [
-    "amdgpu.sg_display=0"
-    "amdgpu.dcdebugmask=0x10"
     # Trade GPU concurrency for a better chance of keeping Hyprland alive after a queue hang.
     # https://timur.hu/blog/2026/how-does-gpu-recovery-work-on-amd-gpus-on-linux
     "amdgpu.enforce_isolation=1"
