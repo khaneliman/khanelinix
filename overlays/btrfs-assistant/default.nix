@@ -13,16 +13,16 @@ prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
       ];
     in
     {
-      version = "3.99.0-unstable-2026-12-24";
+      version = "3.99.0-unstable-2026-12-28";
 
       src = prev.fetchFromGitLab {
         owner = "btrfs-assistant";
         repo = "btrfs-assistant";
-        rev = "32f8f18c67b2a58b07aae58dcab09d6ed8d914b3";
-        hash = "sha256-kWZWQgKzemiBuafYZaV2qCTwMb/n3HM2Mf+4h+YDOFs=";
+        rev = "a3a447d03a131ffc2e46294c6867db341c6b0061";
+        hash = "sha256-9e7osKvXvUR7oAeHgyAgqH7clsSw+hfoO2CNL8MuPy8=";
       };
 
-      patches = [ ./fstab-symlink.patch ];
+      patches = [ ];
       prePatch = "";
       postPatch = ''
         substituteInPlace src/helper/main.cpp \
