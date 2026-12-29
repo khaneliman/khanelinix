@@ -1,5 +1,5 @@
 # audit-package: btrfs-assistant linux
-# audit-review: Drop once nixpkgs packages the upstream btrfs-assistant zetrian rewrite (4.x).
+# audit-review: Track khaneliman/btrfs-assistant feat/unified-storage-tree-ui until upstream merges and nixpkgs packages 4.x.
 _: _final: prev:
 prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
   btrfs-assistant = prev.btrfs-assistant.overrideAttrs (
@@ -13,13 +13,13 @@ prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
       ];
     in
     {
-      version = "3.99.0-unstable-2026-12-28";
+      version = "3.99.0-unstable-2026-12-29";
 
       src = prev.fetchFromGitLab {
-        owner = "btrfs-assistant";
+        owner = "khaneliman";
         repo = "btrfs-assistant";
-        rev = "a3a447d03a131ffc2e46294c6867db341c6b0061";
-        hash = "sha256-9e7osKvXvUR7oAeHgyAgqH7clsSw+hfoO2CNL8MuPy8=";
+        rev = "004ae8668c2fd7bb9b4043a7c2a05922a29b3849";
+        hash = "sha256-8w37j30TSDYQEvhGXIIBtcPCRoM6ZNBEZm65s1O1NjQ=";
       };
 
       patches = [ ];
