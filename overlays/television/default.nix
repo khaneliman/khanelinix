@@ -1,13 +1,16 @@
-# audit-package: television
-# audit-review: Drop once nixpkgs fixes television 0.15.9 target/*/assets/tv.1 install path.
-_: _final: prev: {
+# audit-package: television darwin
+# audit-review: Drop once nixpkgs-unstable fixes television 0.15.9 target/*/assets/tv.1 install path.
+_: _final: prev:
+prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
   television =
     prev.lib.warnIf
       (
         prev.lib.versionOlder "0.15.9" prev.television.version
-        || !(prev.lib.hasInfix "assets/tv.1" (prev.television.postInstall or ""))
+        || !(prev.lib.hasInfix "target/${prev.stdenv.hostPlatform.rust.cargoShortTarget}/assets/tv.1" (
+          prev.television.postInstall or ""
+        ))
       )
-      "overlays/television: upstream nixpkgs updated television; verify whether the tv.1 man page workaround can be removed"
+      "overlays/television: upstream nixpkgs-unstable updated television; verify whether the tv.1 man page workaround can be removed"
       (
         prev.television.overrideAttrs (old: {
           # build.rs derives assets/tv.1 from OUT_DIR ancestors, which misses target/<triple>/assets/tv.1.

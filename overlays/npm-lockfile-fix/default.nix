@@ -1,6 +1,7 @@
-# audit-package: npm-lockfile-fix
+# audit-package: npm-lockfile-fix darwin
 # audit-review: Drop once nixpkgs-unstable includes https://github.com/NixOS/nixpkgs/pull/607248.
-_: _final: prev: {
+_: _final: prev:
+prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
   npm-lockfile-fix =
     prev.lib.warnIf
       (
@@ -8,7 +9,7 @@ _: _final: prev: {
         || prev.lib.hasInfix "setup.py" (prev.npm-lockfile-fix.postPatch or "")
         || (prev.npm-lockfile-fix.dontCheckPythonMetadata or false)
       )
-      "overlays/npm-lockfile-fix: upstream nixpkgs updated npm-lockfile-fix (nixpkgs#607248); verify whether this overlay can be removed"
+      "overlays/npm-lockfile-fix: upstream nixpkgs-unstable updated npm-lockfile-fix (nixpkgs#607248); verify whether this overlay can be removed"
       (
         prev.npm-lockfile-fix.overrideAttrs (old: {
           # The v0.1.1 tag still declares 0.1.0 in setup.py.

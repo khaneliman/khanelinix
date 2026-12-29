@@ -156,7 +156,7 @@ in
                 pnpm config set fetch-retries 5
                 pnpm config set network-concurrency 8
               '';
-              hash = "sha256-0uLGsBj8Z/w8z1JUaW2U3fB02jjGC0NZ8VEQqOm2yW0=";
+              hash = "sha256-zBQ15A5nZ2uO3Fa/wni0ZITo5rB+aThZwz6OPzcGxV0=";
             };
             # License generation otherwise downloads SPDX notices during the sandboxed build.
             preBuild = ''

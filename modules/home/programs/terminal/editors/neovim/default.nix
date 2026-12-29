@@ -34,17 +34,7 @@ let
 
   mkBaseKhanelivimConfiguration =
     profile:
-    if pkgs.stdenv.hostPlatform.isDarwin then
-      inputs.khanelivim.lib.mkNixvimConfig {
-        inherit system profile;
-        pkgs = inputs.khanelivim.nixvimConfigurations.${system}.khanelivim.config.nixpkgs.pkgs.extend (
-          lib.composeManyExtensions [
-            inputs.self.overlays.lldb
-            inputs.self.overlays.zig
-          ]
-        );
-      }
-    else if profile == "standard" then
+    if profile == "standard" then
       inputs.khanelivim.nixvimConfigurations.${system}.khanelivim
     else
       inputs.khanelivim.lib.mkNixvimConfig { inherit system profile; };
@@ -59,15 +49,14 @@ let
 
           # Nixvim's package maps still use luaPackages, an alias disabled
           # here. Khanelivim's package set also lacks this flake's overlay
-          # that keeps bicep building on Darwin.
+          # that keeps bicep building on Darwin, and nixvim marks cmake_format
+          # broken for NixOS/nixpkgs#607189 while pkgs.cmake-format works here.
           plugins = {
             lint.autoInstall.overrides.luacheck = pkgs.lua55Packages.luacheck;
-            conform-nvim.autoInstall.overrides = { inherit (pkgs) bicep; };
-            # neovim-nightly's bundled lua.pkgs.rustaceanvim pulls an un-overlaid
-            # vscode-lldb-adapter -> lldb-23; use our overlaid vimPlugins package on Darwin.
-            rustaceanvim.package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
-              pkgs.vimPlugins.rustaceanvim.overrideAttrs { dontBustedCheck = true; }
-            );
+            conform-nvim.autoInstall.overrides = {
+              inherit (pkgs) bicep;
+              cmake_format = pkgs.cmake-format;
+            };
           };
           lsp.servers.teal_ls.package = pkgs.lua55Packages.teal-language-server;
 

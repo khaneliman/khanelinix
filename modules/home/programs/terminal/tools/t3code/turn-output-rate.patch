@@ -23,10 +23,10 @@ index 8d2ee4c0..ad0f9c69 100644
    useEffect,
    useEffectEvent,
    useId,
-@@ -369,6 +370,8 @@ interface MessagesTimelineProps {
+@@ -370,6 +371,8 @@ interface MessagesTimelineProps {
    workspaceRoot: string | undefined;
    skills?: ReadonlyArray<ProviderMentionSkill>;
-   runs: ReadonlyArray<HandoffTimelineRun>;
+   runs: ReadonlyArray<OrchestrationV2Run>;
 +  /** JSON entries of run id to output tokens per second. */
 +  outputRatesJson?: string;
    anchorMessageId: MessageId | null;
