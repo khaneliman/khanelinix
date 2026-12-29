@@ -12,10 +12,8 @@ let
 
   sweepCommand = pkgs.writeShellApplication {
     name = "cargo-sweep-projects";
-    # cargo-sweep asks cargo where each project keeps its target directory.
     runtimeInputs = [
-      pkgs.cargo
-      pkgs.cargo-sweep
+      pkgs.cargo-clean-all
       pkgs.coreutils
       pkgs.findutils
     ]
@@ -23,24 +21,27 @@ let
     text = ''
       shopt -s nullglob
 
-      # The sweep goes by file age, so a dependency compiled longer ago is
-      # rebuilt on the next build even when it is still in use.
+      dry_run=false
+      extra_args=()
+      for arg in "$@"; do
+        case "$arg" in
+          -d | --dry-run) dry_run=true ;;
+          *) extra_args+=("$arg") ;;
+        esac
+      done
+      if [ "$dry_run" = true ]; then
+        extra_args+=(--dry-run)
+      fi
+
       roots=(${lib.escapeShellArgs cfg.roots})
       for root in "''${roots[@]}"; do
         [ -d "$root" ] || continue
-        cargo-sweep sweep --recursive --time ${toString cfg.maxAgeDays} "$@" "$root"
+        cargo-clean-all --yes --keep-days ${toString cfg.maxAgeDays} "''${extra_args[@]}" "$root"
       done
 
       ${lib.optionalString (cfg.buildDir != null) ''
-        # cargo-sweep only inspects target_directory, not Cargo's build.build-dir.
+        # cargo-clean-all only inspects target/ under project roots, not Cargo's build.build-dir.
         # Prune idle workspace-path-hash directories under cfg.buildDir by age.
-        dry_run=false
-        for arg in "$@"; do
-          case "$arg" in
-            -d | --dry-run) dry_run=true ;;
-          esac
-        done
-
         lock_held() {
           local lock
           for lock in "$1"/{,*/,*/*/}.cargo{,-build}-lock; do
