@@ -45,10 +45,20 @@ in
     }:
     let
       deps = khanelivimConfiguration.config.dependencies;
+      depOptions = khanelivimConfiguration.options.dependencies or null;
+      isActiveDependency =
+        name:
+        if depOptions == null then
+          true
+        else
+          # Skip mkRemovedOptionModule stubs (option leaves with no enable
+          # submodule), whose config values throw when evaluated.
+          !(lib.isOption (depOptions.${name} or null)) && (depOptions.${name} or { }) ? enable;
     in
     builtins.filter (
       name:
-      deps.${name}.enable
+      isActiveDependency name
+      && deps.${name}.enable
       && deps.${name}.package != null
       && builtins.hasAttr (lib.getName deps.${name}.package) installedPackageNameSet
     ) (builtins.attrNames deps);
