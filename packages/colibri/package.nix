@@ -90,13 +90,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "colibri";
-  version = "2.4.0-unstable-2026-12-06";
+  version = "2.5.0-unstable-2026-12-28";
 
   src = fetchFromGitHub {
     owner = "JustVugg";
     repo = "colibri";
-    rev = "3f367b9bd0b426db1856948c0df94219e1b1a0b7";
-    hash = "sha256-DJG9UouIycgVE+InYvqu7Iy8EdG6JTQH7Frel+wCrw4=";
+    rev = "250de8cee0a18a2fb5c4fb6ce5cf5a0d8532b5ca";
+    hash = "sha256-EUuXIeBZCymsF7iV6aD1NFqMt2vyCpHraS4zam8gSZk=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
