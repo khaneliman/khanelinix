@@ -24,7 +24,7 @@ BRANCH_PACKAGES = {
 SKIP_PACKAGES = {
     "adv360-firmware": "source is managed by the adv360-zmk flake input",
     "avrogen": "nix-update cannot update buildDotnetGlobalTool version bindings",
-    "bevy-brp-mcp": "pinned for Bevy 0.19 compatibility",
+    "bevy-brp-mcp": "pinned for Bevy 0.20 compatibility",
     "cliproxyapi": "the source update also requires commit and build-date ldflags",
     "codexbar-cli": "four platform-specific release hashes require a custom updater",
     "playwright-cli": "the CLI update requires matching Chromium revision pins",

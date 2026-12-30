@@ -1,5 +1,6 @@
 {
   lib,
+  alsa-lib,
   aws-lc,
   cargo,
   fetchFromGitHub,
@@ -7,18 +8,19 @@
   pkg-config,
   rustPlatform,
   rustc,
+  stdenv,
   ...
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "bevy_brp_mcp";
-  version = "0.22.10";
+  version = "0.24.1";
 
   src = fetchFromGitHub {
     owner = "natepiano";
     repo = "bevy_brp";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-Vzlsbb7P5FrhckEI0l2/pHikzfiZHmSGZXIkSDBoQFE=";
+    hash = "sha256-tyMhfQEeUcZeBc6Z54dmBmosfd8RT2BmL7O/vyWeHy0=";
   };
 
   patches = [
@@ -27,7 +29,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   buildAndTestSubdir = "mcp";
 
-  cargoHash = "sha256-Y8sBIYlA9NAljrZvS3/AsgISUGx4lRyajtE/e1mcCjw=";
+  cargoHash = "sha256-2h0Y+Dlk68f9quC9s996pcJww8c/wN1aNkDvB+ahxmw=";
 
   nativeBuildInputs = [
     makeWrapper
@@ -35,7 +37,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     rustPlatform.bindgenHook
   ];
 
-  buildInputs = [ aws-lc ];
+  buildInputs = [ aws-lc ] ++ lib.optional stdenv.hostPlatform.isLinux alsa-lib;
 
   postFixup = ''
     wrapProgram $out/bin/bevy_brp_mcp \
