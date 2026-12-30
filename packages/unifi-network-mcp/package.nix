@@ -1,22 +1,90 @@
 {
   lib,
-  inputs,
-  callPackage,
+  fetchPypi,
   coreutils,
   python314,
   writeShellApplication,
   ...
 }:
 let
-  inherit (inputs.hermes-agent.inputs) uv2nix pyproject-nix pyproject-build-systems;
-  workspace = uv2nix.lib.workspace.loadWorkspace { workspaceRoot = ./.; };
-  pythonSet = (callPackage pyproject-nix.build.packages { python = python314; }).overrideScope (
-    lib.composeManyExtensions [
-      pyproject-build-systems.overlays.wheel
-      (workspace.mkPyprojectOverlay { sourcePreference = "wheel"; })
-    ]
-  );
-  environment = pythonSet.mkVirtualEnv "unifi-network-mcp-env" workspace.deps.default;
+  python = python314.pkgs;
+  wheel =
+    {
+      pname,
+      version,
+      hash,
+      dependencies,
+    }:
+    python.buildPythonPackage {
+      inherit pname version dependencies;
+      format = "wheel";
+      src = fetchPypi {
+        inherit version hash;
+        pname = lib.replaceStrings [ "-" ] [ "_" ] pname;
+        format = "wheel";
+        dist = "py3";
+        python = "py3";
+      };
+    };
+
+  # The server requires aiounifi == 95, while nixpkgs ships a newer client.
+  aiounifi = wheel {
+    pname = "aiounifi";
+    version = "95";
+    hash = "sha256-5NAvyOuRyb1nK5Y8gRIRx6NoG4ifgu0zxaSnz3dQ52c=";
+    dependencies = with python; [
+      aiohttp
+      orjson
+      pyotp
+      segno
+    ];
+  };
+  core = wheel {
+    pname = "unifi-core";
+    version = "0.4.128";
+    hash = "sha256-488mZP1SlVakjsEUJQnc/9K7XAgZMv2fCIqDE5goL/g=";
+    dependencies = with python; [
+      aiohttp
+      multidict
+      pydantic
+      pyyaml
+    ];
+  };
+  shared = wheel {
+    pname = "unifi-mcp-shared";
+    version = "0.6.59";
+    hash = "sha256-apgxCTWNXuJIDtxCpjujLa8rQ8UnFozmOi+ZCPNaGQA=";
+    dependencies =
+      with python;
+      [
+        core
+        anyio
+        click
+        cryptography
+        jsonschema
+        mcp
+        multidict
+        omegaconf
+        pydantic-settings
+        pyjwt
+        python-dotenv
+        python-multipart
+        pyyaml
+        starlette
+      ]
+      ++ mcp.optional-dependencies.cli;
+  };
+  server = wheel {
+    pname = "unifi-network-mcp";
+    version = "0.59.0";
+    hash = "sha256-CdI24dYTPGpPe5jQeQA+S4f08Jz+7ZYBt8v/XjOEdRE=";
+    dependencies = [
+      shared
+      aiounifi
+      python.typing-extensions
+    ];
+  };
+  environment = python314.withPackages (_: [ server ]);
   tools = [
     "unifi_list_networks"
     "unifi_lookup_by_ip"
