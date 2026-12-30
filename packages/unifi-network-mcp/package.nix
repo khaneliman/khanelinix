@@ -41,8 +41,8 @@ let
   };
   core = wheel {
     pname = "unifi-core";
-    version = "0.4.128";
-    hash = "sha256-488mZP1SlVakjsEUJQnc/9K7XAgZMv2fCIqDE5goL/g=";
+    version = "0.4.144";
+    hash = "sha256-K31PRpmtX6vvSXzjvlSEg36UzfGGFQkeCgXG8R5v7Ys=";
     dependencies = with python; [
       aiohttp
       multidict
@@ -52,8 +52,8 @@ let
   };
   shared = wheel {
     pname = "unifi-mcp-shared";
-    version = "0.6.59";
-    hash = "sha256-apgxCTWNXuJIDtxCpjujLa8rQ8UnFozmOi+ZCPNaGQA=";
+    version = "0.7.4";
+    hash = "sha256-Pd4a4rnfgzta0XVZ2BN9NavopIHxzBF47q2qtY9MAII=";
     dependencies =
       with python;
       [
@@ -76,8 +76,8 @@ let
   };
   server = wheel {
     pname = "unifi-network-mcp";
-    version = "0.59.0";
-    hash = "sha256-CdI24dYTPGpPe5jQeQA+S4f08Jz+7ZYBt8v/XjOEdRE=";
+    version = "0.64.1";
+    hash = "sha256-tLZbEefaM3uK6Cv4FGtYo99NGIEDpOUl42ZpGwvRR+w=";
     dependencies = [
       shared
       aiounifi
