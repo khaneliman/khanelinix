@@ -8,13 +8,13 @@
 
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "freecad-mcp";
-  version = "0.1.34";
+  version = "0.1.35";
 
   src = fetchFromGitHub {
     owner = "neka-nat";
     repo = "freecad-mcp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-RJJInHKSI51FNOGs2eSieiq6eg8vPu4plpSm+ARFcl4=";
+    hash = "sha256-A2iSA6ZX8TKNAX3M+8l+W3u3FtZxNnJGlhY5AxRx9us=";
   };
 
   pyproject = true;
@@ -30,6 +30,10 @@ python3Packages.buildPythonApplication (finalAttrs: {
       --replace-fail 'import json' $'import json\nimport os' \
       --replace-fail 'args=[str(Path(__file__))])' \
         'args=[str(Path(__file__))], env={"PYTHONPATH": os.pathsep.join(sys.path)})'
+
+    # Nix installs the CLI in $out/bin, outside Python's scripts directory.
+    substituteInPlace tests/test_cli_discovery.py \
+      --replace-fail 'sysconfig.get_path("scripts")' "'$out/bin'"
   '';
 
   # Headless subprocess tests write scripts under $HOME/.cache/freecad-mcp.
