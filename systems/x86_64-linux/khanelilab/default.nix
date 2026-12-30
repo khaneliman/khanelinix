@@ -1,12 +1,10 @@
 {
-  config,
+  inputs,
   lib,
-
   ...
 }:
 let
   inherit (lib.khanelinix) enabled;
-  magicDnsSuffix = "taild8431e.ts.net";
 in
 {
   imports = [
@@ -15,7 +13,6 @@ in
     ./cloud-mounts.nix
     ./containers.nix
     ./hardware.nix
-    ./hermes.nix
     ./images.nix
     ./media.nix
     ./music-assistant.nix
@@ -29,7 +26,8 @@ in
     ./tunnel.nix
     ./virtual-machines.nix
     ./workloads.nix
-  ];
+  ]
+  ++ lib.optional (inputs ? hermes-agent.nixosModules.default) ./hermes.nix;
 
   khanelinix = {
     nix = enabled;
@@ -51,11 +49,7 @@ in
         enable = true;
         ssh.enable = true;
       };
-      hermes-agent = {
-        enable = true;
-        stateDir = "/mnt/user/appdata/hermes-agent";
-        environmentFiles = [ config.sops.secrets."hermes-agent/env".path ];
-      };
+      hermes-agent.stateDir = "/mnt/user/appdata/hermes-agent";
     };
 
     security = {
@@ -111,71 +105,6 @@ in
       kvm = {
         enable = true;
         platform = "intel";
-      };
-    };
-  };
-
-  sops.secrets = lib.mkIf config.khanelinix.security.sops.enable {
-    "hermes-agent/env" = {
-      sopsFile = lib.getFile "secrets/khanelilab/services.yaml";
-      key = "hermes-env";
-      mode = "0400";
-      owner = config.services.hermes-agent.user;
-      group = config.services.hermes-agent.group;
-      restartUnits = [ "hermes-agent.service" ];
-    };
-
-    "hermes-agent/ssh-key" = {
-      sopsFile = lib.getFile "secrets/khanelilab/services.yaml";
-      key = "hermes-ssh-key";
-      mode = "0400";
-      owner = config.services.hermes-agent.user;
-      group = config.services.hermes-agent.group;
-      restartUnits = [ "hermes-agent.service" ];
-    };
-  };
-
-  home-manager.users.${config.services.hermes-agent.user} = {
-    home = {
-      username = config.services.hermes-agent.user;
-      homeDirectory = config.services.hermes-agent.stateDir;
-      stateVersion = config.system.stateVersion;
-    };
-
-    programs.ssh = {
-      enable = true;
-      enableDefaultConfig = false;
-
-      settings = {
-        "*" = {
-          AddKeysToAgent = false;
-          ForwardAgent = false;
-          ServerAliveInterval = 30;
-          ServerAliveCountMax = 2;
-          StreamLocalBindUnlink = true;
-          ConnectTimeout = 5;
-          UserKnownHostsFile = "${config.services.hermes-agent.stateDir}/.ssh/known_hosts";
-        };
-
-        "khanelinix khanelinix-ts" = {
-          HostName = "khanelinix.${magicDnsSuffix}";
-          User = config.khanelinix.user.name;
-          Port = 22;
-          IdentityFile = config.sops.secrets."hermes-agent/ssh-key".path;
-          IdentitiesOnly = true;
-          BatchMode = true;
-          StrictHostKeyChecking = "yes";
-        };
-
-        "khanelimac khanelimac-ts" = {
-          HostName = "khanelimac.${magicDnsSuffix}";
-          User = config.khanelinix.user.name;
-          Port = 22;
-          IdentityFile = config.sops.secrets."hermes-agent/ssh-key".path;
-          IdentitiesOnly = true;
-          BatchMode = true;
-          StrictHostKeyChecking = "yes";
-        };
       };
     };
   };

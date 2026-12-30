@@ -4,7 +4,7 @@
     user = "media";
     group = "users";
     virtualHosts.github-triage = {
-      root = "${config.services.hermes-agent.stateDir}/reports/github-triage";
+      root = "${config.khanelinix.services.hermes-agent.stateDir}/reports/github-triage";
       listen = [
         {
           addr = "0.0.0.0";
@@ -28,6 +28,6 @@
   systemd.services.nginx = {
     requires = [ "khanelilab-container-networks.service" ];
     after = [ "khanelilab-container-networks.service" ];
-    unitConfig.RequiresMountsFor = [ config.services.hermes-agent.stateDir ];
+    unitConfig.RequiresMountsFor = [ config.khanelinix.services.hermes-agent.stateDir ];
   };
 }
