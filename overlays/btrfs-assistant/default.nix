@@ -18,8 +18,8 @@ prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
       src = prev.fetchFromGitLab {
         owner = "khaneliman";
         repo = "btrfs-assistant";
-        rev = "004ae8668c2fd7bb9b4043a7c2a05922a29b3849";
-        hash = "sha256-8w37j30TSDYQEvhGXIIBtcPCRoM6ZNBEZm65s1O1NjQ=";
+        rev = "048d5ca7903d9bb9435cdc9f839cd45e6942d185";
+        hash = "sha256-VX+KrRD3BKPgZ0QVE8AVODYpf1ZOyvYc2ufLx1CSC/w=";
       };
 
       patches = [ ];
