@@ -16,24 +16,24 @@
 }:
 
 let
-  version = "0.87.0";
+  version = "0.88.3";
 
   sources = {
     x86_64-linux = {
       url = "https://github.com/steipete/CodexBar/releases/download/v${version}/CodexBarCLI-v${version}-linux-x86_64.tar.gz";
-      hash = "sha256-8sbRBzdNg8mTtYfXzj/zL7ToCPhoCqcZ40fIlY/6bDU=";
+      hash = "sha256-z0TLSeJ8nBPbS1n7zP+4+3XGuUlbynRELelVdaniBXw=";
     };
     aarch64-linux = {
       url = "https://github.com/steipete/CodexBar/releases/download/v${version}/CodexBarCLI-v${version}-linux-aarch64.tar.gz";
-      hash = "sha256-cPt5Xm+VUAZY3XHOrJLa1O9a7V8DQffEKzEzw9LDQ7s=";
+      hash = "sha256-rfFv5j9wZ/W4CpvmXdJDWb3V209swMj/cENNIUiEK0M=";
     };
     aarch64-darwin = {
       url = "https://github.com/steipete/CodexBar/releases/download/v${version}/CodexBarCLI-v${version}-macos-arm64.tar.gz";
-      hash = "sha256-sKsl+eH7kFVjj54LzTYg3ypuTbInr8MPn/rch/0ns24=";
+      hash = "sha256-AOc57ymkUzHtTZjayqnIKkcdAmG+5Umq3Yg7+SxHbF4=";
     };
     x86_64-darwin = {
       url = "https://github.com/steipete/CodexBar/releases/download/v${version}/CodexBarCLI-v${version}-macos-x86_64.tar.gz";
-      hash = "sha256-66Svyz5fc+ueEYpwDPlrrDr3BBuOxU+OpEMeilEMf8A=";
+      hash = "sha256-Lo8zSaMeVpJf5IXUZ464ig6bIMNS6wRVT6vBywjptQo=";
     };
   };
 
