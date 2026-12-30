@@ -17,7 +17,6 @@
         fast-nix-gc.follows = "";
         firefox-addons.follows = "";
         flake-parts.follows = "";
-        hermes-agent.follows = "";
         jovian.follows = "";
         khanelivim.follows = "";
         lanzaboote.follows = "";

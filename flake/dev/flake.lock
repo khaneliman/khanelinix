@@ -241,7 +241,6 @@
         "firefox-addons": [],
         "flake-compat": "flake-compat",
         "flake-parts": [],
-        "hermes-agent": [],
         "home-manager": "home-manager",
         "jovian": [],
         "khanelivim": [],

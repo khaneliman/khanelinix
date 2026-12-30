@@ -41,7 +41,6 @@ in
             fast-nix-gc
             flake-compat
             flake-parts
-            hermes-agent
             home-manager
             nixpkgs
             nixpkgs-master

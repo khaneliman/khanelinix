@@ -61,15 +61,6 @@
         flake-parts.follows = "flake-parts";
       };
     };
-    hermes-agent = {
-      url = "github:NousResearch/hermes-agent";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        flake-parts.follows = "flake-parts";
-        home-manager.follows = "home-manager";
-        uv2nix.inputs.pyproject-nix.follows = "hermes-agent/pyproject-nix";
-      };
-    };
     catppuccin = {
       url = "github:catppuccin/nix";
       inputs.nixpkgs.follows = "nixpkgs";

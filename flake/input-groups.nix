@@ -35,7 +35,6 @@
       "claude-plugins-official"
       "codex-desktop-linux"
       "firefox-addons"
-      "hermes-agent"
       "khanelivim"
       "llm-agents"
       "mcp-servers-nix"
