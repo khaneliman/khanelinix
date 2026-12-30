@@ -50,13 +50,13 @@
 }:
 
 let
-  # Pins for @playwright/cli 0.1.22 -> playwright-core 1.64.0-alpha-1790635538000.
-  chromiumRevision = "1247";
-  headlessShellRevision = "1247";
-  browserVersion = "155.0.8059.12";
+  # Pins for @playwright/cli 0.1.27 -> playwright-core 1.67.0-alpha-2026-12-17.
+  chromiumRevision = "1259";
+  headlessShellRevision = "1259";
+  browserVersion = "160.0.8195.19";
 
-  chromiumHash = "sha256-w90ze/7xfsSlR2TYOK8SBpdjXvZ7hGsozdIgTqt2c9Y=";
-  headlessShellHash = "sha256-P9veFZJxNZLxMjrqRZrxoQzVkqYY9j6tct3WqFOa9RY=";
+  chromiumHash = "sha256-UkDj6U5nbAOSaN0iJ8IvoiiyPoAKSdMZEldeOa72d2U=";
+  headlessShellHash = "sha256-lRkMpEapC7eRnq+o0PU9jK3HlVUTwuGasOhgQbNCxG4=";
 
   fontconfig_file = makeFontsConf { fontDirectories = [ ]; };
 
