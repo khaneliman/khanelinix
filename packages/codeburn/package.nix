@@ -9,16 +9,16 @@
 
 buildNpmPackage rec {
   pname = "codeburn";
-  version = "0.9.29";
+  version = "0.10.1";
 
   src = fetchFromGitHub {
     owner = "getagentseal";
     repo = "codeburn";
     tag = "v${version}";
-    hash = "sha256-ErRuibxE+n7yxTdcJ/6KiGOhV83s1CcH9P33nJI5/Uw=";
+    hash = "sha256-1/AWfMY9MFU2exBpcWOrfylrpsLSelUz3A2LLsQcCkM=";
   };
 
-  npmDepsHash = "sha256-6wpzlGENp8TDGUB0xVBSgJ6+pemN/4S1wokC1yg035Y=";
+  npmDepsHash = "sha256-bbpqMiBeI2GbilBJA7E31AKuW8gpXpgS7O++/eO2QSY=";
 
   nativeBuildInputs = [ makeWrapper ];
 
