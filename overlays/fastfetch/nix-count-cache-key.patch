@@ -10,7 +10,7 @@
  static bool isValidNixPkg(FFstrbuf* pkg) {
      if (!ffPathExists(pkg->chars, FF_PATHTYPE_DIRECTORY)) {
          return false;
-@@ -96,12 +99,19 @@
+@@ -96,12 +99,17 @@
      ffStrbufAppendS(&cacheDir, "fastfetch/packages/nix");
      ffStrbufAppendS(&cacheDir, path);
  
@@ -22,13 +22,11 @@
      FF_STRBUF_AUTO_DESTROY cacheHash = ffStrbufCreateA(64);
      uint32_t count = 0;
  
--    ffProcessAppendStdOut(&hash, (char* const[]) { "nix-store", "--query", "--hash", path, nullptr });
+-    if (ffProcessAppendStdOut(&hash, (char* const[]) { "nix-store", "--query", "--hash", path, nullptr }) != nullptr || hash.length == 0) {
 +    char resolved[PATH_MAX];
 +    if (realpath(path, resolved) != nullptr) {
 +        ffStrbufSetS(&hash, resolved);
-+    } else {
-+        ffProcessAppendStdOut(&hash, (char* const[]) { "nix-store", "--query", "--hash", path, nullptr });
-+    }
++    } else if (ffProcessAppendStdOut(&hash, (char* const[]) { "nix-store", "--query", "--hash", path, nullptr }) != nullptr || hash.length == 0) {
+         return 0;
+     }
  
-     if (checkNixCache(&cacheDir, &cacheHash, &count) && ffStrbufEqual(&hash, &cacheHash)) {
-         return count;

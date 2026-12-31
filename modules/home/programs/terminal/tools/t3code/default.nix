@@ -135,7 +135,18 @@ in
               name = "source";
             };
             version = t3codeVersion;
-            patches = (old.patches or [ ]) ++ t3codePatches;
+            # nixpkgs' browser patch targets 0.1.18's release, and our newer source
+            # changed one of its context lines. Drop once nixpkgs updates it.
+            patches =
+              map (
+                patch:
+                pkgs.runCommand (baseNameOf patch) { } ''
+                  substitute ${patch} $out --replace-fail \
+                    '           : "";' \
+                    '         : PreviewBrowserHost.sandboxBlocked;'
+                ''
+              ) (old.patches or [ ])
+              ++ t3codePatches;
             # Reject fuzzy matches so upstream context shifts cannot silently
             # place a hunk in a different function.
             patchFlags = (old.patchFlags or [ "-p1" ]) ++ [ "--fuzz=0" ];
@@ -156,7 +167,7 @@ in
                 pnpm config set fetch-retries 5
                 pnpm config set network-concurrency 8
               '';
-              hash = "sha256-zBQ15A5nZ2uO3Fa/wni0ZITo5rB+aThZwz6OPzcGxV0=";
+              hash = "sha256-v7AnHdDBnQtbRS8KFZQAwLG9ABX2B6xLJcLOlsryeQo=";
             };
             # License generation otherwise downloads SPDX notices during the sandboxed build.
             preBuild = ''
