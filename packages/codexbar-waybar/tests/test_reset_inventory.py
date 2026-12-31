@@ -16,7 +16,7 @@ spec = importlib.util.spec_from_file_location(
     "reset_inventory",
     os.environ.get(
         "RESET_INVENTORY_HELPER",
-        Path(__file__).resolve().parents[1] / "reset-inventory.py",
+        Path(__file__).resolve().parents[1] / "src/reset-inventory.py",
     ),
 )
 inventory = importlib.util.module_from_spec(spec)

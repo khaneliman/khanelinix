@@ -77,7 +77,7 @@ class Workflows(unittest.TestCase):
         output = subprocess.check_output(
             [sys.executable, "-BP", bar / "codexbar.py"],
             env=os.environ
-            | {"PYTHONPATH": str(root / "packages/codexbar-waybar"), "TZ": "UTC"},
+            | {"PYTHONPATH": str(root / "packages/codexbar-waybar/src"), "TZ": "UTC"},
             input=json.dumps(entries),
             text=True,
         )

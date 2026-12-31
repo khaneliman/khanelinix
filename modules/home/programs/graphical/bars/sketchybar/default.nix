@@ -85,7 +85,7 @@ let
   codexbarConfigText =
     let
       presentation = pkgs.writeTextDir "presentation.py" (
-        builtins.readFile (lib.getFile "packages/codexbar-waybar/presentation.py")
+        builtins.readFile (lib.getFile "packages/codexbar-waybar/src/presentation.py")
       );
       copilotToken = config.sops.secrets."github/copilot-token".path or null;
       command = pkgs.writeShellScript "sketchybar-codexbar" ''

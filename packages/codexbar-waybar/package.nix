@@ -55,15 +55,15 @@ stdenvNoCC.mkDerivation {
   ];
 
   patches = [
-    ./provider-sources.patch
-    ./cache-max-age.patch
-    ./quota-presentation.patch
-    ./refresh-dedup.patch
+    ./patches/provider-sources.patch
+    ./patches/cache-max-age.patch
+    ./patches/quota-presentation.patch
+    ./patches/refresh-dedup.patch
   ];
 
   postPatch = ''
-    cp ${./presentation.py} codexbar_presentation.py
-    cp ${./reset-inventory.py} reset-inventory.py
+    cp ${./src/presentation.py} codexbar_presentation.py
+    cp ${./src/reset-inventory.py} reset-inventory.py
     substituteInPlace codexbar-popup.py \
       --replace-fail ${lib.escapeShellArg iconSearch} ${lib.escapeShellArg iconReplacement}
     substituteInPlace codexbar.sh \
@@ -97,7 +97,7 @@ stdenvNoCC.mkDerivation {
     PYTHONPATH="$PWD" ${lib.getExe python3} ${./tests/test_presentation.py}
     PYTHONPATH="$PWD" ${lib.getExe python3} -m unittest discover \
       -s tests -p 'test_popup_provider_selection.py'
-    RESET_INVENTORY_HELPER=${./reset-inventory.py} \
+    RESET_INVENTORY_HELPER=${./src/reset-inventory.py} \
       ${lib.getExe python3} ${./tests/test_reset_inventory.py}
 
     runHook postCheck
