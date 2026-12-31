@@ -54,8 +54,8 @@ in
     hardware.keyboards.advantage360 = enabled;
 
     display-managers = {
-      gdm.monitors = ./monitors.xml;
-      regreet.hyprlandOutput = builtins.readFile ./hyprlandOutput;
+      gdm.monitors = ./displays/monitors.xml;
+      regreet.hyprlandOutput = builtins.readFile ./displays/hyprlandOutput;
     };
 
     programs.graphical = {

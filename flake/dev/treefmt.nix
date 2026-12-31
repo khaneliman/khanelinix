@@ -168,8 +168,8 @@
               "modules/home/programs/graphical/bars/sketchybar/dynamic-island-sketchybar/scripts/islands/music/get_artwork.scpt"
               "modules/home/programs/graphical/bars/sketchybar/dynamic-island-sketchybar/scripts/islands/volume/data/cache"
               "modules/home/programs/graphical/bars/sketchybar/dynamic-island-sketchybar/sketchybarrc"
-              "systems/x86_64-linux/khanelinix/hyprlandOutput"
-              "systems/x86_64-linux/khanelinix/swayOutput"
+              "systems/x86_64-linux/khanelinix/displays/hyprlandOutput"
+              "systems/x86_64-linux/khanelinix/displays/swayOutput"
             ]
             ++ licensedDirectoryExcludes;
 
