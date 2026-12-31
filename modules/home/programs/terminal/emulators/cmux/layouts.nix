@@ -35,7 +35,7 @@ let
     text = ''
       cmux_cli="''${CMUX_CLI:-${cmuxCli}}"
       allowed_tools=(${lib.escapeShellArgs layoutTools})
-      ${builtins.readFile ./resume-tool.sh}
+      ${builtins.readFile ./scripts/resume-tool.sh}
     '';
   };
 
@@ -45,7 +45,7 @@ let
     text = ''
       cmux_cli="''${CMUX_CLI:-${cmuxCli}}"
       allowed_tools=(${lib.escapeShellArgs layoutTools})
-      ${builtins.readFile ./layout-tool.sh}
+      ${builtins.readFile ./scripts/layout-tool.sh}
     '';
   };
 
@@ -155,7 +155,7 @@ let
       cmux_cli="''${CMUX_CLI:-${cmuxCli}}"
       layout_dir=${lib.escapeShellArg layoutDirectory}
       layout_default=${lib.escapeShellArg cfg.layouts.default}
-      ${builtins.readFile ./workspace.sh}
+      ${builtins.readFile ./scripts/workspace.sh}
     '';
   };
 
@@ -174,7 +174,7 @@ let
     text = ''
       layout_project_directories=(${lib.escapeShellArgs cfg.layouts.projectDirectories})
       layout_project_roots=(${lib.escapeShellArgs cfg.layouts.projectRoots})
-      ${builtins.readFile ./pick.sh}
+      ${builtins.readFile ./scripts/pick.sh}
     '';
   };
 in

@@ -21,7 +21,7 @@ let
     text = ''
       baseline="''${CMUX_CONFIG_BASELINE:-${cmuxSettings}}"
       target="''${CMUX_CONFIG_TARGET:-${cmuxConfigPath}}"
-      ${builtins.readFile ./config-activate.sh}
+      ${builtins.readFile ./scripts/config-activate.sh}
     '';
   };
 in
