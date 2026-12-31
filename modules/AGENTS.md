@@ -60,3 +60,8 @@ in
   signal, not hard limit.
 - Keep `default.nix` as owner/router and move cohesive pieces into named sibling
   modules, following existing patterns such as `shells/` and theme submodules.
+- Move three or more loose support files of one kind, such as patches or
+  scripts, into a subfolder. Prefer a feature folder when a script has its own
+  tests or wrapper, as in `programs/terminal/tools/t3code/repair/`.
+- Discovery imports every directory with a `default.nix` as a module. Give Nix
+  files in support folders another name, such as `patches/patches.nix`.
