@@ -245,8 +245,10 @@ for name in set(data["packages"]) - {"jq"} | {
         path.symlink_to(stub.name)
 env = {
     "HOME": str(scratch),
-    "AUDIO_SCRIPT": str(root / "modules/home/suites/wlroots/desktop-audio.py"),
-    "CAPTURE_SCRIPT": str(root / "modules/home/suites/wlroots/desktop-capture.sh"),
+    "AUDIO_SCRIPT": str(root / "modules/home/suites/wlroots/scripts/desktop-audio.py"),
+    "CAPTURE_SCRIPT": str(
+        root / "modules/home/suites/wlroots/scripts/desktop-capture.sh"
+    ),
     **data["capture"],
     "CAPTURE_DIR": str(scratch / "My Pictures" / "screenshots"),
     "XDG_RUNTIME_DIR": str(scratch),
@@ -433,7 +435,7 @@ assert data["niri"]["argv"]["Mod+Shift+S"] == ["record_screen", "stop"]
 
 binds = data["sway"]["binds"]
 assert not data["niri"]["emptyWallpaperUnit"]
-levels = root / "modules/home/suites/wlroots/desktop-level.sh"
+levels = root / "modules/home/suites/wlroots/scripts/desktop-level.sh"
 for key, action, change in (
     (
         "XF86MonBrightnessUp",

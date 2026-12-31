@@ -10,6 +10,6 @@ pkgs.writeShellApplication {
     zenity
   ];
   text = ''
-    exec python3 -I ${./desktop-audio.py} "$@"
+    exec python3 -I ${./scripts/desktop-audio.py} "$@"
   '';
 }

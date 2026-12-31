@@ -8,5 +8,5 @@ pkgs.writeShellApplication {
     swayosd
     wireplumber
   ];
-  text = builtins.readFile ./desktop-level.sh;
+  text = builtins.readFile ./scripts/desktop-level.sh;
 }

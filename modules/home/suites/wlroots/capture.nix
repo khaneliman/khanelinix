@@ -28,5 +28,5 @@ pkgs.writeShellApplication {
     CAPTURE_ANNOTATOR = annotator;
     CAPTURE_HYPRLAND = regionTool;
   };
-  text = builtins.readFile ./desktop-capture.sh;
+  text = builtins.readFile ./scripts/desktop-capture.sh;
 }
