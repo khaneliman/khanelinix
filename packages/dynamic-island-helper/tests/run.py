@@ -13,7 +13,7 @@ cache.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(prefix="island-regression-", dir=cache) as directory:
     scratch = Path(directory)
     for name in ("islandhelper.c", "dynamicisland.h"):
-        shutil.copyfile(package / name, scratch / name)
+        shutil.copyfile(package / "src" / name, scratch / name)
     shutil.copyfile(package / "tests/regression.c", scratch / "regression.c")
     (scratch / "notificationhelper.h").write_text(
         '#include "dynamicisland.h"\n'

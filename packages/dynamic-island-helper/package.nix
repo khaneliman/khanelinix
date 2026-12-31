@@ -11,7 +11,7 @@ stdenv.mkDerivation (_finalAttrs: {
   buildInputs = [
     pkgs.sqlite
   ];
-  src = lib.cleanSource ./.;
+  src = lib.cleanSource ./src;
 
   meta = {
     description = "A helper program for direct communication with SketchyBar Dynamic Island";
