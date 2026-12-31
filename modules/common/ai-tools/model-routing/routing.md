@@ -39,21 +39,21 @@ These are routing preferences, not head-to-head guarantees:
 - [GPT-6.3 Astra](https://deploymentsafety.openai.com/gpt-6-3-astra/gpt-6-3-astra.pdf#page=32)
   has published debugging results on hard research failures. Use it for
   diagnosis, routine implementation and diff review. See the
-  [coding and review evidence](routing-evidence-2026-12-11.md).
+  [coding and review evidence](evidence/routing-evidence-2026-12-11.md).
 - [Claude Opus 5.6](https://www.anthropic.com/claude/opus) targets long-running
   coding, refactors and tool coordination. Prefer it for difficult changes,
   migrations and architectural review. See the
-  [December 23 comparison](routing-evidence-2026-12-23.md). All three can review
-  plans.
+  [December 23 comparison](evidence/routing-evidence-2026-12-23.md). All three
+  can review plans.
 
 Use the smaller models for settled, narrow work: Luna for mechanical changes and
 reproductions, Haiku for focused checks, and Helium for noisy test runs. See the
-[Helium](routing-evidence-2026-12-23.md) and
-[Neon versus Carbon](routing-evidence-2026-12.md) comparisons. Hydrogen stays
-only as the noisy-validation fallback for clients that cannot serve Helium.
-Carbon and Gemini 3.8 Flash remain explicit-only. Flash uses the tiered gateway
-route. Neon uses High natively and XHigh at the gateway; do not treat these as
-identical effort levels.
+[Helium](evidence/routing-evidence-2026-12-23.md) and
+[Neon versus Carbon](evidence/routing-evidence-2026-12.md) comparisons. Hydrogen
+stays only as the noisy-validation fallback for clients that cannot serve
+Helium. Carbon and Gemini 3.8 Flash remain explicit-only. Flash uses the tiered
+gateway route. Neon uses High natively and XHigh at the gateway; do not treat
+these as identical effort levels.
 
 Antigravity's Orchestrator modes pair a planner model, which explores, writes
 the plan, and reviews progress, with a faster executor that searches, edits,
@@ -86,8 +86,8 @@ OpenAI quota failure, use an independent pool instead.
 
 Sonnet 5.6 stays explicit-only rather than holding an automatic task route; keep
 review calls read-only even when the selected model can write. See the
-[September 2026 evidence](routing-evidence-2026-09.md) and the
-[October 2026 Artificial Analysis snapshot](aa-intelligence-index-2026-10.md),
+[September 2026 evidence](evidence/routing-evidence-2026-09.md) and the
+[October 2026 Artificial Analysis snapshot](evidence/aa-intelligence-index-2026-10.md),
 which places each model by general capability and cost per task: Luna is the
 cheapest, Sol is the best value above 50, and Opus at xhigh is the strongest at
 Astra-level cost. Use it for tiering, not to override review-specific evidence.
@@ -150,8 +150,9 @@ statistical independence. Council primaries use distinct families; report a
 fallback that duplicates another seat's family as degraded diversity.
 
 The dated DeepSWE benchmark is retained as historical relative evidence in
-[the benchmark snapshot](deepswe-benchmark-snapshot.md). It does not promote a
-model or replace canonical semantic-role defaults and live task evidence.
+[the benchmark snapshot](evidence/deepswe-benchmark-snapshot.md). It does not
+promote a model or replace canonical semantic-role defaults and live task
+evidence.
 
 ## Quota circuits
 

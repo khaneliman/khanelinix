@@ -67,7 +67,7 @@ Prefer GPT-6.3 Astra for `ambiguous diagnosis` and `routine code review`. Use
 `medium` for Astra gateway reasoning, native Codex diagnosis, and the
 interactive Codex, OpenCode, and Pi defaults (43 at `low` versus 57 at
 `medium`); retain `high` for native Codex review. The
-[current policy](routing.md) also uses Astra for native implementation; the
+[current policy](../routing.md) also uses Astra for native implementation; the
 named gateway worker remains read-only.
 
 The allowance comparison is against **6.2 Astra**, not **6.2 Sol**. Neither API

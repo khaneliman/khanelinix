@@ -41,7 +41,8 @@ rather than attributing older measurements to newer models.
 
 ## Subscription economics
 
-The September plan preference is superseded by the [current policy](routing.md).
+The September plan preference is superseded by the
+[current policy](../routing.md).
 [OpenAI pricing](https://learn.chatgpt.com/docs/pricing) explicitly warns that
 API prices and credit rates do not establish included-plan allowances. Fast mode
 consumes 2.5 times Standard included usage at this snapshot. Measure actual
