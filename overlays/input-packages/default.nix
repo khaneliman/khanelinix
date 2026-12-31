@@ -97,9 +97,9 @@ in
     })).overrideAttrs
       (old: {
         patches = (old.patches or [ ]) ++ [
-          ./codex-force-multi-agent-v1.patch
-          ./codex-user-agent-provider.patch
-          ./codex-read-only-roles.patch
+          ./patches/codex-force-multi-agent-v1.patch
+          ./patches/codex-user-agent-provider.patch
+          ./patches/codex-read-only-roles.patch
         ];
       });
 
