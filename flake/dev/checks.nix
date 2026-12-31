@@ -219,7 +219,8 @@
             }
             ''
               export HOME="$TMPDIR"
-              python3 -B -m unittest discover -s ${../..}/flake/apps/scripts -p 'test_*.py'
+              scripts=${../..}/flake/apps/scripts
+              PYTHONPATH="$scripts" python3 -B -m unittest discover -s "$scripts/tests" -p 'test_*.py'
               touch "$out"
             '';
         neutral-consumers =

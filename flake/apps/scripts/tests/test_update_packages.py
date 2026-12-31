@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).with_name("update_packages.py")
+SCRIPT = Path(__file__).resolve().parents[1] / "update_packages.py"
 SPEC = importlib.util.spec_from_file_location("update_packages", SCRIPT)
 assert SPEC and SPEC.loader
 update_packages = importlib.util.module_from_spec(SPEC)

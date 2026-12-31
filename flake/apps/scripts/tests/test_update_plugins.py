@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from rich.console import Console
 
-SCRIPT = Path(__file__).with_name("update_plugins.py")
+SCRIPT = Path(__file__).resolve().parents[1] / "update_plugins.py"
 SPEC = importlib.util.spec_from_file_location("update_plugins", SCRIPT)
 assert SPEC and SPEC.loader
 update_plugins = importlib.util.module_from_spec(SPEC)
