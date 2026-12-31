@@ -120,8 +120,8 @@ ordinary paired-client permissions, without access-management grants.
 Focused checks:
 
 ```sh
-node --test modules/home/programs/terminal/tools/t3code/repair-catalog.test.cjs
-python3 -B modules/home/programs/terminal/tools/t3code/repair-connection.test.py
+node --test modules/home/programs/terminal/tools/t3code/repair/repair-catalog.test.cjs
+python3 -B modules/home/programs/terminal/tools/t3code/repair/repair-connection.test.py
 ```
 
 # Managed policy
@@ -222,5 +222,5 @@ generated files ignored or outside the working tree.
 Focused check:
 
 ```sh
-python3 -B modules/home/programs/terminal/tools/t3code/storage-gc.test.py
+python3 -B modules/home/programs/terminal/tools/t3code/storage-gc/storage-gc.test.py
 ```

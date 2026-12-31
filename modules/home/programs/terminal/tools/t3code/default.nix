@@ -8,7 +8,7 @@
 }:
 let
   cfg = config.khanelinix.programs.terminal.tools.t3code;
-  t3codePatches = import ./patches.nix;
+  t3codePatches = import ./patches/patches.nix;
 in
 {
   options.khanelinix.programs.terminal.tools.t3code = {
@@ -347,7 +347,7 @@ in
             ]
           } "$@"
         ''
-        + builtins.readFile ./storage-gc.sh;
+        + builtins.readFile ./storage-gc/storage-gc.sh;
       };
     in
     lib.mkIf cfg.enable {
@@ -386,7 +386,7 @@ in
         # Uses the logged-in desktop's keyring over SSH, without screen controls.
         # Usage from another machine: ssh khanelinix t3-repair khanelimac.
         file.".local/bin/t3-repair" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-          source = lib.getExe (pkgs.callPackage ./repair-connection.nix { });
+          source = lib.getExe (pkgs.callPackage ./repair/repair-connection.nix { });
         };
       };
 
