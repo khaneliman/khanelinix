@@ -65,7 +65,7 @@ def inventory(root, lock):
             definition = folder / "default.nix"
             local_patches = sorted(
                 path.relative_to(root).as_posix()
-                for path in folder.iterdir()
+                for path in folder.rglob("*")
                 if path.is_file() and path.suffix in (".patch", ".diff")
             )
             if kind == "overlay" and not definition.is_file():

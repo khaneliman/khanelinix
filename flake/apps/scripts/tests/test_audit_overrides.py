@@ -43,7 +43,7 @@ _: final: prev: {
 }
 """,
         )
-        self.write("overlays/example/local.patch", "local patch")
+        self.write("overlays/example/patches/local.patch", "local patch")
         self.write(
             "patches/nixpkgs/default.nix",
             """
@@ -89,7 +89,9 @@ _: [
             set(entries), {"overlays/example", "patches/nixpkgs", "patches/dynamic"}
         )
         overlay = entries["overlays/example"]
-        self.assertEqual(overlay["local_patches"], ["overlays/example/local.patch"])
+        self.assertEqual(
+            overlay["local_patches"], ["overlays/example/patches/local.patch"]
+        )
         self.assertEqual(
             overlay["references"], ["https://github.com/example/example/pull/42"]
         )
