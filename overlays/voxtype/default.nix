@@ -32,12 +32,12 @@ _: final: prev: {
         (old.patches or [ ])
         ++ nemotronPatches
         ++ [
-          ./streaming-session-hooks.patch
+          ./patches/streaming-session-hooks.patch
           # Type the tail the backend drains after stop, within one second.
-          ./streaming-finish.patch
+          ./patches/streaming-finish.patch
           # Apply [text] replacements to streamed partials, holding back only
           # words that could still start a replacement.
-          ./streaming-replacements.patch
+          ./patches/streaming-replacements.patch
           # `voxtype learn`, minus its authors line: https://github.com/peteonrails/voxtype/pull/668
           (final.fetchpatch2 {
             name = "voxtype-learn.patch";
@@ -47,10 +47,10 @@ _: final: prev: {
           })
           # Learn into a writable state file the daemon rereads per session,
           # since the generated config.toml is read-only.
-          ./learned-replacements.patch
+          ./patches/learned-replacements.patch
           # `[profiles.<name>] streaming = false` records that profile in
           # batch, so its post-process command sees the whole transcript.
-          ./profile-batch.patch
+          ./patches/profile-batch.patch
         ];
 
       # The lockfile includes both the inherited Cargo patches and our patches,
