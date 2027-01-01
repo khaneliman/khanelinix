@@ -209,6 +209,18 @@
       checks = {
         docs-html = self.packages.${system}.docs-html;
         updater-tests =
+          let
+            source = lib.fileset.toSource {
+              root = ../..;
+              fileset = lib.fileset.unions [
+                ../apps/scripts
+                # The runner tests read the documented checks and verify the checkout markers.
+                ../../docs/support.md
+                ../../flake.lock
+                ../../tests/module-regressions.py
+              ];
+            };
+          in
           pkgs.runCommand "updater-tests"
             {
               nativeBuildInputs = [
@@ -219,7 +231,7 @@
             }
             ''
               export HOME="$TMPDIR"
-              scripts=${../..}/flake/apps/scripts
+              scripts=${source}/flake/apps/scripts
               PYTHONPATH="$scripts" python3 -B -m unittest discover -s "$scripts/tests" -p 'test_*.py'
               touch "$out"
             '';
