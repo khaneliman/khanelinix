@@ -34,6 +34,9 @@ in
       };
 
       nix-unit = lib.mkIf hasNixUnit {
+        # The pinned nix-unit flake nests clang-tools in nativeBuildInputs on Darwin.
+        package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin pkgs.nix-unit;
+
         # `checks.<system>.nix-unit` evaluates root `self#tests` in the build
         # sandbox. Pass locked root inputs explicitly so the check stays offline.
         inputs = {
