@@ -56,6 +56,43 @@ class RunTests(unittest.TestCase):
         self.assertEqual(len(run.call_args_list), len(documented))
         self.assertIn("Failed checks: module-regressions", output.getvalue())
 
+    def test_retries_failed_tool_lookup_and_reuses_only_matching_paths(self):
+        checks = [
+            "command-regressions",
+            "terminal-regressions",
+            "terminal-recovery",
+            "package-runtime-regressions",
+        ]
+        with (
+            tempfile.TemporaryDirectory() as scratch,
+            patch.object(run_tests.platform, "system", return_value="Linux"),
+            patch.object(run_tests, "locked_sources", return_value=SOURCES),
+            patch.object(run_tests.subprocess, "check_output") as lookup,
+            patch.object(run_tests.subprocess, "run") as run,
+            contextlib.redirect_stdout(io.StringIO()) as output,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            lookup.side_effect = [
+                subprocess.CalledProcessError(1, ["nix"]),
+                b"/tools\n",
+            ]
+            result = run_tests.main(
+                ["--root", str(ROOT), "--scratch", scratch, *checks]
+            )
+
+        self.assertEqual(result, 1)
+        self.assertIn("Failed checks: command-regressions", output.getvalue())
+        self.assertEqual(lookup.call_count, 2)
+        first, recovery, last = run.call_args_list
+        self.assertEqual(recovery.args[0][:2], ["nix", "shell"])
+        self.assertIn(f"path:{SOURCES['nixpkgs']}#fish", recovery.args[0])
+        for call, name in [(first, checks[1]), (last, checks[3])]:
+            self.assertEqual(call.args[0][1], str(ROOT / "tests" / f"{name}.py"))
+            self.assertEqual(call.kwargs["env"]["PATH"], "/tools")
+            self.assertEqual(Path(call.kwargs["env"]["TMPDIR"]).name, name)
+        self.assertEqual(first.kwargs["cwd"], ROOT)
+        self.assertEqual(last.kwargs["cwd"], Path(last.kwargs["env"]["TMPDIR"]))
+
     def test_package_runtime_uses_pinned_tools_and_scratch_cwd(self):
         with (
             tempfile.TemporaryDirectory() as parent,

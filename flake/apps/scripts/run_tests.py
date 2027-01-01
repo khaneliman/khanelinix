@@ -8,6 +8,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 from typing import NamedTuple
 
@@ -107,7 +108,7 @@ def build(nixpkgs, expression):
     )
 
 
-def run_check(name, check, root, scratch, sources):
+def run_check(name, check, root, scratch, sources, tool_paths=None):
     scratch.mkdir()
     context = sources | {"root": root, "scratch": scratch}
     python = sys.executable
@@ -137,15 +138,21 @@ def run_check(name, check, root, scratch, sources):
     script = root / "tests" / f"{name}.py"
     command = [python, str(script), *(arg.format_map(context) for arg in check.args)]
     print(f"+ {shlex.join(command)}", flush=True)
-    packages = [
+    packages = tuple(
         f"path:{sources['nixpkgs']}#{tool}" for tool in (*check.tools, *COMMON_TOOLS)
-    ]
-    subprocess.run(
-        ["nix", "shell", "--no-write-lock-file", *packages, "--command", *command],
-        cwd=scratch if name == "package-runtime-regressions" else root,
-        env=env,
-        check=True,
     )
+    shell = ["nix", "shell", "--no-write-lock-file", *packages, "--command"]
+    cwd = scratch if name == "package-runtime-regressions" else root
+    if tool_paths is None:
+        command = [*shell, *command]
+    else:
+        if packages not in tool_paths:
+            path = subprocess.check_output(
+                [*shell, "printenv", "PATH"], cwd=cwd, env=env
+            )
+            tool_paths[packages] = os.fsdecode(path.removesuffix(b"\n"))
+        env["PATH"] = tool_paths[packages]
+    subprocess.run(command, cwd=cwd, env=env, check=True)
 
 
 def main(argv=None):
@@ -197,10 +204,14 @@ def main(argv=None):
 
     print(f"Regression scratch: {scratch}", flush=True)
     failed = []
+    tool_counts = Counter(CHECKS[name].tools for name in selected)
+    tool_paths = {}
     for name in selected:
         print(f"\n== {name} ==", flush=True)
         try:
-            run_check(name, CHECKS[name], root, scratch / name, sources)
+            check = CHECKS[name]
+            paths = tool_paths if tool_counts[check.tools] > 1 else None
+            run_check(name, check, root, scratch / name, sources, paths)
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(f"FAIL {name}: {error}", file=sys.stderr, flush=True)
             failed.append(name)
