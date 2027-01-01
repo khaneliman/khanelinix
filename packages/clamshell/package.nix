@@ -145,8 +145,8 @@ writeShellApplication {
     }
 
     # True once battery power ends the mode. disablesleep also applies on
-    # battery, so clamshell ends with AC power: a closed Mac would otherwise
-    # stay awake in a bag. awake has no limit.
+    # battery, so clamshell lets go without AC power: a closed Mac would
+    # otherwise stay awake in a bag. awake has no limit.
     batteryLimitReached() {
       case "$1" in
         clamshell) onBattery ;;
@@ -188,17 +188,34 @@ writeShellApplication {
 
     # Body of the detached job for a mode with a battery limit. It restores
     # sleep itself because removing the job from inside would stop it first.
+    # clamshell stays loaded on battery and takes the hold again on AC power.
     runGuard() {
-      local mode pid
+      local mode pid rearm
       mode="$1"
-      startCaffeinate "$mode"
-      pid="$!"
-      waitForRelease "$mode" "$pid"
-      kill "$pid" 2>/dev/null || true
-      if [ "$mode" = "clamshell" ]; then
-        restorePmsetSleepOverride || true
-      fi
-      notifySketchybar
+      while true; do
+        startCaffeinate "$mode"
+        pid="$!"
+        waitForRelease "$mode" "$pid"
+        rearm=false
+        if [ "$mode" = "clamshell" ] && kill -0 "$pid" 2>/dev/null; then
+          rearm=true
+        fi
+        kill "$pid" 2>/dev/null || true
+        if [ "$mode" = "clamshell" ]; then
+          restorePmsetSleepOverride || true
+        fi
+        notifySketchybar
+        if [ "$rearm" = false ]; then
+          break
+        fi
+
+        # A closed Mac wakes for only about ten seconds when plugged in.
+        while onBattery; do
+          /bin/sleep 5
+        done
+        enablePmsetSleepOverride
+        notifySketchybar
+      done
     }
 
     requirePmsetAccess() {
@@ -241,7 +258,11 @@ writeShellApplication {
       local infoMode
       for infoMode in awake system clamshell; do
         if isRunning "$infoMode"; then
-          echo "$infoMode caffeinate active"
+          if [ "$(printModeState "$infoMode")" = "waiting" ]; then
+            echo "$infoMode waiting for AC power"
+          else
+            echo "$infoMode caffeinate active"
+          fi
           echo "$infoMode pid: $(readActivePid "$infoMode")"
         else
           echo "$infoMode caffeinate inactive"
@@ -261,8 +282,12 @@ writeShellApplication {
       mode="$1"
 
       if [ "$mode" = "clamshell" ]; then
-        if isRunning clamshell && isSleepDisabled; then
+        if ! isRunning clamshell; then
+          echo "off"
+        elif isSleepDisabled; then
           echo "on"
+        elif onBattery; then
+          echo "waiting"
         else
           echo "off"
         fi
@@ -398,10 +423,16 @@ writeShellApplication {
 
       if [ "$mode" = "clamshell" ]; then
         requirePmsetAccess
-        if isRunning clamshell && isSleepDisabled; then
-          echo "already enabled"
-          exit 0
-        fi
+        case "$(printModeState clamshell)" in
+          on)
+            echo "already enabled"
+            exit 0
+            ;;
+          waiting)
+            echo "already enabled, waiting for AC power"
+            exit 0
+            ;;
+        esac
       elif isRunning "$mode"; then
         echo "already enabled"
         exit 0
@@ -430,7 +461,7 @@ writeShellApplication {
           printModeState "$mode"
           ;;
         toggle)
-          if [ "$(printModeState "$mode")" = "on" ]; then
+          if [ "$(printModeState "$mode")" != "off" ]; then
             disableMode "$mode"
           else
             enableMode "$mode"

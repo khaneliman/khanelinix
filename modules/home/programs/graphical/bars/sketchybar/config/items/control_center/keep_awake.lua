@@ -106,7 +106,7 @@ local function parse_snapshot(output)
 	for line in string.gmatch(output or "", "[^\n]+") do
 		local key, value = string.match(line, "^(%w+)=([%w_-]+)$")
 		if key ~= nil and value ~= nil then
-			states[key] = value == "on"
+			states[key] = value
 		end
 	end
 
@@ -116,7 +116,8 @@ end
 local function apply_states(states)
 	local active = {}
 	for _, mode in ipairs(modes) do
-		local on = states[mode.id] == true
+		local state = states[mode.id]
+		local on = state == "on"
 		if on then
 			table.insert(active, mode)
 		end
@@ -125,7 +126,7 @@ local function apply_states(states)
 				color = on and mode.color or colors.text,
 			},
 			label = {
-				string = on and "On" or "Off",
+				string = on and "On" or state == "waiting" and "Waiting" or "Off",
 				color = on and mode.color or colors.subtext0,
 			},
 		})
@@ -197,7 +198,7 @@ end
 
 local function toggle_mode(mode)
 	logger.debug("keep_awake", "toggle_requested", { mode = mode })
-	current_states[mode] = not current_states[mode]
+	current_states[mode] = (current_states[mode] or "off") == "off" and "on" or "off"
 	apply_states(current_states)
 	Sbar.exec(power_config.clamshell .. " " .. mode .. " toggle", function(_)
 		update_item()

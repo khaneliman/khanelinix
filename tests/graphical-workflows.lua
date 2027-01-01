@@ -1310,6 +1310,10 @@ keep_awake_snapshot = "awake=on\nclamshell=on\n"
 keep_awake.events.power_mode_change()
 assert(objects["power_modes.summary"].options.label.string == "2 active")
 assert(objects["power_modes.clamshell"].options.label.string == "On")
+keep_awake_snapshot = "awake=off\nclamshell=waiting\n"
+keep_awake.events.power_mode_change()
+assert(objects["power_modes.summary"].options.label.string == "All off")
+assert(objects["power_modes.clamshell"].options.label.string == "Waiting")
 keep_awake_snapshot = "awake=off\nclamshell=off\n"
 keep_awake.events["mouse.entered"]()
 assert(objects["power_modes.summary"].options.label.string == "All off")
