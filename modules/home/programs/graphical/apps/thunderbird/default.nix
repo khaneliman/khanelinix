@@ -2,7 +2,7 @@
   config,
   lib,
   pkgs,
-  getPkgsUnstable,
+  pkgsUnstable,
 
   ...
 }:
@@ -257,8 +257,7 @@ in
       # Thunderbird documentation
       # See: https://support.mozilla.org/en-US/products/thunderbird
       enable = true;
-      package =
-        (getPkgsUnstable pkgs.stdenv.hostPlatform.system { inherit (pkgs) config; }).thunderbird-latest;
+      package = pkgsUnstable.thunderbird-latest;
 
       languagePacks = [
         "en-US"

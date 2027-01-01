@@ -2,7 +2,7 @@
   config,
   lib,
   pkgs,
-  getPkgsUnstable,
+  pkgsUnstable,
   ...
 }:
 let
@@ -31,7 +31,6 @@ in
       active = config.khanelinix.theme.active;
       nord = import (lib.getFile "modules/home/theme/nord/colors.nix");
       tokyonight = import (lib.getFile "modules/home/theme/tokyonight/colors.nix");
-      pkgsUnstable = getPkgsUnstable pkgs.stdenv.hostPlatform.system { inherit (pkgs) config; };
 
       themeEnabled = {
         catppuccin = config.khanelinix.theme.catppuccin.enable;

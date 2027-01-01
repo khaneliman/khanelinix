@@ -291,6 +291,19 @@ let
     inputs.nix-index-database.homeModules.nix-index
     inputs.plasma-manager.homeModules.plasma-manager
     inputs.sops-nix.homeManagerModules.sops
+    (
+      {
+        lib,
+        pkgs,
+        getPkgsUnstable,
+        ...
+      }:
+      {
+        _module.args.pkgsUnstable = lib.mkDefault (
+          getPkgsUnstable pkgs.stdenv.hostPlatform.system { inherit (pkgs) config; }
+        );
+      }
+    )
   ]
   ++ fileLib.importModulesRecursive ../../modules/home;
 
