@@ -95,11 +95,8 @@ in
           };
         };
 
-        inherit (aiTools.githubCopilotCli)
-          agents
-          context
-          skills
-          ;
+        inherit (aiTools.githubCopilotCli) agents context;
+        skills = aiTools.githubCopilotCli.projectedSkills;
 
         lspServers = lspServers // {
           clangd = removeAttrs lspServers.clangd [ "initializationOptions" ];

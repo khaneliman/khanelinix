@@ -129,7 +129,7 @@ in
             cfg.trustedPaths ++ map (project: "${githubRoot}/${project}") cfg.trustedProjects;
         };
 
-      inherit (aiTools.antigravityCli) skills;
+      skills = aiTools.antigravityCli.projectedSkills;
       context = {
         AGENTS = aiTools.base;
       };

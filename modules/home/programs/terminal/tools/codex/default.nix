@@ -128,7 +128,6 @@ let
     lib.mapAttrs (name: _: {
       config_file = codexAgentSources.${name};
     }) aiTools.codex.agents;
-  codexSkills = aiTools.codex.skillSources;
   codexProfiles = {
     # Daybreak Blue is available on GPT-6.1 Sol, but not newer models.
     daybreak = {
@@ -494,8 +493,7 @@ in
       };
 
       context = builtins.readFile aiTools.base;
-      contextOverride = aiTools.codex.contextOverride;
-      skills = codexSkills;
+      inherit (aiTools.codex) contextOverride skills;
       rules = import ./rules.nix { inherit lib; };
     };
   };

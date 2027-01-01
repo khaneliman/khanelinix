@@ -119,7 +119,7 @@ in
       };
 
       agents = aiTools.opencode.renderAgents;
-      skills = aiTools.opencode.skillSources;
+      inherit (aiTools.opencode) skills;
 
       context = builtins.readFile aiTools.base;
     };

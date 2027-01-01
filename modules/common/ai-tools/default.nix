@@ -400,6 +400,7 @@ in
     okfMemoryPlugin = antigravityOkfMemoryPlugin;
     technicalWritingPlugin = antigravityTechnicalWritingPlugin;
     workerLanesPlugin = antigravityWorkerLanesPlugin;
+    projectedSkills = skillsForHarness "antigravityCli";
     skills = skillsAttrsForHarness "antigravityCli";
   };
 
@@ -427,6 +428,7 @@ in
   githubCopilotCli = {
     agents = aiAgents.toCopilotMarkdown;
     context = base;
+    projectedSkills = skillsForHarness "githubCopilotCli";
     skills = skillsAttrsForHarness "githubCopilotCli";
     inherit base;
   };
