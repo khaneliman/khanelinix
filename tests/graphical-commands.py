@@ -212,9 +212,12 @@ elif name == "zenity":
     elif "--info" not in sys.argv:
         sys.exit(1)
 elif name == "cliphist":
-    print("42\\tpreview\\x01\\x7f", end="") if sys.argv[1] == "list" else print("decoded:" + payload.split("\\t")[0], end="")
+    if sys.argv[1] == "list":
+        print("41\\tfirst\\x00\\x08\\n42\\tpre\\x0bview\\x1f\\x7f")
+    else:
+        print("decoded:" + payload.split("\\t")[0], end="")
 elif name == "rofi":
-    print(payload, end="")
+    print(payload.splitlines()[1])
 """
 )
 stub.chmod(0o755)
@@ -396,6 +399,23 @@ for desktop, tool, reset in (
             assert [c["name"] for c in calls] == [tool]
             assert (reset if mode == "reset" else mode) in calls[0]["argv"][-1]
 
+apps = ["vicinae open", "anyrun", "walker", "sherlock", "rofi -show drun"]
+dmenus = [
+    "vicinae dmenu",
+    "anyrun --show-results-immediately true",
+    "walker --stream",
+    "sherlock",
+    "rofi -dmenu",
+]
+assert len(data["launcherCases"]) == len(apps) + 1
+for skip, case in enumerate(data["launcherCases"]):
+    preferred = skip if skip < len(apps) else -1  # Rofi fallback, no app bindings.
+    assert case["appCommands"] == apps[skip:]
+    assert case["defaultAppCommand"] == apps[preferred]
+    assert case["dmenuCommand"] == dmenus[preferred]
+
+assert data["niri"]["argv"]["Ctrl+Space"] == ["rofi", "-show", "drun"]
+assert "Alt+Space" not in data["niri"]["argv"]
 expected = {
     "Mod+Shift+Return": ["kitty", "zellij"],
     "Mod+E": ["kitty", "yazi"],
@@ -415,7 +435,7 @@ for key in ("Mod+V", "Mod+Shift+P"):
     _, calls = run(argv)
     if key == "Mod+V":
         preview = next(c["stdin"] for c in calls if c["name"] == "rofi")
-        assert preview == "42\tpreview", repr(preview)
+        assert preview == "41\tfirst\n42\tpreview\n", repr(preview)
         assert calls[-1]["name"] == "wl-copy"
         assert calls[-1]["stdin"] == "decoded:42"
     else:
@@ -434,6 +454,8 @@ assert data["niri"]["argv"]["Mod+S"] == ["record_screen", "options"]
 assert data["niri"]["argv"]["Mod+Shift+S"] == ["record_screen", "stop"]
 
 binds = data["sway"]["binds"]
+assert binds["Control+Space"] == "exec run-as-service rofi -show drun"
+assert r"tr -d '\\000-\\010\\013-\\037\\177' | rofi -dmenu" in binds["Mod4+v"]
 assert not data["niri"]["emptyWallpaperUnit"]
 levels = root / "modules/home/suites/wlroots/scripts/desktop-level.sh"
 for key, action, change in (

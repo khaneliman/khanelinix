@@ -61,20 +61,7 @@ in
       systemd.enable = true;
       settings =
         let
-          enabledDmenuLaunchers =
-            let
-              inherit (config.khanelinix.programs.graphical) launchers;
-            in
-            lib.flatten [
-              (lib.optional launchers.vicinae.enable "vicinae dmenu")
-              (lib.optional launchers.anyrun.enable "anyrun --show-results-immediately true")
-              (lib.optional launchers.walker.enable "walker --stream")
-              (lib.optional launchers.sherlock.enable "sherlock")
-              (lib.optional launchers.rofi.enable "rofi -dmenu")
-            ];
-
-          dmenuCommand =
-            if enabledDmenuLaunchers == [ ] then "rofi -dmenu" else builtins.elemAt enabledDmenuLaunchers 0;
+          launcher = import ../../launchers/commands.nix { inherit config lib; };
 
           allCustomModules = [
             customModules.CustomGithub
@@ -116,30 +103,14 @@ in
             center = [ "MediaPlayer" ];
             right = [ "Tray" ] ++ rightModules;
           };
-
-          enabledAppLaunchers =
-            let
-              inherit (config.khanelinix.programs.graphical) launchers;
-            in
-            lib.flatten [
-              (lib.optional launchers.vicinae.enable "vicinae open")
-              (lib.optional launchers.anyrun.enable "anyrun")
-              (lib.optional launchers.walker.enable "walker")
-              (lib.optional launchers.sherlock.enable "sherlock")
-              (lib.optional launchers.rofi.enable "rofi -show drun")
-            ];
         in
         {
           log_level = "warn";
           outputs = "All";
           position = "Top";
 
-          app_launcher_cmd =
-            if enabledAppLaunchers == [ ] then "rofi -show drun" else builtins.elemAt enabledAppLaunchers 0;
-          # vicinae dmenu returns nothing when any entry contains a control
-          # character, so strip them (keeping tab) from the previews. cliphist
-          # decode only reads the leading id, so the selection is unaffected.
-          clipboard_cmd = "cliphist list | tr -d '\\000-\\010\\013-\\037\\177' | ${dmenuCommand} | cliphist decode | wl-copy";
+          app_launcher_cmd = launcher.defaultAppCommand;
+          clipboard_cmd = launcher.clipboardCommand "wl-copy";
           truncate_title_after_length = 150;
 
           # TODO: Ashell 0.7.0 exposes one global `modules` layout per instance.

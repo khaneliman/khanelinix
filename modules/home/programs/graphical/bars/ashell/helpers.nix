@@ -6,19 +6,9 @@
   ...
 }:
 let
-  inherit (config.khanelinix.programs.graphical) launchers;
   hasGithubAccessToken = lib.hasAttrByPath [ "sops" "secrets" "github/access-token" ] config;
 
-  enabledDmenuLaunchers = lib.flatten [
-    (lib.optional launchers.vicinae.enable "vicinae dmenu")
-    (lib.optional launchers.anyrun.enable "anyrun --show-results-immediately true")
-    (lib.optional launchers.walker.enable "walker --stream")
-    (lib.optional launchers.sherlock.enable "sherlock")
-    (lib.optional launchers.rofi.enable "rofi -dmenu")
-  ];
-
-  dmenuCommand =
-    if enabledDmenuLaunchers == [ ] then "rofi -dmenu" else builtins.elemAt enabledDmenuLaunchers 0;
+  inherit (import ../../launchers/commands.nix { inherit config lib; }) dmenuCommand;
 in
 {
   lockScript = pkgs.writeShellScriptBin "ashell-lock" ''

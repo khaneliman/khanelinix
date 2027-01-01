@@ -9,8 +9,6 @@ let
 
   cfg = config.khanelinix.programs.graphical.wms.niri;
 
-  inherit (config.khanelinix.programs.graphical) launchers;
-
   # ── NOTE: ───────────────────────────────────────────────────
   # ╭──────────────────────────────────────────────────────────╮
   # │                   Valid modifiers are:                   │
@@ -40,42 +38,14 @@ in
   config = mkIf cfg.enable {
     wayland.windowManager.niri.settings.binds =
       let
-        enabledLaunchers =
-          (lib.optionals launchers.vicinae.enable [
-            [
-              "vicinae"
-              "open"
-            ]
-          ])
-          ++ (lib.optionals launchers.anyrun.enable [ [ "anyrun" ] ])
-          ++ (lib.optionals launchers.walker.enable [ [ "walker" ] ])
-          ++ (lib.optionals launchers.sherlock.enable [ [ "sherlock" ] ])
-          ++ (lib.optionals launchers.rofi.enable [
-            [
-              "rofi"
-              "-show"
-              "drun"
-            ]
-          ]);
+        launcher = import ../../launchers/commands.nix { inherit config lib; };
+        launcherCount = builtins.length launcher.appArgs;
 
-        launcherCount = builtins.length enabledLaunchers;
+        defaultLauncher = if launcherCount > 0 then builtins.elemAt launcher.appArgs 0 else null;
 
-        defaultLauncher = if launcherCount > 0 then builtins.elemAt enabledLaunchers 0 else null;
+        altLauncher = if launcherCount > 1 then builtins.elemAt launcher.appArgs 1 else null;
 
-        altLauncher = if launcherCount > 1 then builtins.elemAt enabledLaunchers 1 else null;
-
-        backupLauncher = if launcherCount > 2 then builtins.elemAt enabledLaunchers 2 else null;
-
-        enabledDmenuLaunchers = lib.flatten [
-          (lib.optional launchers.vicinae.enable "vicinae dmenu")
-          (lib.optional launchers.anyrun.enable "anyrun --show-results-immediately true")
-          (lib.optional launchers.walker.enable "walker --stream")
-          (lib.optional launchers.sherlock.enable "sherlock")
-          (lib.optional launchers.rofi.enable "rofi -dmenu")
-        ];
-
-        dmenuLauncher =
-          if enabledDmenuLaunchers == [ ] then "rofi -dmenu" else builtins.elemAt enabledDmenuLaunchers 0;
+        backupLauncher = if launcherCount > 2 then builtins.elemAt launcher.appArgs 2 else null;
 
         wlCopy = lib.getExe' pkgs.wl-clipboard "wl-copy";
 
@@ -98,11 +68,6 @@ in
           "-sw"
         ];
         lookingGlassCommand = "looking-glass-client";
-
-        # vicinae dmenu returns nothing when any entry contains a control
-        # character, so strip them (keeping tab) from the previews. cliphist
-        # decode only reads the leading id, so the selection is unaffected.
-        cliphistCommand = "cliphist list | tr -d '\\000-\\010\\013-\\037\\177' | ${dmenuLauncher} | cliphist decode | ${wlCopy}";
 
         colorPickerCommand = ''
           color="$(niri msg pick-color | awk '/Hex:/ { print $2 }')" &&
@@ -235,7 +200,7 @@ in
         "Mod+V".spawn = [
           "sh"
           "-c"
-          cliphistCommand
+          (launcher.clipboardCommand wlCopy)
         ];
         "Mod+W".spawn = lookingGlassCommand;
 

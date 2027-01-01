@@ -17,20 +17,7 @@ let
   codexbarPopupCommand = "CODEXBAR_BIN=${getExe codexbar} ${codexbarEnv} ${getExe' codexbarWaybar "codexbar-waybar-popup"}";
   notificationDot = "<span foreground='${config.khanelinix.theme.active.danger}'><sup></sup></span>";
 
-  enabledDmenuLaunchers =
-    let
-      inherit (config.khanelinix.programs.graphical) launchers;
-    in
-    lib.flatten [
-      (lib.optional launchers.vicinae.enable "vicinae dmenu")
-      (lib.optional launchers.anyrun.enable "anyrun --show-results-immediately true")
-      (lib.optional launchers.walker.enable "walker --stream")
-      (lib.optional launchers.sherlock.enable "sherlock")
-      (lib.optional launchers.rofi.enable "rofi -dmenu")
-    ];
-
-  dmenuCommand =
-    if enabledDmenuLaunchers == [ ] then "rofi -dmenu" else builtins.elemAt enabledDmenuLaunchers 0;
+  inherit (import ../../../launchers/commands.nix { inherit config lib; }) dmenuCommand;
 
   mkWaybarCachePrelude = name: ttlSecs: ''
     CACHE_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/waybar"

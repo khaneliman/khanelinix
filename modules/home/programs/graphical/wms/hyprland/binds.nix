@@ -16,36 +16,11 @@ let
   # Helper functions
   mkStartCommand = lib.khanelinix.uwsmApp osConfig;
 
-  enabledLaunchers =
-    let
-      inherit (config.khanelinix.programs.graphical) launchers;
-    in
-    lib.flatten [
-      (lib.optional launchers.vicinae.enable "vicinae open")
-      (lib.optional launchers.anyrun.enable "anyrun")
-      (lib.optional launchers.walker.enable "walker")
-      (lib.optional launchers.sherlock.enable "sherlock")
-      (lib.optional launchers.rofi.enable "rofi -show drun")
-    ];
-
-  listOrFallback = list: fallback: if list == [ ] then fallback else builtins.elemAt list 0;
-
-  dmenuLauncher =
-    let
-      inherit (config.khanelinix.programs.graphical) launchers;
-      enabledDmenuLaunchers = lib.flatten [
-        (lib.optional launchers.vicinae.enable "vicinae dmenu")
-        (lib.optional launchers.anyrun.enable "anyrun --show-results-immediately true")
-        (lib.optional launchers.walker.enable "walker --stream")
-        (lib.optional launchers.sherlock.enable "sherlock")
-        (lib.optional launchers.rofi.enable "rofi -dmenu")
-      ];
-    in
-    listOrFallback enabledDmenuLaunchers "rofi -dmenu";
+  launcher = import ../../launchers/commands.nix { inherit config lib; };
+  launcherCount = builtins.length launcher.appCommands;
 
   commandReplacements =
     let
-      launcherCount = builtins.length enabledLaunchers;
       magick = lib.getExe' pkgs.imagemagick "magick";
       # run-as-service starts a transient unit, so an outer pipe reads
       # systemd-run's output while the producer writes to the journal. Run
@@ -55,15 +30,15 @@ let
     [
       {
         from = "$($launcher)";
-        to = lib.optionalString (launcherCount > 0) (builtins.elemAt enabledLaunchers 0);
+        to = lib.optionalString (launcherCount > 0) (builtins.elemAt launcher.appCommands 0);
       }
       {
         from = "$($launcher-alt)";
-        to = lib.optionalString (launcherCount > 1) (builtins.elemAt enabledLaunchers 1);
+        to = lib.optionalString (launcherCount > 1) (builtins.elemAt launcher.appCommands 1);
       }
       {
         from = "$($launcher-backup)";
-        to = lib.optionalString (launcherCount > 2) (builtins.elemAt enabledLaunchers 2);
+        to = lib.optionalString (launcherCount > 2) (builtins.elemAt launcher.appCommands 2);
       }
       {
         from = "$mainMod";
@@ -119,10 +94,7 @@ let
       }
       {
         from = "$cliphist";
-        # vicinae dmenu returns nothing when any entry contains a control
-        # character, so strip them (keeping tab) from the previews. cliphist
-        # decode only reads the leading id, so the selection is unaffected.
-        to = serviceShellCommand "cliphist list | tr -d '\\000-\\010\\013-\\037\\177' | ${dmenuLauncher} | cliphist decode | wl-copy";
+        to = serviceShellCommand (launcher.clipboardCommand "wl-copy");
       }
       {
         from = "$looking-glass";
@@ -415,20 +387,9 @@ in
           let
             # Launcher binds
             launcherBinds =
-              let
-                inherit (config.khanelinix.programs.graphical) launchers;
-                enabledLaunchers = lib.flatten [
-                  (lib.optional launchers.vicinae.enable "vicinae open")
-                  (lib.optional launchers.anyrun.enable "anyrun")
-                  (lib.optional launchers.walker.enable "walker")
-                  (lib.optional launchers.sherlock.enable "sherlock")
-                  (lib.optional launchers.rofi.enable "rofi -show drun")
-                ];
-                count = builtins.length enabledLaunchers;
-              in
-              lib.optional (count > 0) (mkExecBind "CTRL" "SPACE" "$($launcher)")
-              ++ lib.optional (count > 1) (mkExecBind "ALT" "SPACE" "$($launcher-alt)")
-              ++ lib.optional (count > 2) (mkExecBind "$mainMod" "SPACE" "$($launcher-backup)")
+              lib.optional (launcherCount > 0) (mkExecBind "CTRL" "SPACE" "$($launcher)")
+              ++ lib.optional (launcherCount > 1) (mkExecBind "ALT" "SPACE" "$($launcher-alt)")
+              ++ lib.optional (launcherCount > 2) (mkExecBind "$mainMod" "SPACE" "$($launcher-backup)")
               ++ lib.mapAttrsToList (mkExecBind "$mainMod") (import ../palette-keys.nix config);
 
             # App launch binds

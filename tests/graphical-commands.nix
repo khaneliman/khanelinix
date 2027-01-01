@@ -44,20 +44,18 @@ let
       };
     };
   };
-  launchers = builtins.listToAttrs (
-    map
-      (name: {
-        inherit name;
-        value.enable = name == "rofi";
-      })
-      [
-        "vicinae"
-        "anyrun"
-        "walker"
-        "sherlock"
-        "rofi"
-      ]
-  );
+  launcherNames = [
+    "vicinae"
+    "anyrun"
+    "walker"
+    "sherlock"
+    "rofi"
+  ];
+  mkLaunchers =
+    enabled:
+    lib.genAttrs launcherNames (name: {
+      enable = builtins.elem name enabled;
+    });
   graphical = root + "/modules/home/programs/graphical";
   hm = import (homeManager + "/lib") { inherit lib; };
   evaluateWithTools =
@@ -131,7 +129,7 @@ let
                 wlroots.enable = true;
               };
               programs.graphical = {
-                inherit launchers;
+                launchers = mkLaunchers [ "rofi" ];
                 wms = {
                   niri.enable = true;
                   sway.enable = true;
@@ -233,6 +231,18 @@ let
     };
 in
 {
+  launcherCases = map (
+    skip:
+    let
+      launcher = import (graphical + "/launchers/commands.nix") {
+        inherit lib;
+        config.khanelinix.programs.graphical.launchers = mkLaunchers (lib.drop skip launcherNames);
+      };
+    in
+    {
+      inherit (launcher) appCommands defaultAppCommand dmenuCommand;
+    }
+  ) (lib.range 0 (builtins.length launcherNames));
   niri = {
     argv = lib.mapAttrs (_: v: lib.toList v.spawn) (
       lib.filterAttrs (_: v: v ? spawn) cfg.wayland.windowManager.niri.settings.binds

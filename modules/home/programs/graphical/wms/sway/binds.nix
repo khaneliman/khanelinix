@@ -38,35 +38,18 @@ in
           voxtype-stop = "voxtype record stop";
           voxtype-learn = "voxtype learn --from-selection";
           voxtype-dictate = "voxtype-ai dictate";
-          listOrFallback = list: fallback: if list == [ ] then fallback else builtins.elemAt list 0;
+          launcher = import ../../launchers/commands.nix {
+            inherit config lib;
+            anyrun = getExe config.programs.anyrun.package;
+          };
 
           # utility commands
           color_picker = "grim -g \"$(slurp -p)\" -t ppm - | ${getExe' pkgs.imagemagick "convert"} - -format '%[pixel:p{0,0}]' txt:- | tail -n1 | cut -d' ' -f4 | wl-copy && (${getExe' pkgs.imagemagick "convert"} -size 32x32 xc:$(wl-paste) /tmp/color.png && notify-send \"Color Code:\" \"$(wl-paste)\" -h \"string:bgcolor:$(wl-paste)\" --icon /tmp/color.png -u critical -t 4000)";
-          # vicinae dmenu returns nothing when any entry contains a control
-          # character, so strip them (keeping tab) from the previews. cliphist
-          # decode only reads the leading id, so the selection is unaffected.
           # sway unescapes config arguments once and truncates at \0, so the
           # backslashes are doubled to reach the shell as \000.
-          cliphist = "cliphist list | tr -d '\\\\000-\\\\010\\\\013-\\\\037\\\\177' | ${listOrFallback enabledDmenuLaunchers "rofi -dmenu"} | cliphist decode | wl-copy";
+          cliphist = lib.replaceStrings [ "\\" ] [ "\\\\" ] (launcher.clipboardCommand "wl-copy");
           smile = "smile";
           window-inspector = "notify-send 'Window Info' \"$(swaymsg -t get_tree | ${jq} -r '.. | objects | select(.focused == true)')\" -t 5000";
-
-          inherit (config.khanelinix.programs.graphical) launchers;
-          enabledLaunchers = lib.flatten [
-            (lib.optional launchers.vicinae.enable "vicinae open")
-            (lib.optional launchers.anyrun.enable "${getExe config.programs.anyrun.package}")
-            (lib.optional launchers.walker.enable "walker")
-            (lib.optional launchers.sherlock.enable "sherlock")
-            (lib.optional launchers.rofi.enable "rofi -show drun")
-          ];
-
-          enabledDmenuLaunchers = lib.flatten [
-            (lib.optional launchers.vicinae.enable "vicinae dmenu")
-            (lib.optional launchers.anyrun.enable "anyrun --show-results-immediately true")
-            (lib.optional launchers.walker.enable "walker --stream")
-            (lib.optional launchers.sherlock.enable "sherlock")
-            (lib.optional launchers.rofi.enable "rofi -dmenu")
-          ];
         in
         {
           keybindings = lib.mkMerge [
@@ -83,17 +66,17 @@ in
             ))
             (
               let
-                count = builtins.length enabledLaunchers;
+                count = builtins.length launcher.appCommands;
               in
               lib.mkOptionDefault (
                 (lib.optionalAttrs (count > 0) {
-                  "Control+Space" = "exec ${mkStartCommand (builtins.elemAt enabledLaunchers 0)}";
+                  "Control+Space" = "exec ${mkStartCommand (builtins.elemAt launcher.appCommands 0)}";
                 })
                 // (lib.optionalAttrs (count > 1) {
-                  "Alt+Space" = "exec ${mkStartCommand (builtins.elemAt enabledLaunchers 1)}";
+                  "Alt+Space" = "exec ${mkStartCommand (builtins.elemAt launcher.appCommands 1)}";
                 })
                 // (lib.optionalAttrs (count > 2) {
-                  "${swayCfg.modifier}+Space" = "exec ${mkStartCommand (builtins.elemAt enabledLaunchers 2)}";
+                  "${swayCfg.modifier}+Space" = "exec ${mkStartCommand (builtins.elemAt launcher.appCommands 2)}";
                 })
               )
             )
