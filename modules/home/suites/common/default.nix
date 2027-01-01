@@ -40,9 +40,7 @@ in
       shellAliases = {
         nixcfg = lib.mkIf config.khanelinix.programs.terminal.editors.neovim.enable "nvim ${config.home.homeDirectory}/khanelinix/flake.nix";
         # Closure size checking aliases
-        ncs-sys = ''f(){ nix build ".#nixosConfigurations.$1.config.system.build.toplevel" --no-link && nix path-info --recursive --closure-size --human-readable $(nix eval --raw ".#nixosConfigurations.$1.config.system.build.toplevel.outPath") | tail -1; }; f'';
-        ncs-darwin = ''f(){ nix build ".#darwinConfigurations.$1.config.system.build.toplevel" --no-link && nix path-info --recursive --closure-size --human-readable $(nix eval --raw ".#darwinConfigurations.$1.config.system.build.toplevel.outPath") | tail -1; }; f'';
-        ncs-home = ''f(){ nix build ".#homeConfigurations.$1.activationPackage" --no-link && nix path-info --recursive --closure-size --human-readable $(nix eval --raw ".#homeConfigurations.$1.activationPackage.outPath") | tail -1; }; f'';
+        inherit (import ../closure-aliases.nix lib) ncs-sys ncs-darwin ncs-home;
         ndu = "nix-du -s=200MB | dot -Tsvg > store.svg ${lib.optionalString desktopEnabled "&& ${if pkgs.stdenv.hostPlatform.isDarwin then "open" else "xdg-open"} store.svg"}";
       };
     };

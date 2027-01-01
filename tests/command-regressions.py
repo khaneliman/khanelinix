@@ -110,6 +110,10 @@ recorder = (
     "from pathlib import Path\n"
     "Path(os.environ['ARGV_FILE']).write_text(json.dumps(sys.argv[1:]))\n"
     "if Path(sys.argv[0]).name == 'nixpkgs-review': print(os.environ.get('NIX_CONFIG', ''))\n"
+    "if Path(sys.argv[0]).name == 'nix' and 'CLOSURE_LOG' in os.environ:\n"
+    "    with open(os.environ['CLOSURE_LOG'], 'a') as log: print(json.dumps(sys.argv[1:]), file=log)\n"
+    "    if sys.argv[1] == 'build': print('/fixture/out\\n/fixture/dev')\n"
+    "    if sys.argv[1] == 'path-info': print(sys.stdin.read(), end='')\n"
 )
 for name in ["zellij", "compiler", "eza", "nix", "nixpkgs-review"]:
     path = bin_dir / name
@@ -696,6 +700,30 @@ for shell in ("bash", "zsh", "fish", "nu"):
     ).splitlines() == ["max-jobs = auto", "cores = 0"]
     assert json.loads(Path(env["ARGV_FILE"]).read_text()) == ["one arg"]
 passed("developer review and updater aliases preserve exact argv across four shells")
+
+closure_log = work / "closure.jsonl"
+nixos = ".#nixosConfigurations.test host.config.system.build.toplevel"
+darwin = ".#darwinConfigurations.test host.config.system.build.toplevel"
+for shell in ("bash", "zsh", "fish", "nu"):
+    for name, target, recursive in [
+        ("ncs-sys", nixos, False),
+        ("ncs-darwin", darwin, False),
+        ("ncs-home", ".#homeConfigurations.test host.activationPackage", False),
+        ("ncs", "nixpkgs#test host", True),
+        ("ncsdc", darwin, True),
+        ("ncsnc", nixos, True),
+    ]:
+        closure_log.write_text("")
+        output = invoke_alias(
+            shell, name, "test host", alias_env=env | {"CLOSURE_LOG": str(closure_log)}
+        )
+        assert output.splitlines() == ["/fixture/out", "/fixture/dev"]
+        flags = ["--recursive"] if recursive else []
+        assert [json.loads(line) for line in closure_log.read_text().splitlines()] == [
+            ["build", "--no-link", "--print-out-paths", target],
+            ["path-info", "--closure-size", "--human-readable", *flags, "--stdin"],
+        ]
+passed("closure aliases query only the outputs of one build across four shells")
 
 op = work / "config space's" / "op"
 op.mkdir(parents=True)

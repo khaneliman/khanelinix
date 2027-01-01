@@ -53,6 +53,7 @@ let
   };
   zellij = import (terminal + "/tools/zellij") { inherit config lib pkgs; };
   compat = import (terminal + "/shells/alias-compat.nix") { inherit lib pkgs; };
+  common = import (root + "/modules/home/suites/common") { inherit config lib pkgs; };
   development = import (root + "/modules/home/suites/development") {
     inherit config lib pkgs;
   };
@@ -74,8 +75,12 @@ let
         homeDirectory = dirOf dataHome;
         stateVersion = "26.05";
         shellAliases = aliasFixture // {
+          inherit (common.config.content.home.shellAliases) ncs-sys ncs-darwin ncs-home;
           inherit (development.config.content.home.shellAliases)
             lua-update-all
+            ncs
+            ncsdc
+            ncsnc
             npr-beast
             nras
             vim-update-all
