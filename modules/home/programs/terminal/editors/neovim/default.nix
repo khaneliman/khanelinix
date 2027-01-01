@@ -32,15 +32,10 @@ let
     inherit lib options;
   };
 
-  mkBaseKhanelivimConfiguration =
-    profile:
-    if profile == "standard" then
-      inputs.khanelivim.nixvimConfigurations.${system}.khanelivim
-    else
-      inputs.khanelivim.lib.mkNixvimConfig { inherit system profile; };
+  standardConfiguration = inputs.khanelivim.nixvimConfigurations.${system}.khanelivim;
 
   mkKhanelivimModules =
-    profile:
+    baseConfiguration:
     [
       {
         config = {
@@ -63,7 +58,7 @@ let
           # Automatically disable dependencies that are already in home.packages
           dependencies = lib.genAttrs (neovimLib.dependenciesToDisable {
             inherit lib installedPackageNameSet;
-            khanelivimConfiguration = mkBaseKhanelivimConfiguration profile;
+            khanelivimConfiguration = baseConfiguration;
           }) (_: disabled);
         };
       }
@@ -194,8 +189,19 @@ let
 
   mkKhanelivimConfiguration =
     profile:
-    (mkBaseKhanelivimConfiguration profile).extendModules {
-      modules = mkKhanelivimModules profile;
+    let
+      base =
+        if profile == "standard" then
+          standardConfiguration
+        else
+          inputs.khanelivim.lib.mkNixvimConfig {
+            inherit system profile;
+            # Reuse khanelivim's overlays and pin rather than importing Nixpkgs per profile.
+            pkgs = standardConfiguration.config.nixpkgs.pkgs;
+          };
+    in
+    base.extendModules {
+      modules = mkKhanelivimModules base;
     };
 
   khanelivimConfiguration = mkKhanelivimConfiguration cfg.profile;
