@@ -62,11 +62,12 @@ jobs:
               fi
               case "$template" in
                 angular|go|node|rust)
-                  for output in packages devShells; do
-                    nix eval --no-write-lock-file --override-input nixpkgs "path:$nixpkgs" \
-                      --option allow-import-from-derivation false --raw \
-                      ".#$output.${{ matrix.system }}.default.drvPath" >/dev/null
-                  done
+                  nix eval --no-write-lock-file --override-input nixpkgs "path:$nixpkgs" \
+                    --option allow-import-from-derivation false --json '.#.' \
+                    --apply 'flake: {
+                      package = flake.packages.${{ matrix.system }}.default.drvPath;
+                      shell = flake.devShells.${{ matrix.system }}.default.drvPath;
+                    }' >/dev/null
                   ;;
               esac
             )
@@ -83,8 +84,12 @@ jobs:
         # input patching on fresh runners. Evaluate derivations without building
         # their outputs; checks includes Darwin systems and their embedded homes.
         run: |
-          for output in checks packages devShells; do
-            nix eval --json ".#${output}.${{ matrix.system }}" \
-              --apply 'builtins.mapAttrs (_: value: value.drvPath)'
-          done
-          nix eval --raw .#formatter.${{ matrix.system }}.drvPath
+          nix eval --json '.#.' --apply 'flake:
+            let
+              drvPaths = outputs: builtins.mapAttrs (_: value: value.drvPath) outputs.${{ matrix.system }};
+            in {
+              checks = drvPaths flake.checks;
+              packages = drvPaths flake.packages;
+              devShells = drvPaths flake.devShells;
+              formatter = flake.formatter.${{ matrix.system }}.drvPath;
+            }'
