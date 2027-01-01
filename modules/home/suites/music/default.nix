@@ -27,7 +27,10 @@ in
       ]
       ++ lib.optionals cfg.managementEnable [
         pear-desktop
-        tageditor
+        # Disabled on Darwin for now: cache.nixos.org lacks the qtwebengine it
+        # needs, which takes hours to compile. Restore once cached, and drop the
+        # Linux entry below.
+        # tageditor
       ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux (
         [
@@ -38,6 +41,7 @@ in
         ]
         ++ lib.optionals cfg.managementEnable [
           plattenalbum
+          tageditor
         ]
       );
 
