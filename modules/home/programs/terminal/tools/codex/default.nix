@@ -292,6 +292,7 @@ in
       # https://developers.openai.com/codex/config-schema.json
       settings = {
         inherit (aiTools.codex) marketplaces plugins;
+        analytics.enabled = false;
         apps._default.default_tools_approval_mode = "writes";
 
         # Nix rebuilds change the ad-hoc Mach-O CDHash. Keychain then treats
