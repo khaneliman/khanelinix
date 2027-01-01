@@ -48,19 +48,16 @@ jobs:
         with:
           name: khanelinix
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
-      - name: Get dev shell list
-        id: shells
-        env:
-          SYSTEM: ${{ matrix.system }}
-        run: |
-          shells=$(nix eval --json ".#devShells.$SYSTEM" --apply builtins.attrNames | jq -r '.[]' | tr '\n' ' ')
-          echo "shells=$shells" >> "$GITHUB_OUTPUT"
       - name: Build and cache dev shells
+        shell: bash
         env:
-          SHELLS: ${{ steps.shells.outputs.shells }}
           SYSTEM: ${{ matrix.system }}
         run: |
-          for shell in $SHELLS; do
-            echo "Building dev shell: $shell"
-            nix build --no-link ".#devShells.$SYSTEM.$shell"
-          done
+          # jq -e rejects an empty list before nix build can select the default package.
+          shells=$(nix eval --json ".#devShells.$SYSTEM" --apply builtins.attrNames | jq -er '.[]')
+          targets=()
+          while IFS= read -r shell; do
+            targets+=(".#devShells.$SYSTEM.$shell")
+          done <<< "$shells"
+          printf 'Building %s\n' "${targets[@]}"
+          nix build --no-link "${targets[@]}"
