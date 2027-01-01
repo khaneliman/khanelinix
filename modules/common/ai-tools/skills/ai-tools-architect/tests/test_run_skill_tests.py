@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import os
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "run_skill_tests.py"
 SPEC = importlib.util.spec_from_file_location("run_skill_tests", SCRIPT)
@@ -57,6 +61,45 @@ class RunSkillTestsTests(unittest.TestCase):
                 run_skill_tests.suite_name(skills, adapter_tests.resolve()),
                 "planning-with-files/codex",
             )
+
+    def test_planning_overlaps_serial_suites_but_reports_in_order(self) -> None:
+        barrier = threading.Barrier(2, timeout=10)
+        serial = []
+
+        def run_suite(root: Path, tests: Path) -> tuple[int, int, str]:
+            skill = run_skill_tests.suite_name(root, tests)
+            if skill == "planning-with-files":
+                barrier.wait()  # alpha
+                barrier.wait()  # zeta
+                return 1, 1, "planning failed"
+            serial.append(skill)
+            barrier.wait()
+            return 0, 1, ""
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for skill in ("alpha", "planning-with-files", "zeta"):
+                self.write_test(root, skill, "")
+            output = io.StringIO()
+            with (
+                patch.object(run_skill_tests, "run_suite", run_suite),
+                redirect_stdout(output),
+                redirect_stderr(output),
+            ):
+                status = run_skill_tests.main([str(root)])
+
+        self.assertEqual(serial, ["alpha", "zeta"])
+        self.assertEqual(status, 1)
+        self.assertEqual(
+            output.getvalue().splitlines(),
+            [
+                "PASS alpha: 1 tests",
+                "FAIL planning-with-files: 1 tests",
+                "planning failed",
+                "PASS zeta: 1 tests",
+                "Skill suites: 3; tests: 3; failures: 1",
+            ],
+        )
 
     def test_cli_reports_pass_and_failure_with_nonzero_exit(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

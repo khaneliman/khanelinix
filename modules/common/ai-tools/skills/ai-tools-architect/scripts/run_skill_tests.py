@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TEST_COUNT_RE = re.compile(r"Ran (\d+) tests?")
@@ -92,6 +93,21 @@ def suite_name(root: Path, tests: Path) -> str:
     return "/".join(relative.parts[:-1])
 
 
+def run_suites(root: Path, test_dirs: list[Path]) -> dict[Path, tuple[int, int, str]]:
+    planning = root / "planning-with-files" / "tests"
+    if len(test_dirs) < 2 or planning not in test_dirs:
+        return {tests: run_suite(root, tests) for tests in test_dirs}
+
+    # Overlap the PowerShell lock waits without parallelizing other suites.
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        pending = executor.submit(run_suite, root, planning)
+        results = {
+            tests: run_suite(root, tests) for tests in test_dirs if tests != planning
+        }
+        results[planning] = pending.result()
+    return results
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     root = args.root.expanduser().resolve()
@@ -105,9 +121,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     failures = 0
     total_tests = 0
+    results = run_suites(root, test_dirs)
     for tests in test_dirs:
         skill = suite_name(root, tests)
-        returncode, count, output = run_suite(root, tests)
+        returncode, count, output = results[tests]
         total_tests += count
         if returncode == 0:
             print(f"PASS {skill}: {count} tests")
