@@ -74,6 +74,7 @@ in
       };
 
       system = {
+        limits = mkDefault enabled;
         logging = mkDefault enabled;
         networking = mkDefault enabled;
         power = mkDefault enabled;

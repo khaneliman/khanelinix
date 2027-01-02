@@ -9,8 +9,8 @@
 - `programs/`: macOS-specific application integration
 - `nix/`: Nix daemon, Linux builder, Rosetta builder
 - `security/`: GPG, sops, sudo
-- `system/`: environment, fonts, input, interface, logging, networking, power,
-  TCC
+- `system/`: environment, fonts, input, interface, limits, logging, networking,
+  power, TCC
 - `tools/homebrew/`: declarative Homebrew integration
 - `environments/`, `home/`, `user/`: platform and Home Manager glue
 
