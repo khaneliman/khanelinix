@@ -57,6 +57,13 @@ in
         permitNonRootSshAccess = true;
       }
       // lib.optionalAttrs (cfg.maxJobs != null) { inherit (cfg) maxJobs; };
+
+      # Keep Rosetta VM qcow2 bursts and x86_64 builds from starving
+      # interactive UI and powerd wake acknowledgments.
+      launchd.daemons.rosetta-builderd.serviceConfig = {
+        ProcessType = "Background";
+        LowPriorityIO = true;
+      };
     })
   ];
 }
