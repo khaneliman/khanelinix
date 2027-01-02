@@ -59,6 +59,8 @@ return function(ctx)
 		})
 	end
 
+	local inFlight = false
+
 	listener:subscribe("wifi_change", function(env)
 		if ctx.islandState.isSleeping then
 			return
@@ -68,12 +70,22 @@ return function(ctx)
 			showIsland(info)
 			return
 		end
+		if inFlight then
+			return
+		end
+		inFlight = true
 
+		-- Use base-OS /usr/bin/awk so Nix gawk does not spam group-lookup
+		-- warnings on every wifi_change burst.
 		ctx.Sbar.exec(
-			[[ssid=$(ipconfig getsummary en0 2>/dev/null | awk -F ' SSID : ' '/ SSID : / {print $2; exit}'); ]]
+			[[ssid=$(ipconfig getsummary en0 2>/dev/null | /usr/bin/awk -F ' SSID : ' '/ SSID : / {print $2; exit}'); ]]
 				.. [[ip_address=$(ipconfig getifaddr en0 2>/dev/null || true); ]]
 				.. [[if [ -n "$ssid" ]; then printf '%s' "$ssid"; elif [ -n "$ip_address" ]; then printf 'Network: %s' "$ip_address"; else printf 'Disconnected'; fi]],
 			function(result)
+				inFlight = false
+				if ctx.islandState.isSleeping then
+					return
+				end
 				local fallbackInfo = ctx.trim(result or "")
 				if fallbackInfo == "" then
 					fallbackInfo = "Disconnected"
