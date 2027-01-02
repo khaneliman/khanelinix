@@ -401,6 +401,11 @@ in
             close_on_child_death = "no";
             allow_remote_control = "socket-only";
             term = "xterm-kitty";
+            # Home Manager symlinks kitty.conf into /nix/store, so kitten
+            # __watch_conf__ walks /nix/store and pins O_EVTONLY vnodes up to
+            # kern.maxfilesperproc (kovidgoyal/kitty#10104), triggering ENFILE
+            # on macOS and inotify exhaustion on Linux. Manual reload still works.
+            auto_reload_config = -1;
           }
           // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             listen_on = "unix:\${XDG_RUNTIME_DIR}/kitty";
