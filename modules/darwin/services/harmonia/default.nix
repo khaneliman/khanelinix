@@ -36,7 +36,13 @@ in
 
     launchd.daemons.harmonia = {
       serviceConfig = {
-        ProgramArguments = [ (lib.getExe pkgs.harmonia) ];
+        # /nix is mounted by org.nixos.darwin-store after early launchd
+        # bootstrap; wait4path prevents EX_CONFIG (78) permanent load failure.
+        ProgramArguments = [
+          "/bin/sh"
+          "-c"
+          "/bin/wait4path /nix/store || exit 1; exec ${lib.escapeShellArg (lib.getExe pkgs.harmonia)}"
+        ];
         # Runs as root: the signing key is a 0400 root sops secret and the
         # daemon needs read access to the Nix database.
         EnvironmentVariables = {
@@ -49,6 +55,7 @@ in
         };
         KeepAlive = true;
         RunAtLoad = true;
+        ThrottleInterval = 10;
         StandardOutPath = "/var/log/harmonia.log";
         StandardErrorPath = "/var/log/harmonia.log";
         ProcessType = "Background";
