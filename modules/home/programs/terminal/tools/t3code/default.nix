@@ -486,6 +486,9 @@ in
           # throttling launchd applies to a Background job and its children.
           KeepAlive = lib.mkForce true;
           ProcessType = lib.mkForce "Interactive";
+          ThrottleInterval = 10;
+          SoftResourceLimits.NumberOfFiles = 8192;
+          HardResourceLimits.NumberOfFiles = 65536;
         };
       };
 

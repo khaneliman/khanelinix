@@ -254,23 +254,34 @@ in
       inherit shellAliases;
     };
 
-    launchd.agents.dynamic-island-sketchybar = mkIf pkgs.stdenv.hostPlatform.isDarwin {
-      enable = true;
-      config = {
-        EnvironmentVariables = {
-          BAR_NAME = "dynamic-island-sketchybar";
-          PATH = "/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin";
+    launchd.agents = mkIf pkgs.stdenv.hostPlatform.isDarwin {
+      sketchybar.config = {
+        ThrottleInterval = 10;
+        SoftResourceLimits.NumberOfFiles = 2048;
+        HardResourceLimits.NumberOfFiles = 8192;
+      };
+
+      dynamic-island-sketchybar = {
+        enable = true;
+        config = {
+          EnvironmentVariables = {
+            BAR_NAME = "dynamic-island-sketchybar";
+            PATH = "/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin";
+          };
+          KeepAlive = cfg.dynamicIsland.keepAlive;
+          ProcessType = "Interactive";
+          ThrottleInterval = 10;
+          SoftResourceLimits.NumberOfFiles = 2048;
+          HardResourceLimits.NumberOfFiles = 8192;
+          ProgramArguments = [
+            "/bin/sh"
+            "-lc"
+            "exec dynamic-island-sketchybar --config ${lib.escapeShellArg dynamicIslandConfig}"
+          ];
+          RunAtLoad = true;
+          StandardErrorPath = dynamicIslandLogPaths.stderr;
+          StandardOutPath = dynamicIslandLogPaths.stdout;
         };
-        KeepAlive = cfg.dynamicIsland.keepAlive;
-        ProcessType = "Interactive";
-        ProgramArguments = [
-          "/bin/sh"
-          "-lc"
-          "exec dynamic-island-sketchybar --config ${lib.escapeShellArg dynamicIslandConfig}"
-        ];
-        RunAtLoad = true;
-        StandardErrorPath = dynamicIslandLogPaths.stderr;
-        StandardOutPath = dynamicIslandLogPaths.stdout;
       };
     };
 

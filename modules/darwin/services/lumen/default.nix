@@ -213,6 +213,10 @@ in
           ];
           RunAtLoad = instance.autoStart;
           KeepAlive = instance.autoStart;
+          # Back off restarts when Screen Recording TCC is not yet granted.
+          ThrottleInterval = 30;
+          SoftResourceLimits.NumberOfFiles = 2048;
+          HardResourceLimits.NumberOfFiles = 8192;
           Umask = 63;
           StandardOutPath = "${userHome}/Library/Logs/lumen/${name}.out.log";
           StandardErrorPath = "${userHome}/Library/Logs/lumen/${name}.err.log";

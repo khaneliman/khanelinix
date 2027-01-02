@@ -151,6 +151,8 @@ in
       };
       # Without its TCC grant, yabai exits at once and prompts on every launch.
       ThrottleInterval = 60;
+      SoftResourceLimits.NumberOfFiles = 1024;
+      HardResourceLimits.NumberOfFiles = 4096;
     };
 
     services.yabai = {
