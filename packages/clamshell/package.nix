@@ -26,6 +26,8 @@ writeShellApplication {
     fi
     umask 077
     caffeinateBin="/usr/bin/caffeinate"
+    guardSleepPid=""
+    guardCaffeinatePid=""
     # Charge below which system mode lets go on battery, so a forgotten toggle
     # cannot run the Mac flat.
     batteryFloor=30
@@ -131,8 +133,15 @@ writeShellApplication {
     }
 
     onBattery() {
-      case "$(/usr/bin/pmset -g ps)" in
+      case "$(/usr/bin/pmset -g ps 2>/dev/null || true)" in
         *"'Battery Power'"*) return 0 ;;
+        *) return 1 ;;
+      esac
+    }
+
+    onAcPower() {
+      case "$(/usr/bin/pmset -g ps 2>/dev/null || true)" in
+        *"'AC Power'"*) return 0 ;;
         *) return 1 ;;
       esac
     }
@@ -140,7 +149,7 @@ writeShellApplication {
     belowBatteryFloor() {
       local charge
       onBattery || return 1
-      charge="$(/usr/bin/pmset -g ps | /usr/bin/sed -n 's/.*[^0-9]\([0-9][0-9]*\)%;.*/\1/p')"
+      charge="$(/usr/bin/pmset -g ps 2>/dev/null | /usr/bin/sed -n 's/.*[^0-9]\([0-9][0-9]*\)%;.*/\1/p' || true)"
       [ -n "$charge" ] && [ "$charge" -lt "$batteryFloor" ]
     }
 
@@ -171,6 +180,13 @@ writeShellApplication {
       exit 1
     }
 
+    interruptibleSleep() {
+      /bin/sleep "$1" &
+      guardSleepPid="$!"
+      wait "$guardSleepPid" 2>/dev/null || true
+      guardSleepPid=""
+    }
+
     waitForRelease() {
       local mode pid
       mode="$1"
@@ -182,7 +198,7 @@ writeShellApplication {
       fi
 
       while kill -0 "$pid" 2>/dev/null && ! batteryLimitReached "$mode"; do
-        /bin/sleep 30
+        interruptibleSleep 30
       done
     }
 
@@ -190,30 +206,61 @@ writeShellApplication {
     # sleep itself because removing the job from inside would stop it first.
     # clamshell stays loaded on battery and takes the hold again on AC power.
     runGuard() {
-      local mode pid rearm
+      local mode rearm
       mode="$1"
+
+      # Background sleeps plus an explicit trap let SIGTERM stop the guard
+      # immediately instead of hitting launchd's exit timeout (exit 137).
+      guardStop() {
+        trap - HUP INT TERM
+        if [ -n "$guardSleepPid" ]; then
+          kill "$guardSleepPid" 2>/dev/null || true
+          guardSleepPid=""
+        fi
+        if [ -n "$guardCaffeinatePid" ]; then
+          kill "$guardCaffeinatePid" 2>/dev/null || true
+          guardCaffeinatePid=""
+        fi
+        if [ "$mode" = "clamshell" ]; then
+          restorePmsetSleepOverride || true
+        fi
+        exit 0
+      }
+
+      trap guardStop HUP INT TERM
+
       while true; do
         startCaffeinate "$mode"
-        pid="$!"
-        waitForRelease "$mode" "$pid"
+        guardCaffeinatePid="$!"
+        waitForRelease "$mode" "$guardCaffeinatePid"
         rearm=false
-        if [ "$mode" = "clamshell" ] && kill -0 "$pid" 2>/dev/null; then
+        if [ "$mode" = "clamshell" ] && kill -0 "$guardCaffeinatePid" 2>/dev/null; then
           rearm=true
         fi
-        kill "$pid" 2>/dev/null || true
+        kill "$guardCaffeinatePid" 2>/dev/null || true
+        guardCaffeinatePid=""
         if [ "$mode" = "clamshell" ]; then
           restorePmsetSleepOverride || true
         fi
         notifySketchybar
         if [ "$rearm" = false ]; then
+          # launchctl submit creates a KeepAlive job; remove our label before
+          # exiting so launchd does not respawn and throttle the guard forever.
+          /bin/launchctl remove "$(modeLabel "$mode")" >/dev/null 2>&1 || true
           break
         fi
 
         # A closed Mac wakes for only about ten seconds when plugged in.
-        while onBattery; do
-          /bin/sleep 5
+        # Require positive AC power so transient pmset errors fail closed.
+        while true; do
+          while ! onAcPower; do
+            interruptibleSleep 5
+          done
+          if enablePmsetSleepOverride; then
+            break
+          fi
+          interruptibleSleep 5
         done
-        enablePmsetSleepOverride
         notifySketchybar
       done
     }
@@ -369,10 +416,17 @@ writeShellApplication {
       notifySketchybar
 
       cleanup() {
+        if [ -n "$guardSleepPid" ]; then
+          kill "$guardSleepPid" 2>/dev/null || true
+          guardSleepPid=""
+        fi
         disableMode "$mode" >/dev/null 2>&1 || true
       }
 
-      trap cleanup EXIT HUP INT TERM
+      trap cleanup EXIT
+      trap 'exit 129' HUP
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
       waitForRelease "$mode" "$pid"
     }
 
