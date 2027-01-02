@@ -213,6 +213,65 @@ def check_tcc_signing(specification: dict[str, Any]) -> list[dict[str, str]]:
     return checks
 
 
+def read_sysctl_int(name: str) -> tuple[int | None, str]:
+    current = command(["/usr/sbin/sysctl", "-n", name])
+    output = detail(current)
+    if current.returncode != 0:
+        return None, output or f"cannot read {name}"
+    try:
+        return int(output), output
+    except ValueError:
+        return None, f"unexpected {name} value: {output!r}"
+
+
+def check_system_limits(specification: dict[str, Any]) -> list[dict[str, str]]:
+    max_files, max_files_err = read_sysctl_int("kern.maxfiles")
+    per_proc, per_proc_err = read_sysctl_int("kern.maxfilesperproc")
+    max_vnodes, max_vnodes_err = read_sysctl_int("kern.maxvnodes")
+
+    expected_max_files = specification["maxFiles"]
+    expected_per_proc = specification["maxFilesPerProc"]
+
+    checks = []
+    if max_files is None:
+        checks.append(result("sysctl:kern.maxfiles", "unavailable", max_files_err))
+    else:
+        status = "pass" if max_files >= expected_max_files else "mismatch"
+        checks.append(
+            result(
+                "sysctl:kern.maxfiles",
+                status,
+                f"expected >= {expected_max_files}; found {max_files}",
+            )
+        )
+
+    if per_proc is None:
+        checks.append(
+            result("sysctl:kern.maxfilesperproc", "unavailable", per_proc_err)
+        )
+    elif max_vnodes is None:
+        checks.append(
+            result("sysctl:kern.maxfilesperproc", "unavailable", max_vnodes_err)
+        )
+    else:
+        # Keep any single process below both the configured cap and 25% of
+        # kern.maxvnodes so file/O_EVTONLY leaks fail locally with EMFILE.
+        ceiling = min(expected_per_proc, max_vnodes // 4)
+        status = "pass" if per_proc <= ceiling else "mismatch"
+        checks.append(
+            result(
+                "sysctl:kern.maxfilesperproc",
+                status,
+                (
+                    f"expected <= {ceiling} "
+                    f"(configured {expected_per_proc}, 25% of maxvnodes {max_vnodes}); "
+                    f"found {per_proc}"
+                ),
+            )
+        )
+    return checks
+
+
 def check_rosetta_builder(specification: dict[str, Any]) -> dict[str, str]:
     name = "rosetta-builder"
     expected = specification["machine"]
@@ -412,6 +471,8 @@ def run_checks(specification: dict[str, Any]) -> list[dict[str, str]]:
         checks.extend(check_tcc_signing(signing))
     if builder := specification.get("rosettaBuilder"):
         checks.append(check_rosetta_builder(builder))
+    if limits := specification.get("systemLimits"):
+        checks.extend(check_system_limits(limits))
     return checks
 
 

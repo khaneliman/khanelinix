@@ -191,6 +191,9 @@ doctor_probes = {
         plistlib.dumps({"askForPassword": True}).decode(),
     ),
     ("/usr/sbin/nvram", "-p"): (0, "boot-args\t-v -arm64e_preview_abi\n"),
+    ("/usr/sbin/sysctl", "-n", "kern.maxfiles"): (0, "1048576\n"),
+    ("/usr/sbin/sysctl", "-n", "kern.maxfilesperproc"): (0, "65536\n"),
+    ("/usr/sbin/sysctl", "-n", "kern.maxvnodes"): (0, "263168\n"),
     (
         "fixture-openssl",
         "x509",
@@ -246,6 +249,7 @@ expanded_doctor_spec = legacy_doctor_spec | {
         "binaries": {"tool": "/fixture/tool"},
     },
     "rosettaBuilder": {"machinesFile": str(machines), "machine": builder_row},
+    "systemLimits": {"maxFiles": 1048576, "maxFilesPerProc": 65536},
 }
 
 
@@ -284,6 +288,8 @@ assert {name for name, state in doctor_status.items() if state == "pass"} == {
     "tcc-signing-certificate",
     "tcc-signing-binary:tool",
     "rosetta-builder",
+    "sysctl:kern.maxfiles",
+    "sysctl:kern.maxfilesperproc",
     "preference:com.apple.screensaver:askForPassword",
 }
 assert doctor_status["gatekeeper"] == "skipped"
@@ -298,10 +304,20 @@ doctor_probes[
         "/fixture/tool",
     )
 ] = (3, "code failed to satisfy specified code requirement(s)")
+doctor_probes[("/usr/sbin/sysctl", "-n", "kern.maxfiles")] = (0, "491520\n")
+doctor_probes[("/usr/sbin/sysctl", "-n", "kern.maxfilesperproc")] = (0, "245760\n")
 doctor_status = run_doctor(expanded_doctor_spec, 1)
 assert doctor_status["filevault"] == "unavailable"
 assert doctor_status["rosetta-builder"] == "mismatch"
 assert doctor_status["tcc-signing-binary:tool"] == "mismatch"
+assert doctor_status["sysctl:kern.maxfiles"] == "mismatch"
+assert doctor_status["sysctl:kern.maxfilesperproc"] == "mismatch"
+doctor_probes[("/usr/sbin/sysctl", "-n", "kern.maxfiles")] = (1, "sysctl: unknown oid")
+doctor_probes[("/usr/sbin/sysctl", "-n", "kern.maxfilesperproc")] = (0, "65536\n")
+doctor_probes[("/usr/sbin/sysctl", "-n", "kern.maxvnodes")] = (0, "131072\n")
+doctor_status = run_doctor(expanded_doctor_spec, 1)
+assert doctor_status["sysctl:kern.maxfiles"] == "unavailable"
+assert doctor_status["sysctl:kern.maxfilesperproc"] == "mismatch"
 passed(
     "Darwin doctor inspects launchd, hardening, TCC and builder fixtures without changing state"
 )

@@ -144,6 +144,9 @@ let
           line: builtins.match "([^[:space:]]*://)?([^[:space:]]*@)?rosetta-builder[[:space:]].*" line != null
         ) null (lib.splitString "\n" (config.environment.etc."nix/machines".text or ""));
       };
+      systemLimits = lib.optionalAttrs config.khanelinix.system.limits.enable {
+        inherit (config.khanelinix.system.limits) maxFiles maxFilesPerProc;
+      };
       timeMachine = {
         inherit (timeMachine) exclusions expectedDestination;
         enabled = timeMachine.enable;
